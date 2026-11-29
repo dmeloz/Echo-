@@ -6,7 +6,7 @@ import { vibrer } from "../../lib/gestes";
 import type { Noms, Personne } from "../../lib/types";
 import { ajouterCategorie, ajouterDepense, ajouterTreizieme, demarrerMois, renommerCategorie, retirerCategorie, ajouterPoste, modifierDepense, retirerDepense, arreterPoste, changerPoste, changerValeur, noterSolde, recalculerVirements, retirerDerniereValeur } from "./actions";
 import {
-  AVANCE_MAX, CATS_BASE, DEBUT, RETARD_MAX, chf, debutDuMois, debutPossible, periode, ecrire, effets, estTicket, jourLong, historique, lireMontant, nomMois, plusMoisB, proposerVirements, toutesCategories, valeurDe,
+  AVANCE_MAX, CATS_BASE, DEBUT, JOURS_MIN, RETARD_MAX, chf, debutAccepte, debutDuMois, periode, ecrire, effets, estTicket, jourLong, historique, lireMontant, nomMois, plusMoisB, proposerVirements, toutesCategories, valeurDe,
   type Categorie, type ChoixTreizieme, type Compte, type Frequente, type CompteSolde, type Depense, type Effet, type Payeur, type Poste, type Rythme, type Sorte,
 } from "./donnees";
 
@@ -274,17 +274,17 @@ export function FeuilleSolde({ compte, onFermer }: { compte: CompteSolde; onFerm
 // Démarrer un mois un autre jour que le 25 (le salaire est arrivé plus tôt), ou le remettre au 25. Le jour proposé : aujourd'hui s'il est possible.
 export function FeuilleDebut({ mois, today, onFermer }: { mois: string; today: string; onFermer: () => void }) {
   const d = debutDuMois(mois);
-  const [jour, setJour] = useState(() => (!d.change && debutPossible(mois, today) ? today : d.jour));
+  const [jour, setJour] = useState(() => (!d.change && debutAccepte(mois, today) ? today : d.jour));
   const [refus, setRefus] = useState(false);
-  const pret = debutPossible(mois, jour) && jour !== d.jour;
+  const accepte = debutAccepte(mois, jour), pret = accepte && jour !== d.jour;
   return (
     <Feuille titre={`Début de ${nomMois(mois).toLowerCase()}`} onFermer={onFermer} onValider={async () => { if (!pret) return; vibrer(8); if (await demarrerMois(mois, jour)) onFermer(); else setRefus(true); }}>
       <p className="aide-champ">{nomMois(mois)} commence {d.change ? `le ${jourLong(d.jour)}, choisi à la main` : `le ${jourLong(d.jour)}, jour des salaires`}. Le salaire arrive un autre jour ? Choisis le jour où il est arrivé : le mois d'avant finira la veille, pour vous deux.</p>
       <div className="champ"><label className="lab" htmlFor="b-debut">Le premier jour</label>
         <input id="b-debut" className="saisie" type="date" value={jour} min={plusJours(d.habituel, -AVANCE_MAX)} max={plusJours(d.habituel, RETARD_MAX)} onChange={(e) => { setRefus(false); if (e.target.value) setJour(e.target.value); }} />
       </div>
-      {refus && <p className="aide-champ" role="alert">Ce jour laisserait un mois trop court (moins de 15 jours). Choisis un jour plus proche du {DEBUT}.</p>}
-      {d.change && <button type="button" className="bouton-texte gauche" onClick={async () => { vibrer(8); if (await demarrerMois(mois, null)) onFermer(); }}>Revenir au {DEBUT}, comme d'habitude</button>}
+      {(refus || (!accepte && jour !== d.jour)) && <p className="aide-champ" role="alert">Ce jour ne va pas : chaque mois garde au moins {JOURS_MIN} jours, entre {AVANCE_MAX} jours avant le {DEBUT} et {RETARD_MAX} jours après. Choisis un jour plus proche du {DEBUT}.</p>}
+      {d.change && <button type="button" className="bouton-texte gauche" onClick={async () => { vibrer(8); if (await demarrerMois(mois, null)) onFermer(); else setRefus(true); }}>Revenir au {DEBUT}, comme d'habitude</button>}
       <Pied onFermer={onFermer} libelle="Démarrer ce jour-là" pret={pret} />
     </Feuille>
   );

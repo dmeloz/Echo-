@@ -892,3 +892,25 @@ describe("le demi 13e salaire", () => {
     expect(nettoyerPoste(treizieme)).toMatchObject({ fin: plusMoisB(M, 1), sorte: "virement", qui: "moi" });
   });
 });
+
+describe("début d'un mois et 13e : corrections de la revue", () => {
+  beforeEach(() => poserDebuts([]));
+  it("revenir au 25 ne laisse pas un mois trop court ; des débuts qui se chevauchent arrivent nettoyés", async () => {
+    await db.budget_postes.bulkAdd(FOYER);
+    expect(await demarrerMois("2027-01", "2026-12-05")).toBe(false); // décembre n'aurait que 10 jours
+    expect(await demarrerMois("2027-01", "2026-12-12")).toBe(true);
+    expect(await demarrerMois("2027-02", "2027-01-05")).toBe(true);
+    expect(await demarrerMois("2027-01", null)).toBe(false); // janvier n'aurait que 11 jours
+    const porteur = (await db.budget_postes.get(PART_PLAISIR))!;
+    expect(nettoyerPoste({ ...porteur, debuts: { "2027-01": "2027-01-04", "2027-02": "2027-01-05" } })!.debuts).toEqual({ "2027-01": "2027-01-04" });
+  });
+  it("« Recalculer les virements » ne compte pas le 13e (rien ne gonfle les mois suivants)", async () => {
+    await db.budget_postes.bulkAdd(FOYER);
+    const entree = bilan(FOYER, M).entree;
+    await ajouterTreizieme("moi", 100_000, M, "partage");
+    await recalculerVirements(M);
+    const postes = await db.budget_postes.toArray();
+    expect(bilan(postes, M).entree).toBe(entree + 50_000);
+    expect(bilan(postes, plusMoisB(M, 1)).entree).toBe(entree);
+  });
+});

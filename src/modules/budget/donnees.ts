@@ -38,12 +38,25 @@ export function plusMoisB(mois: string, n: number): string {
 export function bornes(mois: string): { du: string; au: string } {
   return { du: debutDe(mois), au: plusJours(debutDe(plusMoisB(mois, 1)), -1) };
 }
-// Jusqu'où un début peut bouger : 20 jours avant le 25, 10 jours après. Chaque mois garde au moins 15 jours.
-export const AVANCE_MAX = 20, RETARD_MAX = 10;
+// Jusqu'où un début peut bouger : 20 jours avant le 25, 10 jours après. Et chaque mois garde au moins 15 jours.
+export const AVANCE_MAX = 20, RETARD_MAX = 10, JOURS_MIN = 15;
 export function debutPossible(mois: string, jour: string): boolean {
   const h = debutHabituel(mois);
   return JOUR_ISO.test(jour) && jour >= plusJours(h, -AVANCE_MAX) && jour <= plusJours(h, RETARD_MAX);
 }
+// Des débuts qui tiennent ensemble : chaque mois touché (et celui d'avant) dure au moins JOURS_MIN jours.
+export function debutsTiennent(debuts: Record<string, string>): boolean {
+  const de = (m: string) => debuts[m] ?? debutHabituel(m);
+  return Object.entries(debuts).every(([m, j]) => debutPossible(m, j)
+    && ecartJours(de(plusMoisB(m, -1)), j) >= JOURS_MIN && ecartJours(j, de(plusMoisB(m, 1))) >= JOURS_MIN);
+}
+// Les débuts si le mois démarre ce jour-là (null : le 25 habituel), à partir de ceux posés (ou donnés).
+export function avecDebut(mois: string, jour: string | null, debuts: Record<string, string> = debutsPoses): Record<string, string> {
+  const { [mois]: _ancien, ...autres } = debuts;
+  return jour !== null && jour !== debutHabituel(mois) ? { ...autres, [mois]: jour } : autres;
+}
+// Ce jour peut-il être le début de ce mois, avec les autres débuts déjà choisis ?
+export const debutAccepte = (mois: string, jour: string | null) => (jour === null || debutPossible(mois, jour)) && debutsTiennent(avecDebut(mois, jour));
 // Le début d'un mois, et s'il a été changé à la main.
 export function debutDuMois(mois: string): { jour: string; habituel: string; change: boolean } {
   const habituel = debutHabituel(mois), jour = debutDe(mois);
@@ -150,7 +163,8 @@ export function bilan(postes: Poste[], mois: string): Bilan {
 
 // Les virements calculés par Echo : le même total qu'aujourd'hui, réparti selon les salaires. null s'il manque un salaire.
 export function proposerVirements(postes: Poste[], mois: string): Deux | null {
-  const b = bilan(postes, mois), salaires = b.revenu.moi + b.revenu.elle;
+  // Un demi 13e salaire ne compte pas : il ne vaut que ce mois-là.
+  const b = bilan(postes.filter((p) => !estTreizieme(p)), mois), salaires = b.revenu.moi + b.revenu.elle;
   if (b.revenu.moi <= 0 || b.revenu.elle <= 0 || b.entree <= 0) return null;
   const moi = Math.round((b.entree * b.revenu.moi) / salaires / 100) * 100; // au franc près
   return { moi, elle: b.entree - moi };
@@ -622,7 +636,11 @@ function nettoyerPayes(x: unknown): { payes?: Record<string, string> } {
   return Object.keys(payes).length ? { payes } : {};
 }
 function nettoyerDebuts(x: unknown): { debuts?: Record<string, string> } {
-  const debuts = Object.fromEntries(Object.entries(obj(x)).filter(([m, j]) => MOIS_ISO.test(m) && typeof j === "string" && debutPossible(m, j)).slice(-36)) as Record<string, string>;
+  // Dans l'ordre des mois, un début qui ne tient pas avec ceux déjà gardés est laissé (pas de mois trop court ni de mois qui se chevauchent).
+  const debuts: Record<string, string> = {};
+  for (const [m, j] of Object.entries(obj(x)).filter(([m, j]) => MOIS_ISO.test(m) && typeof j === "string").sort(([a], [b]) => a.localeCompare(b)).slice(-36)) {
+    if (debutsTiennent({ ...debuts, [m]: j as string })) debuts[m] = j as string;
+  }
   return Object.keys(debuts).length ? { debuts } : {};
 }
 function nettoyerFins(x: unknown): { fins?: Record<string, Fin> } {

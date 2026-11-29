@@ -12,7 +12,7 @@ import type { ContexteModule } from "../contrat";
 import { changerCompteAPayer, changerValeur, choisirFin, cocherCharge, commencer, payer, rembourser } from "./actions";
 import { FeuilleCategories, FeuilleChanger, FeuilleDebut, FeuilleDepense, FeuillePoste, FeuilleSolde, FeuilleTreizieme, type Nouveau } from "./Feuilles";
 import {
-  PART_PLAISIR, aRemplir, debutDuMois, debutPossible, estTreizieme, avances, avancee, avecTickets, bilan, bornes, chf, debutBudget, duA, estTicket, dernierSolde, duMois, enveloppes, jourLong, moisDe, nomMois, parMois, periode, plusMoisB, pointDuMois, resteAPayer, chargesFixes, chercher, frequentes, OUVRIR_DEPENSE, type Payeur, finsAChoisir, soldeEstime, estPayee, toutesCategories, tropVite, enveloppesTropPetites, valeurDe, vivants,
+  PART_PLAISIR, aRemplir, debutAccepte, debutDuMois, estTreizieme, avances, avancee, avecTickets, bilan, bornes, chf, debutBudget, duA, estTicket, dernierSolde, duMois, enveloppes, jourLong, moisDe, nomMois, parMois, periode, plusMoisB, pointDuMois, resteAPayer, chargesFixes, chercher, frequentes, OUVRIR_DEPENSE, type Payeur, finsAChoisir, soldeEstime, estPayee, toutesCategories, tropVite, enveloppesTropPetites, valeurDe, vivants,
   type APayer, type Bilan, type Categorie, type CompteSolde, type Depense, type Enveloppe, type Poste, type Solde,
 } from "./donnees";
 
@@ -95,7 +95,7 @@ function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, ap
   const fini = plusMoisB(mois, -1);
   // Les derniers jours du mois : le salaire arrive parfois plus tôt (avant Noël). On peut alors démarrer le mois suivant aujourd'hui.
   const suivant = plusMoisB(mois, 1);
-  const demarrer = enCours && today >= plusJours(bornes(mois).au, -(JOURS_DEMARRER - 1)) && !debutDuMois(suivant).change && debutPossible(suivant, today);
+  const demarrer = enCours && today >= plusJours(bornes(mois).au, -(JOURS_DEMARRER - 1)) && !debutDuMois(suivant).change && debutAccepte(suivant, today);
   return (
     <>
       {demarrer && (
@@ -613,7 +613,7 @@ export function PageBudget({ noms, proprio, now }: ContexteModule) {
       {entete && createPortal(<button type="button" className="pilule-entete" onClick={() => setFeuilleDep({})}><Plus size={17} strokeWidth={2.4} />Dépense</button>, entete)}
       <div className="budget-mois" role="group" aria-label="Choisir le mois">
         <button type="button" aria-label="Mois d'avant" data-va="avant" onClick={() => { vibrer(4); setDecalage(decalage - 1); }}><ChevronLeft size={18} strokeWidth={2.4} animated={false} /></button>
-        <button type="button" className="budget-mois-titre" aria-label={`${nomMois(mois)}, ${periode(mois)} : changer le premier jour`} onClick={() => { vibrer(4); setDebut(mois); }}>
+        <button type="button" className="budget-mois-titre" aria-label={`${nomMois(mois)}, ${periode(mois)}${debutDuMois(mois).change ? ", début choisi à la main" : ""} : changer le premier jour`} onClick={() => { vibrer(4); setDebut(mois); }}>
           <b>{nomMois(mois)}</b><small>{periode(mois)}{debutDuMois(mois).change ? " · début choisi" : ""}</small>
         </button>
         <button type="button" aria-label="Mois suivant" data-va="apres" disabled={decalage >= 1} onClick={() => { vibrer(4); setDecalage(decalage + 1); }}><ChevronRight size={18} strokeWidth={2.4} animated={false} /></button>

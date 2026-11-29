@@ -1,10 +1,10 @@
 import { toast } from "sonner";
 import { db } from "../../data/db";
 import { lirePostes } from "./calendrier";
-import { auJour, nouvelId, plusJours, sansAccents } from "../../lib/dates";
+import { auJour, nouvelId, sansAccents } from "../../lib/dates";
 import type { Personne } from "../../lib/types";
 import {
-  CATS_BASE, DEPART, PART_PLAISIR, TREIZIEME, debutDuMois, debutPossible, estTreizieme, jourLong, nomMois, plusMoisB, bornes, avances, toutesCategories, changer, chf, cleCategorie, ecrire, estTicket, somme, moisDe, nettoyerAPayer, poserDebuts, DEBUT, proposerVirements, valeurDe,
+  CATS_BASE, DEPART, PART_PLAISIR, TREIZIEME, avecDebut, debutPossible, debutsTiennent, estTreizieme, jourLong, nomMois, plusMoisB, avances, toutesCategories, changer, chf, cleCategorie, ecrire, estTicket, somme, moisDe, nettoyerAPayer, poserDebuts, DEBUT, proposerVirements, valeurDe,
   type APayer, type Categorie, type ChoixTreizieme, type Changement, type ChoixFin, type Compte, type CompteSolde, type Depense, type Payeur, type Poste, type Rythme, type Solde, type Sorte,
 } from "./donnees";
 
@@ -291,25 +291,21 @@ export async function cocherCharge(posteId: string, mois: string, payee: boolean
 
 // Le mois démarre le jour choisi (le salaire est arrivé plus tôt) ; le mois d'avant finit la veille. null : il revient au 25.
 // Gardé sur la Part du plaisir, donc partagé entre les deux téléphones. Le jour doit rester proche du 25 (debutPossible)
-// et chaque mois garde au moins 15 jours. Rend false si ce n'est pas possible.
+// et chaque mois garde au moins 15 jours (debutsTiennent), aussi quand un début revient au 25. Rend false si ce n'est pas possible.
 export async function demarrerMois(mois: string, jour: string | null, sansBruit = false): Promise<boolean> {
   const postes = await lirePostes();
   const porteur = postes.find((p) => p.id === PART_PLAISIR);
-  if (!porteur || !/^\d{4}-(0[1-9]|1[0-2])$/.test(mois)) return false;
-  if (jour !== null) {
-    if (!debutPossible(mois, jour)) return false;
-    if (jour < plusJours(bornes(plusMoisB(mois, -1)).du, 15) || jour > plusJours(bornes(plusMoisB(mois, 1)).du, -15)) return false;
-  }
-  const avant = porteur.debuts;
-  const { [mois]: _ancien, ...autres } = avant ?? {};
-  const debuts = jour !== null && jour !== debutDuMois(mois).habituel ? { ...autres, [mois]: jour } : autres;
+  if (!porteur || !/^\d{4}-(0[1-9]|1[0-2])$/.test(mois) || (jour !== null && !debutPossible(mois, jour))) return false;
+  const avant = porteur.debuts ?? {};
+  const debuts = avecDebut(mois, jour, avant);
+  if (!debutsTiennent(debuts)) return false;
   await db.budget_postes.update(PART_PLAISIR, { debuts: Object.keys(debuts).length ? debuts : undefined });
   poserDebuts([{ ...porteur, debuts }]);
-  if (!sansBruit) toast(jour && debuts[mois] ? `${nomMois(mois)} commence le ${jourLong(jour)}` : `${nomMois(mois)} commence le ${DEBUT}, comme d'habitude`, annuler(async () => {
+  if (!sansBruit) toast(debuts[mois] ? `${nomMois(mois)} commence le ${jourLong(debuts[mois])}` : `${nomMois(mois)} commence le ${DEBUT}, comme d'habitude`, annuler(async () => {
     const la = await db.budget_postes.get(PART_PLAISIR);
     if (!la || la.debuts?.[mois] !== debuts[mois]) return; // quelqu'un a rechoisi entre-temps
-    const { [mois]: _choisi, ...reste } = la.debuts ?? {};
-    const remis = avant?.[mois] ? { ...reste, [mois]: avant[mois] } : reste;
+    const remis = avecDebut(mois, avant[mois] ?? null, la.debuts ?? {});
+    if (!debutsTiennent(remis)) return; // un autre mois a bougé depuis : l'ancien début ne tiendrait plus
     await db.budget_postes.update(PART_PLAISIR, { debuts: Object.keys(remis).length ? remis : undefined });
     poserDebuts([{ ...la, debuts: remis }]);
   }));

@@ -14,5 +14,6 @@ let suivi = false;
 export function suivreCalendrier(): void {
   if (suivi || typeof indexedDB === "undefined") return;
   suivi = true;
-  liveQuery(() => db.budget_postes.toArray()).subscribe({ next: poserDebuts, error: () => { suivi = false; } });
+  // Une erreur passagère de la base : on se réabonne un peu plus tard.
+  liveQuery(() => db.budget_postes.toArray()).subscribe({ next: poserDebuts, error: () => { suivi = false; setTimeout(suivreCalendrier, 5_000); } });
 }
