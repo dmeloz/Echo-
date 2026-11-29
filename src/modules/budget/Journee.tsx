@@ -1,6 +1,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { ChevronRight, Plus, Wallet } from "pulsoicon-react";
 import { db } from "../../data/db";
+import { lirePostes } from "./calendrier";
 import { auJour } from "../../lib/dates";
 import type { ContexteModule } from "../contrat";
 import { OUVRIR_DEPENSE, chf, echeancesDu } from "./donnees";
@@ -8,7 +9,7 @@ import { OUVRIR_DEPENSE, chf, echeancesDu } from "./donnees";
 // La ligne de la journée (accueil et vue Jour de l'Agenda) : ce qui est à payer ce jour-là. Elle ouvre le Budget. Rien à payer : rien ne s'affiche.
 export function JourneeBudget({ now, aller, jour }: ContexteModule) {
   const today = auJour(0, now), vu = jour ?? today;
-  const d = useLiveQuery(async () => ({ apayer: await db.budget_apayer.toArray(), postes: await db.budget_postes.toArray() }), [], undefined);
+  const d = useLiveQuery(async () => ({ apayer: await db.budget_apayer.toArray(), postes: await lirePostes() }), [], undefined);
   const dues = d ? echeancesDu(vu, today, d.apayer, d.postes) : [];
   // Sur l'accueil (pas dans l'Agenda), une fois le budget commencé : noter une dépense en un geste, sans passer par Echo.
   // Le Budget s'ouvre avec la feuille ouverte (demande passée par sessionStorage, lue à l'arrivée).

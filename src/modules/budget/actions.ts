@@ -1,10 +1,11 @@
 import { toast } from "sonner";
 import { db } from "../../data/db";
-import { auJour, nouvelId, sansAccents } from "../../lib/dates";
+import { lirePostes } from "./calendrier";
+import { auJour, nouvelId, plusJours, sansAccents } from "../../lib/dates";
 import type { Personne } from "../../lib/types";
 import {
-  CATS_BASE, DEPART, avances, toutesCategories, changer, chf, cleCategorie, ecrire, estTicket, somme, moisDe, nettoyerAPayer, proposerVirements, valeurDe,
-  type APayer, type Categorie, type Changement, type ChoixFin, type Compte, type CompteSolde, type Depense, type Payeur, type Poste, type Rythme, type Solde, type Sorte,
+  CATS_BASE, DEPART, PART_PLAISIR, TREIZIEME, debutDuMois, debutPossible, estTreizieme, jourLong, nomMois, plusMoisB, bornes, avances, toutesCategories, changer, chf, cleCategorie, ecrire, estTicket, somme, moisDe, nettoyerAPayer, poserDebuts, DEBUT, proposerVirements, valeurDe,
+  type APayer, type Categorie, type ChoixTreizieme, type Changement, type ChoixFin, type Compte, type CompteSolde, type Depense, type Payeur, type Poste, type Rythme, type Solde, type Sorte,
 } from "./donnees";
 
 // Les gestes du module Budget sur ses propres tables. Tout ce qui change montre « Annuler ».
@@ -17,6 +18,7 @@ const memeNom = (a: string, b: string) => sansAccents(a).trim() === sansAccents(
 
 // Pose les lignes de départ qui manquent (sans montant : chacun les remplit en les touchant). Ne touche à rien de ce qui existe.
 export async function commencer(now = new Date()): Promise<number> {
+  await lirePostes(); // le calendrier des mois d'abord
   const des = moisDe(auJour(0, now)), quand = now.getTime();
   return db.transaction("rw", db.budget_postes, async () => {
     const la = new Set(await db.budget_postes.toCollection().primaryKeys());
@@ -36,7 +38,7 @@ export interface NouveauPoste { nom: string; sorte: Sorte; qui?: Personne; compt
 export async function ajouterPoste(n: NouveauPoste): Promise<Poste | null> {
   const nom = propre(n.nom, 60);
   if (!nom) return null;
-  const tous = await db.budget_postes.toArray();
+  const tous = await lirePostes();
   const deja = tous.find((p) => p.sorte === n.sorte && p.qui === n.qui && memeNom(p.nom, nom) && valeurDe(p, n.des) !== null);
   // Donner un budget à une catégorie qui a déjà une charge du même nom : cette charge devient son enveloppe (son montant ne change pas).
   if (deja && n.cat && n.sorte === "foyer" && !deja.cat) {
@@ -82,9 +84,13 @@ export async function retirerDerniereValeur(id: string): Promise<boolean> {
 }
 // Le virement de chacun, recalculé selon les salaires (même total). Posé comme n'importe quel changement, donc corrigible à la main ensuite.
 export async function recalculerVirements(mois: string, par?: Personne): Promise<boolean> {
-  const postes = await db.budget_postes.toArray();
+  const postes = await lirePostes();
   const v = proposerVirements(postes, mois);
-  const cibles = (["moi", "elle"] as const).map((q) => postes.find((p) => p.sorte === "virement" && p.qui === q && valeurDe(p, mois) !== null));
+  // Le virement de chacun : celui de départ s'il vit encore, jamais la part d'un 13e salaire envoyée au commun.
+  const cibles = (["moi", "elle"] as const).map((q) => {
+    const siens = postes.filter((p) => p.sorte === "virement" && p.qui === q && !estTreizieme(p) && valeurDe(p, mois) !== null);
+    return siens.find((p) => p.id === `virement-${q}`) ?? siens[0];
+  });
   if (!v || !cibles[0] || !cibles[1]) return false;
   const quand = Date.now();
   await db.budget_postes.bulkPut([changer(cibles[0], { c: v.moi, des: mois, par, quand }), changer(cibles[1], { c: v.elle, des: mois, par, quand })]);
@@ -224,7 +230,7 @@ async function fondre(de: string, vers: string, nom: string, now: Date): Promise
     const ancienne = await db.budget_categories.get(de);
     if (!ancienne) return null;
     // Deux budgets encore actifs ne se fondent pas (une charge arrêtée ne compte plus).
-    const actives = (await db.budget_postes.toArray()).filter((p) => valeurDe(p, mois) !== null);
+    const actives = (await lirePostes()).filter((p) => valeurDe(p, mois) !== null);
     if (actives.some((p) => p.cat === de) && actives.some((p) => p.cat === vers)) return "deux budgets" as const;
     const existait = CATS_BASE.some((b) => b.id === vers) || !!(await db.budget_categories.get(vers));
     if (!existait) await db.budget_categories.add({ id: vers, nom, cree: Date.now() });
@@ -279,6 +285,56 @@ export async function cocherCharge(posteId: string, mois: string, payee: boolean
     const { [mois]: _coche, ...reste } = la.payes ?? {}; // seulement ce mois : une coche d'un autre mois arrivée entre-temps reste
     await db.budget_postes.update(posteId, { payes: Object.keys(reste).length ? reste : undefined });
   }));
+}
+
+/* ---------- Démarrer un mois un autre jour ---------- */
+
+// Le mois démarre le jour choisi (le salaire est arrivé plus tôt) ; le mois d'avant finit la veille. null : il revient au 25.
+// Gardé sur la Part du plaisir, donc partagé entre les deux téléphones. Le jour doit rester proche du 25 (debutPossible)
+// et chaque mois garde au moins 15 jours. Rend false si ce n'est pas possible.
+export async function demarrerMois(mois: string, jour: string | null, sansBruit = false): Promise<boolean> {
+  const postes = await lirePostes();
+  const porteur = postes.find((p) => p.id === PART_PLAISIR);
+  if (!porteur || !/^\d{4}-(0[1-9]|1[0-2])$/.test(mois)) return false;
+  if (jour !== null) {
+    if (!debutPossible(mois, jour)) return false;
+    if (jour < plusJours(bornes(plusMoisB(mois, -1)).du, 15) || jour > plusJours(bornes(plusMoisB(mois, 1)).du, -15)) return false;
+  }
+  const avant = porteur.debuts;
+  const { [mois]: _ancien, ...autres } = avant ?? {};
+  const debuts = jour !== null && jour !== debutDuMois(mois).habituel ? { ...autres, [mois]: jour } : autres;
+  await db.budget_postes.update(PART_PLAISIR, { debuts: Object.keys(debuts).length ? debuts : undefined });
+  poserDebuts([{ ...porteur, debuts }]);
+  if (!sansBruit) toast(jour && debuts[mois] ? `${nomMois(mois)} commence le ${jourLong(jour)}` : `${nomMois(mois)} commence le ${DEBUT}, comme d'habitude`, annuler(async () => {
+    const la = await db.budget_postes.get(PART_PLAISIR);
+    if (!la || la.debuts?.[mois] !== debuts[mois]) return; // quelqu'un a rechoisi entre-temps
+    const { [mois]: _choisi, ...reste } = la.debuts ?? {};
+    const remis = avant?.[mois] ? { ...reste, [mois]: avant[mois] } : reste;
+    await db.budget_postes.update(PART_PLAISIR, { debuts: Object.keys(remis).length ? remis : undefined });
+    poserDebuts([{ ...la, debuts: remis }]);
+  }));
+  return true;
+}
+
+/* ---------- Le demi 13e salaire ---------- */
+
+// Le demi 13e salaire de l'un de vous, le mois où il arrive. Rien n'est ajouté avant que vous ayez choisi quoi en faire :
+// « mois » : il s'ajoute à ce qui lui reste ce mois-là. « epargne » : il entre, et il est mis de côté aussitôt (ce qui lui reste ne bouge pas).
+// « partage » : il entre, et la moitié part au compte commun (elle se partage entre épargne et plaisir comme le reste du commun).
+// Chaque ligne ne vaut que ce mois-là ; « Annuler » les retire toutes.
+export async function ajouterTreizieme(qui: Personne, c: number, mois: string, choix: ChoixTreizieme, par?: Personne): Promise<boolean> {
+  if (!Number.isInteger(c) || c <= 0) return false;
+  const quand = Date.now(), fin = plusMoisB(mois, 1), base = `${TREIZIEME}${nouvelId()}`;
+  const ligne = (suffixe: string, nom: string, sorte: Sorte, montant: number, i: number): Poste => ({
+    id: `${base}-${suffixe}`, nom, sorte, qui, rythme: "mois", valeurs: [{ des: mois, c: montant, quand, ...(par ? { par } : {}) }], fin, cree: quand + i,
+  });
+  const postes = [ligne("revenu", "Demi 13e salaire", "revenu", c, 0)];
+  if (choix === "epargne") postes.push(ligne("epargne", "13e mis de côté", "perso", c, 1));
+  if (choix === "partage") postes.push(ligne("commun", "13e au compte commun", "virement", Math.round(c / 2), 1));
+  await db.budget_postes.bulkAdd(postes);
+  toast(choix === "mois" ? "13e salaire ajouté au mois" : choix === "epargne" ? "13e salaire : mis de côté" : "13e salaire : la moitié va au commun",
+    annuler(() => db.budget_postes.bulkDelete(postes.map((p) => p.id))));
+  return true;
 }
 
 /* ---------- Les soldes ---------- */

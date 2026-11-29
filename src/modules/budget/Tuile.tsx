@@ -1,13 +1,14 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { Wallet } from "pulsoicon-react";
 import { db } from "../../data/db";
+import { lirePostes } from "./calendrier";
 import { auJour } from "../../lib/dates";
 import type { ContexteModule } from "../contrat";
 import { aRemplir, bilan, chf, moisDe, resteAPayer } from "./donnees";
 
 // La tuile de l'accueil : ce qui te reste ce mois-ci, ou la prochaine facture à payer.
 export function TuileBudget({ proprio, now, aller }: ContexteModule) {
-  const d = useLiveQuery(async () => ({ postes: await db.budget_postes.toArray(), apayer: await db.budget_apayer.toArray() }), [], undefined);
+  const d = useLiveQuery(async () => ({ postes: await lirePostes(), apayer: await db.budget_apayer.toArray() }), [], undefined);
   let texte = "Votre budget à deux";
   if (d?.postes.length) {
     const mois = moisDe(auJour(0, now)), b = bilan(d.postes, mois);

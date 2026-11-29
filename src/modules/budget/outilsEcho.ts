@@ -1,4 +1,5 @@
 import { db } from "../../data/db";
+import { lirePostes } from "./calendrier";
 import { auJour, iso, plusJours } from "../../lib/dates";
 import type { Action, ContexteEcho, Executant } from "../../lib/echo/outils";
 import type { Personne } from "../../lib/types";
@@ -17,7 +18,7 @@ const PAS_COMMENCE = "Le budget du foyer n'est pas encore commencé : il faut ou
 const DEUX: Personne[] = ["moi", "elle"];
 
 async function tout() {
-  const postes = await db.budget_postes.toArray();
+  const postes = await lirePostes();
   const depenses = avecTickets(await db.budget_depenses.toArray(), await db.cuisine_tickets.toArray(), debutBudget(postes));
   return { postes, depenses, categories: toutesCategories(await db.budget_categories.toArray() as Categorie[]), apayer: await db.budget_apayer.toArray(), soldes: await db.budget_soldes.toArray() };
 }

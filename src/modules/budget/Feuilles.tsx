@@ -1,13 +1,13 @@
 import { Plus } from "pulsoicon-react";
 import { useState, type ReactNode } from "react";
 import { Drawer } from "vaul";
-import { auJour } from "../../lib/dates";
+import { auJour, plusJours } from "../../lib/dates";
 import { vibrer } from "../../lib/gestes";
 import type { Noms, Personne } from "../../lib/types";
-import { ajouterCategorie, ajouterDepense, renommerCategorie, retirerCategorie, ajouterPoste, modifierDepense, retirerDepense, arreterPoste, changerPoste, changerValeur, noterSolde, recalculerVirements, retirerDerniereValeur } from "./actions";
+import { ajouterCategorie, ajouterDepense, ajouterTreizieme, demarrerMois, renommerCategorie, retirerCategorie, ajouterPoste, modifierDepense, retirerDepense, arreterPoste, changerPoste, changerValeur, noterSolde, recalculerVirements, retirerDerniereValeur } from "./actions";
 import {
-  CATS_BASE, chf, ecrire, effets, estTicket, jourLong, historique, lireMontant, nomMois, plusMoisB, proposerVirements, toutesCategories, valeurDe,
-  type Categorie, type Compte, type Frequente, type CompteSolde, type Depense, type Effet, type Payeur, type Poste, type Rythme, type Sorte,
+  AVANCE_MAX, CATS_BASE, DEBUT, RETARD_MAX, chf, debutDuMois, debutPossible, periode, ecrire, effets, estTicket, jourLong, historique, lireMontant, nomMois, plusMoisB, proposerVirements, toutesCategories, valeurDe,
+  type Categorie, type ChoixTreizieme, type Compte, type Frequente, type CompteSolde, type Depense, type Effet, type Payeur, type Poste, type Rythme, type Sorte,
 } from "./donnees";
 
 // Les feuilles du Budget (elles montent du bas, comme la feuille d'une tâche).
@@ -265,6 +265,55 @@ export function FeuilleSolde({ compte, onFermer }: { compte: CompteSolde; onFerm
       <ChampMontant id="b-solde" valeur={texte} onChange={setTexte} focus />
       <p className="aide-champ centre">Le chiffre que tu vois dans ta banque aujourd'hui.</p>
       <Pied onFermer={onFermer} libelle="Noter" pret={c !== null} />
+    </Feuille>
+  );
+}
+
+/* ---------- Le début d'un mois ---------- */
+
+// Démarrer un mois un autre jour que le 25 (le salaire est arrivé plus tôt), ou le remettre au 25. Le jour proposé : aujourd'hui s'il est possible.
+export function FeuilleDebut({ mois, today, onFermer }: { mois: string; today: string; onFermer: () => void }) {
+  const d = debutDuMois(mois);
+  const [jour, setJour] = useState(() => (!d.change && debutPossible(mois, today) ? today : d.jour));
+  const [refus, setRefus] = useState(false);
+  const pret = debutPossible(mois, jour) && jour !== d.jour;
+  return (
+    <Feuille titre={`Début de ${nomMois(mois).toLowerCase()}`} onFermer={onFermer} onValider={async () => { if (!pret) return; vibrer(8); if (await demarrerMois(mois, jour)) onFermer(); else setRefus(true); }}>
+      <p className="aide-champ">{nomMois(mois)} commence {d.change ? `le ${jourLong(d.jour)}, choisi à la main` : `le ${jourLong(d.jour)}, jour des salaires`}. Le salaire arrive un autre jour ? Choisis le jour où il est arrivé : le mois d'avant finira la veille, pour vous deux.</p>
+      <div className="champ"><label className="lab" htmlFor="b-debut">Le premier jour</label>
+        <input id="b-debut" className="saisie" type="date" value={jour} min={plusJours(d.habituel, -AVANCE_MAX)} max={plusJours(d.habituel, RETARD_MAX)} onChange={(e) => { setRefus(false); if (e.target.value) setJour(e.target.value); }} />
+      </div>
+      {refus && <p className="aide-champ" role="alert">Ce jour laisserait un mois trop court (moins de 15 jours). Choisis un jour plus proche du {DEBUT}.</p>}
+      {d.change && <button type="button" className="bouton-texte gauche" onClick={async () => { vibrer(8); if (await demarrerMois(mois, null)) onFermer(); }}>Revenir au {DEBUT}, comme d'habitude</button>}
+      <Pied onFermer={onFermer} libelle="Démarrer ce jour-là" pret={pret} />
+    </Feuille>
+  );
+}
+
+/* ---------- Le demi 13e salaire ---------- */
+
+const CHOIX_13: Array<[ChoixTreizieme, string, string]> = [
+  ["mois", "Dans le mois", "Il s'ajoute à ce qui reste ce mois-ci."],
+  ["epargne", "À l'épargne", "Il est mis de côté : ce qui reste ne bouge pas."],
+  ["partage", "Moitié au commun", "La moitié part au compte commun (épargne et plaisir), l'autre moitié reste."],
+];
+// Le demi 13e salaire de l'un de vous : rien n'est ajouté tant que vous n'avez pas choisi quoi en faire.
+export function FeuilleTreizieme({ qui, mois, nom, proprio, onFermer }: { qui: Personne; mois: string; nom: string; proprio: Personne; onFermer: () => void }) {
+  const [texte, setTexte] = useState("");
+  const [choix, setChoix] = useState<ChoixTreizieme | null>(null);
+  const c = lireMontant(texte);
+  const pret = c !== null && c > 0 && choix !== null;
+  return (
+    <Feuille titre={qui === proprio ? "Ton demi 13e salaire" : `Le demi 13e salaire de ${nom}`} onFermer={onFermer} onValider={async () => { if (!pret) return; vibrer(8); if (await ajouterTreizieme(qui, c, mois, choix, proprio)) onFermer(); }}>
+      <ChampMontant id="b-13e" valeur={texte} onChange={setTexte} focus />
+      <p className="aide-champ centre">Le montant reçu, pour {nomMois(mois).toLowerCase()} seulement ({periode(mois)}).</p>
+      <div className="champ"><span className="lab">Qu'en faire ?</span>
+        <div className="puces" role="group" aria-label="Qu'en faire">
+          {CHOIX_13.map(([k, libelle]) => <button key={k} type="button" className="puce" aria-pressed={choix === k} onClick={() => { vibrer(4); setChoix(k); }}>{libelle}</button>)}
+        </div>
+        <p className="aide-champ">{choix ? CHOIX_13.find(([k]) => k === choix)![2] : "Vous choisissez : rien n'est ajouté avant."}{choix === "partage" && c ? ` ${chf(Math.round(c / 2))} CHF au commun.` : ""}</p>
+      </div>
+      <Pied onFermer={onFermer} libelle="Ajouter" pret={pret} />
     </Feuille>
   );
 }

@@ -3,15 +3,16 @@ import { ChevronLeft, ChevronRight, Plus, Users } from "pulsoicon-react";
 import { Fragment, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { db } from "../../data/db";
+import { lirePostes } from "./calendrier";
 import { poserReglage, useReglage } from "../../data/hooks";
-import { auJour } from "../../lib/dates";
+import { auJour, plusJours } from "../../lib/dates";
 import { vibrer } from "../../lib/gestes";
 import { autre, type Noms, type Personne } from "../../lib/types";
 import type { ContexteModule } from "../contrat";
 import { changerCompteAPayer, changerValeur, choisirFin, cocherCharge, commencer, payer, rembourser } from "./actions";
-import { FeuilleCategories, FeuilleChanger, FeuilleDepense, FeuillePoste, FeuilleSolde, type Nouveau } from "./Feuilles";
+import { FeuilleCategories, FeuilleChanger, FeuilleDebut, FeuilleDepense, FeuillePoste, FeuilleSolde, FeuilleTreizieme, type Nouveau } from "./Feuilles";
 import {
-  PART_PLAISIR, aRemplir, avances, avancee, avecTickets, bilan, bornes, chf, debutBudget, duA, estTicket, dernierSolde, duMois, enveloppes, jourLong, moisDe, nomMois, parMois, periode, plusMoisB, pointDuMois, resteAPayer, chargesFixes, chercher, frequentes, OUVRIR_DEPENSE, type Payeur, finsAChoisir, soldeEstime, estPayee, toutesCategories, tropVite, enveloppesTropPetites, valeurDe, vivants,
+  PART_PLAISIR, aRemplir, debutDuMois, debutPossible, estTreizieme, avances, avancee, avecTickets, bilan, bornes, chf, debutBudget, duA, estTicket, dernierSolde, duMois, enveloppes, jourLong, moisDe, nomMois, parMois, periode, plusMoisB, pointDuMois, resteAPayer, chargesFixes, chercher, frequentes, OUVRIR_DEPENSE, type Payeur, finsAChoisir, soldeEstime, estPayee, toutesCategories, tropVite, enveloppesTropPetites, valeurDe, vivants,
   type APayer, type Bilan, type Categorie, type CompteSolde, type Depense, type Enveloppe, type Poste, type Solde,
 } from "./donnees";
 
@@ -70,11 +71,14 @@ function Depart() {
   );
 }
 
+// Combien de jours avant la fin du mois la carte « Le salaire est arrivé ? » se montre.
+const JOURS_DEMARRER = 12;
+
 /* ---------- Mois : ce qui reste à chacun, puis le commun ---------- */
 
-function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, apayer, today, onChacun, onPartie, onPoint, onEnveloppe, onDepense, onChercher }: Vue & {
+function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, apayer, today, onChacun, onPartie, onPoint, onEnveloppe, onDepense, onChercher, onDebut }: Vue & {
   depenses: Depense[]; categories: Categorie[]; apayer: APayer[]; today: string; onChacun: (p: Personne) => void; onPartie: (p: Partie) => void; onPoint: () => void;
-  onEnveloppe: (cat: string) => void; onDepense: (f: FeuilleDep) => void; onChercher: () => void;
+  onEnveloppe: (cat: string) => void; onDepense: (f: FeuilleDep) => void; onChercher: () => void; onDebut: (mois: string) => void;
 }) {
   const [facture, setFacture] = useState<string | null>(null);
   const [toutes, setToutes] = useState(false);
@@ -89,8 +93,16 @@ function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, ap
   // Le reste des enveloppes du mois fini attend votre choix (montré seulement sur le mois en cours).
   const aChoisir = enCours ? finsAChoisir(postes, depenses, mois, categories) : [];
   const fini = plusMoisB(mois, -1);
+  // Les derniers jours du mois : le salaire arrive parfois plus tôt (avant Noël). On peut alors démarrer le mois suivant aujourd'hui.
+  const suivant = plusMoisB(mois, 1);
+  const demarrer = enCours && today >= plusJours(bornes(mois).au, -(JOURS_DEMARRER - 1)) && !debutDuMois(suivant).change && debutPossible(suivant, today);
   return (
     <>
+      {demarrer && (
+        <button type="button" className="budget-a-remplir" onClick={() => { vibrer(4); onDebut(suivant); }}>
+          <b>Le salaire est arrivé ?</b><span>Démarrer {nomMois(suivant).toLowerCase()} aujourd'hui : {nomMois(mois).toLowerCase()} finira hier.</span>
+        </button>
+      )}
       {aChoisir.length > 0 && (
         <section className="g liste-stock budget-liste budget-fin">
           <span className="lab">{nomMois(fini)} est fini</span>
@@ -420,7 +432,7 @@ function Charges({ postes, b, mois, noms, proprio, ouvrir, onChacun, onNouveau, 
 
 /* ---------- Le détail de chacun ---------- */
 
-function Chacun({ postes, b, mois, noms, proprio, ouvrir, qui, onRetour, onNouveau }: Vue & { qui: Personne; onRetour: () => void; onNouveau: (n: Nouveau) => void }) {
+function Chacun({ postes, b, mois, noms, proprio, ouvrir, qui, onRetour, onNouveau, onTreizieme }: Vue & { qui: Personne; onRetour: () => void; onNouveau: (n: Nouveau) => void; onTreizieme: () => void }) {
   const siens = vivants(postes, mois).filter((p) => p.qui === qui);
   const ligne = (p: Poste, signe: string) => (
     <li key={p.id}><button type="button" className="stock-ligne" onClick={() => ouvrir(p.id)}>
@@ -436,7 +448,8 @@ function Chacun({ postes, b, mois, noms, proprio, ouvrir, qui, onRetour, onNouve
         <small>salaire − charges perso − virement au commun</small>
       </section>
       <section className="g liste-stock budget-liste"><span className="lab">Ce qui entre</span><ul>{siens.filter((p) => p.sorte === "revenu").map((p) => ligne(p, ""))}</ul>
-        <button type="button" className="bouton-texte gauche" onClick={() => onNouveau({ sorte: "revenu", qui, une: true })}>Ajouter une entrée ce mois-ci (13e salaire, extra…)</button>
+        {!siens.some((p) => p.sorte === "revenu" && estTreizieme(p)) && <button type="button" className="bouton-texte gauche" onClick={onTreizieme}>{qui === proprio ? "Ton" : "Son"} demi 13e salaire est arrivé</button>}
+        <button type="button" className="bouton-texte gauche" onClick={() => onNouveau({ sorte: "revenu", qui, une: true })}>Ajouter une autre entrée ce mois-ci (extra…)</button>
       </section>
       <section className="g liste-stock budget-liste"><span className="lab">{qui === proprio ? "Tes" : "Ses"} charges perso · {chf(b.perso[qui])}</span>
         <ul>{siens.filter((p) => p.sorte === "perso").sort((x, y) => (parMois(y, mois) ?? 0) - (parMois(x, mois) ?? 0)).map((p) => ligne(p, "− "))}</ul>
@@ -523,7 +536,7 @@ function Comptes({ postes, mois, ouvrir, soldes, depenses, apayer, today, onSold
 export function PageBudget({ noms, proprio, now }: ContexteModule) {
   const today = auJour(0, now);
   const donnees = useLiveQuery(async () => ({
-    postes: await db.budget_postes.toArray(), depenses: await db.budget_depenses.toArray(), categories: await db.budget_categories.toArray() as Categorie[],
+    postes: await lirePostes(), depenses: await db.budget_depenses.toArray(), categories: await db.budget_categories.toArray() as Categorie[],
     soldes: await db.budget_soldes.toArray(), apayer: await db.budget_apayer.toArray(),
     // Les tickets de caisse gardés par Cuisine : le Budget les lit (rien n'est copié) pour les compter dans les Courses.
     tickets: await db.cuisine_tickets.toArray(),
@@ -540,6 +553,8 @@ export function PageBudget({ noms, proprio, now }: ContexteModule) {
   const [enveloppe, setEnveloppe] = useState<string | null>(null);
   const [recherche, setRecherche] = useState(false);
   const [gererCats, setGererCats] = useState(false);
+  const [debut, setDebut] = useState<string | null>(null);
+  const [treizieme, setTreizieme] = useState<Personne | null>(null);
   // La demande de la tuile est lue à l'arrivée (état de départ), puis effacée.
   useEffect(() => { try { sessionStorage.removeItem(OUVRIR_DEPENSE); } catch { /* rien */ } }, []);
   const [solde, setSolde] = useState<CompteSolde | null>(null);
@@ -567,6 +582,8 @@ export function PageBudget({ noms, proprio, now }: ContexteModule) {
       {feuilleDep && <FeuilleDepense key={feuilleDep.depense?.id ?? feuilleDep.cat ?? "nouvelle"} categories={categories} noms={noms} proprio={proprio} depense={feuilleDep.depense} cat={feuilleDep.cat} frequentes={feuilleDep.depense ? [] : frequentes(depenses, today)} onFermer={() => setFeuilleDep(null)} />}
       {gererCats && <FeuilleCategories categories={categories} onFermer={() => setGererCats(false)} />}
       {solde && <FeuilleSolde compte={solde} onFermer={() => setSolde(null)} />}
+      {debut && <FeuilleDebut key={debut} mois={debut} today={today} onFermer={() => setDebut(null)} />}
+      {treizieme && <FeuilleTreizieme qui={treizieme} mois={mois} nom={noms[treizieme]} proprio={proprio} onFermer={() => setTreizieme(null)} />}
     </>
   );
 
@@ -574,7 +591,7 @@ export function PageBudget({ noms, proprio, now }: ContexteModule) {
   if (enveloppe) return <><DetailEnveloppe {...vue} cat={enveloppe} depenses={depenses} categories={categories} today={today} onRetour={() => setEnveloppe(null)} onDepense={setFeuilleDep} onNouveau={setNouveau} />{feuilles}</>;
   if (point) return <><PointDuMois postes={postes} mois={mois} noms={noms} proprio={proprio} depenses={depenses} categories={categories} apayer={apayer} today={today} onRetour={() => setPoint(false)} onCategorie={setEnveloppe} />{feuilles}</>;
   if (entreNous) return <><EntreNous depenses={depenses} categories={categories} noms={noms} proprio={proprio} onRetour={() => setEntreNous(false)} onDepense={(d) => setFeuilleDep({ depense: d })} />{feuilles}</>;
-  if (chacun) return <><Chacun {...vue} qui={chacun} onRetour={() => setChacun(null)} onNouveau={setNouveau} />{feuilles}</>;
+  if (chacun) return <><Chacun {...vue} qui={chacun} onRetour={() => setChacun(null)} onNouveau={setNouveau} onTreizieme={() => setTreizieme(chacun)} />{feuilles}</>;
   if (groupe) return (
     <>
       <button type="button" className="retour-agenda" onClick={() => setGroupe(null)}><ChevronLeft size={18} strokeWidth={2} animated={false} /> Charges</button>
@@ -596,7 +613,9 @@ export function PageBudget({ noms, proprio, now }: ContexteModule) {
       {entete && createPortal(<button type="button" className="pilule-entete" onClick={() => setFeuilleDep({})}><Plus size={17} strokeWidth={2.4} />Dépense</button>, entete)}
       <div className="budget-mois" role="group" aria-label="Choisir le mois">
         <button type="button" aria-label="Mois d'avant" data-va="avant" onClick={() => { vibrer(4); setDecalage(decalage - 1); }}><ChevronLeft size={18} strokeWidth={2.4} animated={false} /></button>
-        <div><b>{nomMois(mois)}</b><small>{periode(mois)}</small></div>
+        <button type="button" className="budget-mois-titre" aria-label={`${nomMois(mois)}, ${periode(mois)} : changer le premier jour`} onClick={() => { vibrer(4); setDebut(mois); }}>
+          <b>{nomMois(mois)}</b><small>{periode(mois)}{debutDuMois(mois).change ? " · début choisi" : ""}</small>
+        </button>
         <button type="button" aria-label="Mois suivant" data-va="apres" disabled={decalage >= 1} onClick={() => { vibrer(4); setDecalage(decalage + 1); }}><ChevronRight size={18} strokeWidth={2.4} animated={false} /></button>
         {decalage !== 0 && <button type="button" className="bouton-texte" onClick={() => setDecalage(0)}>Revenir à ce mois</button>}
       </div>
@@ -615,7 +634,7 @@ export function PageBudget({ noms, proprio, now }: ContexteModule) {
       <Fragment key={mois}>
       {partie === "charges" ? <Charges {...vue} today={today} onChacun={setChacun} onNouveau={setNouveau} onGroupe={setGroupe} />
         : partie === "comptes" ? <Comptes {...vue} soldes={soldes} depenses={depenses} apayer={apayer} today={today} onSolde={setSolde} onNouveau={setNouveau} onGroupe={setGroupe} />
-        : <Mois {...vue} depenses={depenses} categories={categories} apayer={apayer} today={today} onChacun={setChacun} onPartie={(p) => poserReglage("budgetPartie", p)} onPoint={() => setPoint(true)} onEnveloppe={setEnveloppe} onDepense={setFeuilleDep} onChercher={() => setRecherche(true)} />}
+        : <Mois {...vue} depenses={depenses} categories={categories} apayer={apayer} today={today} onChacun={setChacun} onPartie={(p) => poserReglage("budgetPartie", p)} onPoint={() => setPoint(true)} onEnveloppe={setEnveloppe} onDepense={setFeuilleDep} onChercher={() => setRecherche(true)} onDebut={setDebut} />}
       </Fragment>
       {feuilles}
     </>

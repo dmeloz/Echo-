@@ -13,10 +13,21 @@ import type { Personne } from "../../lib/types";
 
 // Le mois de budget commence le 25 (jour des salaires) et porte le nom du mois où il finit :
 // « Décembre » va du 25 novembre au 24 décembre. Un mois s'écrit AAAA-MM.
+// Un mois peut démarrer un autre jour, choisi à la main (le salaire arrive plus tôt, avant Noël) : le mois d'avant finit alors la veille.
+// Ces débuts sont gardés sur la ligne « Part du plaisir » (debuts, partagée entre les deux téléphones) et posés ici par poserDebuts,
+// à chaque lecture des postes : moisDe et bornes les suivent, donc tous les calculs aussi.
 export const DEBUT = 25;
+let debutsPoses: Record<string, string> = {};
+export function poserDebuts(postes: Poste[]): void { debutsPoses = postes.find((p) => p.id === PART_PLAISIR)?.debuts ?? {}; }
+// Le premier jour d'un mois s'il n'a pas été changé : le 25 du mois d'avant.
+function debutHabituel(mois: string): string { const [a, m] = mois.split("-").map(Number); return iso(new Date(a, m - 2, DEBUT, 12)); }
+const debutDe = (mois: string) => debutsPoses[mois] ?? debutHabituel(mois);
 export function moisDe(jour: string): string {
   const [a, m, j] = jour.split("-").map(Number);
-  return j >= DEBUT ? plusMoisB(`${a}-${z(m)}`, 1) : `${a}-${z(m)}`;
+  const habituel = j >= DEBUT ? plusMoisB(`${a}-${z(m)}`, 1) : `${a}-${z(m)}`;
+  if (jour >= debutDe(plusMoisB(habituel, 1))) return plusMoisB(habituel, 1);
+  if (jour < debutDe(habituel)) return plusMoisB(habituel, -1);
+  return habituel;
 }
 export function plusMoisB(mois: string, n: number): string {
   const [a, m] = mois.split("-").map(Number);
@@ -25,8 +36,18 @@ export function plusMoisB(mois: string, n: number): string {
 }
 // Le premier et le dernier jour du mois de budget.
 export function bornes(mois: string): { du: string; au: string } {
-  const [a, m] = mois.split("-").map(Number);
-  return { du: iso(new Date(a, m - 2, DEBUT, 12)), au: iso(new Date(a, m - 1, DEBUT - 1, 12)) };
+  return { du: debutDe(mois), au: plusJours(debutDe(plusMoisB(mois, 1)), -1) };
+}
+// Jusqu'où un début peut bouger : 20 jours avant le 25, 10 jours après. Chaque mois garde au moins 15 jours.
+export const AVANCE_MAX = 20, RETARD_MAX = 10;
+export function debutPossible(mois: string, jour: string): boolean {
+  const h = debutHabituel(mois);
+  return JOUR_ISO.test(jour) && jour >= plusJours(h, -AVANCE_MAX) && jour <= plusJours(h, RETARD_MAX);
+}
+// Le début d'un mois, et s'il a été changé à la main.
+export function debutDuMois(mois: string): { jour: string; habituel: string; change: boolean } {
+  const habituel = debutHabituel(mois), jour = debutDe(mois);
+  return { jour, habituel, change: jour !== habituel };
 }
 const majuscule = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export const nomMois = (mois: string) => majuscule(new Date(mois + "-01T12:00:00").toLocaleDateString("fr-FR", { month: "long" }));
@@ -56,16 +77,21 @@ export interface Valeur { des: string; c: number; une?: boolean; quand: number; 
 // echeance : pour un poste à l'année, quand la facture tombe (MM-JJ), si on le sait.
 // fins : pour une enveloppe (ou la part du plaisir), ce qui a été choisi à la fin d'un mois pour son reste (clé : le mois fini).
 // payes : pour une charge du foyer, le jour où elle a été cochée « payée », par mois.
+// debuts : sur la Part du plaisir seulement, le jour où un mois a été démarré à la main (clé : le mois).
 export interface Poste {
   id: string; nom: string; sorte: Sorte; qui?: Personne; compte?: Compte; rythme: Rythme;
   groupe?: string; cat?: string; note?: string; echeance?: string; valeurs: Valeur[]; fin?: string; cree: number;
-  fins?: Record<string, Fin>; payes?: Record<string, string>;
+  fins?: Record<string, Fin>; payes?: Record<string, string>; debuts?: Record<string, string>;
 }
 // Le reste d'une enveloppe à la fin du mois, choisi par vous deux : à l'épargne, ou reporté sur le mois suivant.
 // c : le montant (négatif pour un dépassement : pris sur l'épargne, ou sur le budget du mois suivant).
 export type ChoixFin = "epargne" | "report";
 export interface Fin { choix: ChoixFin; c: number; quand: number; par?: Personne }
 export const PART_PLAISIR = "part-plaisir";
+// Les lignes d'un demi 13e salaire ont un id qui commence ainsi (elles ne valent que le mois où il arrive).
+export const TREIZIEME = "treizieme-";
+export type ChoixTreizieme = "mois" | "epargne" | "partage";
+export const estTreizieme = (p: Poste) => p.id.startsWith(TREIZIEME);
 // La tuile de l'accueil demande d'ouvrir la feuille d'une nouvelle dépense (clé de sessionStorage, lue une fois à l'arrivée dans Budget).
 export const OUVRIR_DEPENSE = "echo-budget-ouvrir-depense";
 
@@ -588,12 +614,16 @@ export function nettoyerPoste(x: unknown): Poste | null {
     rythme: o.rythme === "an" ? "an" : "mois", ...(txt(o.groupe, 40).trim() ? { groupe: txt(o.groupe, 40).trim() } : {}), ...(txt(o.cat, 40) ? { cat: txt(o.cat, 40) } : {}),
     ...(txt(o.note, 200) ? { note: txt(o.note, 200) } : {}), ...(/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(echeance) ? { echeance } : {}),
     valeurs, ...(MOIS_ISO.test(fin) ? { fin } : {}), cree: nb(o.cree) ?? Date.now(),
-    ...nettoyerFins(o.fins), ...nettoyerPayes(o.payes),
+    ...nettoyerFins(o.fins), ...nettoyerPayes(o.payes), ...(id === PART_PLAISIR ? nettoyerDebuts(o.debuts) : {}),
   };
 }
 function nettoyerPayes(x: unknown): { payes?: Record<string, string> } {
   const payes = Object.fromEntries(Object.entries(obj(x)).filter(([m, j]) => MOIS_ISO.test(m) && typeof j === "string" && JOUR_ISO.test(j)).slice(-36)) as Record<string, string>;
   return Object.keys(payes).length ? { payes } : {};
+}
+function nettoyerDebuts(x: unknown): { debuts?: Record<string, string> } {
+  const debuts = Object.fromEntries(Object.entries(obj(x)).filter(([m, j]) => MOIS_ISO.test(m) && typeof j === "string" && debutPossible(m, j)).slice(-36)) as Record<string, string>;
+  return Object.keys(debuts).length ? { debuts } : {};
 }
 function nettoyerFins(x: unknown): { fins?: Record<string, Fin> } {
   const fins: Record<string, Fin> = {};
