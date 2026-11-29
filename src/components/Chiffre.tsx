@@ -10,15 +10,15 @@ export function Chiffre({ valeur, format = String }: { valeur: number; format?: 
   const [vu, setVu] = useState(valeur);
   // Le chiffre affiché à l'instant : un nouveau changement repart de là, sans saut.
   const affiche = useRef(valeur);
-  affiche.current = vu;
   useEffect(() => {
     const de = affiche.current;
-    if (de === valeur || calme()) { setVu(valeur); return; }
+    const montrer = (n: number) => { affiche.current = n; setVu(n); };
+    if (de === valeur || calme()) { montrer(valeur); return; }
     let image = 0;
     const debut = performance.now();
     const pas = (t: number) => {
       const x = Math.min(1, (t - debut) / DUREE);
-      setVu(x < 1 ? de + (valeur - de) * douce(x) : valeur);
+      montrer(x < 1 ? de + (valeur - de) * douce(x) : valeur);
       if (x < 1) image = requestAnimationFrame(pas);
     };
     image = requestAnimationFrame(pas);
