@@ -44,12 +44,14 @@ export function NouveauDepart({ noms, proprio, actifs, now, onRelier, onFini }: 
   const [occupe, setOccupe] = useState(false);
   const cadre = useRef<HTMLDivElement>(null);
   const a = (id: string) => actifs.some((m) => m.id === id && m.etat === "construit");
-  const toi = noms[proprio], mois = moisDe(auJour(0, now));
+  // Le mois de budget, lu après le calendrier des mois (un début choisi à la main le change) : le même que l'étape Budget.
+  const moisLu = useLiveQuery(async () => { await lirePostes(); return moisDe(auJour(0, now)); }, [now]);
+  const toi = noms[proprio], mois = moisLu ?? moisDe(auJour(0, now));
 
   const etapes: Etape[] = [
     { id: "accueil", Icone: Rocket, titre: "On repart de zéro", corps: <>
       <p>Echo garde ce qui est juste : vous deux, vos horaires, le budget, l'agenda iCloud et les tâches à venir.</p>
-      <p>Les essais de ces derniers jours s'en vont : courses, stock, tâches d'exemple et corbeille.</p>
+      <p>Les essais de ces derniers jours sont retirés, et ce téléphone range ses tâches d'exemple et vide sa corbeille.</p>
       <p>La Maison est éteinte pour l'instant. Ses corvées sont gardées pour plus tard.</p>
       <p>Quelques étapes pour tout relire, puis Echo se lance.</p>
     </> },
@@ -84,21 +86,25 @@ export function NouveauDepart({ noms, proprio, actifs, now, onRelier, onFini }: 
   const e = etapes[i], derniere = i === etapes.length - 1;
   const aller = (n: number) => poserReglage("departEtape", etapes[n].id).then(() => cadre.current?.scrollTo(0, 0), (err) => toast(echecEcriture(err), { duration: 7000 }));
 
-  // Au début : le téléphone fait son ménage (exemples, corbeille) et la Maison s'éteint, ses données restent (demande de Dany, 29/11).
+  // Au début, une seule fois (revenir à l'accueil ne le refait pas) : le téléphone fait son ménage (exemples, corbeille)
+  // et la Maison s'éteint, ses données restent (demande de Dany, 29/11).
   const commencer = async () => {
     setOccupe(true);
     try {
-      await effacerExemples();
-      await db.corbeille.clear();
-      const masques = ((await db.reglages.get("modulesMasques"))?.valeur as string[] | undefined) ?? [];
-      if (!masques.includes("maison")) await poserReglage("modulesMasques", [...masques, "maison"]);
+      if (!(await db.reglages.get("departNettoye"))?.valeur) {
+        await effacerExemples();
+        await db.corbeille.clear();
+        const masques = ((await db.reglages.get("modulesMasques"))?.valeur as string[] | undefined) ?? [];
+        if (!masques.includes("maison")) await poserReglage("modulesMasques", [...masques, "maison"]);
+        await poserReglage("departNettoye", true);
+      }
       await aller(1);
     } catch (err) { toast(echecEcriture(err), { duration: 7000 }); }
     finally { setOccupe(false); }
   };
   const finir = async () => {
     setOccupe(true);
-    try { await poserReglage("depart", DEPART); await db.reglages.delete("departEtape"); onFini(); }
+    try { await poserReglage("depart", DEPART); await db.reglages.bulkDelete(["departEtape", "departNettoye"]); onFini(); }
     catch (err) { toast(echecEcriture(err), { duration: 7000 }); setOccupe(false); }
   };
 
@@ -169,7 +175,7 @@ function BudgetDepart({ noms, now }: { noms: Noms; now: Date }) {
       await db.budget_soldes.bulkAdd(lignes);
       setSaisies({});
       toast(lignes.length > 1 ? "Soldes notés pour aujourd'hui" : "Solde noté pour aujourd'hui",
-        { action: { label: "Annuler", onClick: () => db.budget_soldes.bulkDelete(lignes.map((l) => l.id)) } });
+        { action: { label: "Annuler", onClick: () => { db.budget_soldes.bulkDelete(lignes.map((l) => l.id)).catch((err) => toast(echecEcriture(err), { duration: 7000 })); } } });
     } catch (err) { toast(echecEcriture(err), { duration: 7000 }); }
     finally { setOccupe(false); }
   };
@@ -188,7 +194,7 @@ function BudgetDepart({ noms, now }: { noms: Noms; now: Date }) {
         </ul>
       </section>
       <p className="aide-champ">{vides ? `${vides} montant${vides > 1 ? "s" : ""} encore à remplir : tu le feras dans Budget.` : "Si un montant a changé, corrige-le dans Budget après le parcours."}</p>
-      <PremierJour mois={mois} today={today} />
+      <PremierJour key={mois} mois={mois} today={today} />
       <section className="g reglages">
         <span className="lab">Les soldes d'aujourd'hui</span>
         <p>Regarde tes comptes, écris le solde du jour ou garde le dernier noté. Echo part de ces chiffres pour estimer la suite.</p>
