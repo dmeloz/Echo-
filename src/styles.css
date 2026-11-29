@@ -1335,6 +1335,7 @@ label.rond-champ:focus-within { outline: 2px solid var(--accent); outline-offset
 .fr-rail { position: relative; height: 44px; }
 .fr-rail::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; border-radius: 4px; background: var(--trait); }
 .fr-travail { position: absolute; top: 50%; height: 8px; margin-top: -4px; border-radius: 8px; background: var(--turquoise-pale); box-shadow: inset 0 0 0 1px rgb(11 125 112 / .25); }
+.fr-trajet { position: absolute; top: 50%; height: 4px; margin-top: -2px; background: repeating-linear-gradient(90deg, var(--turquoise) 0 4px, transparent 4px 7px); opacity: .7; }
 .fr-maintenant { position: absolute; top: 8px; bottom: 8px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--accent); transition: left var(--m-barre) var(--douce); }
 .fr-maintenant::after { content: ""; position: absolute; top: -3px; left: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: fr-pouls 2.4s ease-in-out 3; }
 @keyframes fr-pouls { 50% { box-shadow: 0 0 0 5px rgb(47 107 255 / .18); } }
@@ -1356,3 +1357,17 @@ label.rond-champ:focus-within { outline: 2px solid var(--accent); outline-offset
 .autre-fait { animation: autre-arrive var(--m-assistant) var(--douce) both; }
 @keyframes autre-arrive { from { opacity: 0; translate: 0 -6px; } 60% { color: var(--turquoise); } }
 @media (prefers-reduced-motion: reduce) { .journee .taches > .tache, .autre-fait { animation: none; } }
+
+/* Journée libre : le prochain rendez-vous et « prendre de l'avance » (components/JourLibre). */
+.jour-libre { align-self: stretch; display: flex; flex-direction: column; gap: var(--e2); margin-top: var(--e4); text-align: left; animation: apparition var(--m-apparition) var(--douce) both; }
+.jl-prochain { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px var(--e3); min-height: 44px; padding: 10px 14px; border: 0; border-radius: var(--r2); background: rgb(255 255 255 / .7); color: var(--encre); text-align: left; }
+.jl-prochain .lab { grid-column: 1 / -1; }
+.jl-prochain b { font-size: 16px; overflow-wrap: anywhere; }
+.jl-prochain small, .jl-titre small { color: var(--discret); font-weight: 700; font-size: var(--t-petit); font-variant-numeric: tabular-nums; }
+.jl-lab { margin: var(--e3) 0 0 4px; }
+.jl-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.jl-liste li { display: flex; align-items: center; gap: var(--e2); }
+.jl-titre { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; gap: 1px; border: 0; background: none; padding: 6px 4px; text-align: left; color: var(--encre); font-size: 15px; }
+.jl-titre span { overflow-wrap: anywhere; }
+.jl-ramener { flex: none; min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--bleu-pale); color: var(--accent-texte); font-weight: 700; font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { .jour-libre { animation: none; } }
