@@ -5,7 +5,7 @@ import { NOMS_DEFAUT, db } from "../data/db";
 import { CODES, type Horaire } from "../lib/horaires";
 import type { Noms, Personne, Tache } from "../lib/types";
 import { nettoyerNoms, nettoyerTache } from "../lib/valider";
-import { supa } from "./client";
+import { serveur } from "./client";
 import { autrePrenom } from "../lib/types";
 import { GENRES, TABLES_MODULES } from "./genres";
 import { annoncer, motDeLAutre } from "../lib/echo/discussions";
@@ -70,24 +70,24 @@ function dire(e: { code?: string; message?: string } | null): string {
 
 // Le compte de ce téléphone : créé sans rien demander, gardé dans l'app.
 async function compte(): Promise<string> {
-  const { data } = await supa.auth.getSession();
+  const { data } = await (await serveur()).auth.getSession();
   if (data.session) return data.session.user.id;
-  const r = await supa.auth.signInAnonymously();
+  const r = await (await serveur()).auth.signInAnonymously();
   if (r.error || !r.data.user) throw new Error(dire(r.error));
   return r.data.user.id;
 }
 
 export async function creerFoyer(prenom: string, place: Personne) {
   const moi = await compte();
-  const { data, error } = await supa.rpc("creer_foyer", { p_prenom: prenom, p_place: place });
+  const { data, error } = await (await serveur()).rpc("creer_foyer", { p_prenom: prenom, p_place: place });
   if (error) throw new Error(dire(error));
-  const { data: m } = await supa.from("membres").select("place").eq("user_id", moi).single();
+  const { data: m } = await (await serveur()).from("membres").select("place").eq("user_id", moi).single();
   await entrer(data as string, (m?.place as Personne) ?? place, moi);
 }
 
 export async function rejoindreFoyer(code: string, prenom: string) {
   const moi = await compte();
-  const { data, error } = await supa.rpc("rejoindre_foyer", { p_code: code.replace(/\D/g, ""), p_prenom: prenom });
+  const { data, error } = await (await serveur()).rpc("rejoindre_foyer", { p_code: code.replace(/\D/g, ""), p_prenom: prenom });
   if (error) throw new Error(dire(error));
   // Aucune ligne : le code est faux ou périmé (le serveur note l'essai sans lever d'erreur).
   const r = (data as Array<{ foyer: string; place: Personne }> | null)?.[0];
@@ -96,7 +96,7 @@ export async function rejoindreFoyer(code: string, prenom: string) {
 }
 
 export async function inviter(): Promise<string> {
-  const { data, error } = await supa.rpc("creer_invitation");
+  const { data, error } = await (await serveur()).rpc("creer_invitation");
   if (error) throw new Error(dire(error));
   return data as string;
 }
@@ -167,7 +167,7 @@ async function partager() {
   if (!quoi) return;
   const auFoyer = new Map<string, boolean>(); // « genre:clé » → supprimée ?
   for (let de = 0; ; de += 1000) {
-    const { data, error } = await supa.from("elements").select("genre, cle, supprime").eq("foyer_id", foyer.id).order("genre").order("cle").range(de, de + 999);
+    const { data, error } = await (await serveur()).from("elements").select("genre, cle, supprime").eq("foyer_id", foyer.id).order("genre").order("cle").range(de, de + 999);
     if (error) throw error;
     for (const l of data) auFoyer.set(`${l.genre}:${l.cle}`, l.supprime);
     if (data.length < 1000) break;
@@ -181,7 +181,7 @@ async function partager() {
   const aComparer = Object.keys(GENRES).filter((g) => GENRES[g].garderLocal);
   const gardees = new Set<string>();
   if (aComparer.length && locales.some((c) => auFoyer.get(c) === false && aComparer.includes(c.slice(0, c.indexOf(":"))))) {
-    const { data, error } = await supa.from("elements").select("genre, cle, data").eq("foyer_id", foyer.id).in("genre", aComparer).eq("supprime", false);
+    const { data, error } = await (await serveur()).from("elements").select("genre, cle, data").eq("foyer_id", foyer.id).in("genre", aComparer).eq("supprime", false);
     if (error) throw error;
     for (const l of data) {
       const g = GENRES[l.genre], ici = await g.table.get(l.cle);
@@ -230,7 +230,7 @@ const estRefus = (e: { code?: string }, statut: number) => statut === 413 || /^2
 // Rend les lignes refusées. Une panne (réseau, serveur, connexion) lance une erreur : rien n'est retiré de la file.
 async function pousser(lignes: Envoi[]): Promise<Envoi[]> {
   if (!lignes.length) return [];
-  const { error, status } = await supa.from("elements").upsert(lignes, { onConflict: "foyer_id,genre,cle" });
+  const { error, status } = await (await serveur()).from("elements").upsert(lignes, { onConflict: "foyer_id,genre,cle" });
   if (!error) return [];
   if (!estRefus(error, status)) throw error;
   if (lignes.length === 1) { console.warn("[Echo synchro] ligne refusée par le serveur :", lignes[0].genre, error.message); return lignes; }
@@ -241,7 +241,7 @@ async function pousser(lignes: Envoi[]): Promise<Envoi[]> {
 // Remplace une ligne que le foyer a déjà, seulement si elle n'a pas bougé depuis qu'on l'a lue (maj = l'heure lue).
 // « changee » : l'autre a écrit entre la lecture et l'envoi. Rien n'est écrit, on relira et on refusionnera au passage suivant.
 async function remplacer(l: Envoi, maj: string): Promise<"ok" | "changee" | "refus"> {
-  const { data, error, status } = await supa.from("elements").update({ data: l.data, supprime: l.supprime })
+  const { data, error, status } = await (await serveur()).from("elements").update({ data: l.data, supprime: l.supprime })
     .eq("foyer_id", l.foyer_id).eq("genre", l.genre).eq("cle", l.cle).eq("maj", maj).select("cle");
   if (error) {
     if (!estRefus(error, status)) throw error;
@@ -267,7 +267,7 @@ async function lireDistantes(cles: string[]): Promise<Map<string, Distante>> {
   const out = new Map<string, Distante>(), parGenre = new Map<string, string[]>();
   for (const c of cles) { const [genre, cle] = couper(c); parGenre.set(genre, [...(parGenre.get(genre) ?? []), cle]); }
   for (const [genre, ks] of parGenre) for (let i = 0; i < ks.length; i += 100) {
-    const { data, error } = await supa.from("elements").select("cle, data, supprime, par, maj").eq("foyer_id", foyer!.id).eq("genre", genre).in("cle", ks.slice(i, i + 100));
+    const { data, error } = await (await serveur()).from("elements").select("cle, data, supprime, par, maj").eq("foyer_id", foyer!.id).eq("genre", genre).in("cle", ks.slice(i, i + 100));
     if (error) throw error;
     for (const l of data) out.set(`${genre}:${l.cle}`, l);
   }
@@ -389,7 +389,7 @@ async function recevoir() {
   // On repart un peu avant le curseur : un changement enregistré au même moment n'est jamais manqué.
   let depuis = curseur ? new Date(Date.parse(curseur) - 10_000).toISOString() : "1970-01-01T00:00:00Z";
   for (;;) {
-    const { data, error } = await supa.from("elements").select("genre, cle, data, supprime, par, maj")
+    const { data, error } = await (await serveur()).from("elements").select("genre, cle, data, supprime, par, maj")
       .eq("foyer_id", foyer.id).gt("maj", depuis).order("maj").limit(500);
     if (error) throw error;
     if (!data.length) break;
@@ -480,7 +480,7 @@ async function prevenir(nouvelles: Array<{ par: string; texte: string }>) {
 // Les prénoms viennent du foyer : chacun a donné le sien au premier lancement.
 async function chargerMembres() {
   if (!foyer) return;
-  const { data, error } = await supa.from("membres").select("user_id, prenom, place").eq("foyer_id", foyer.id);
+  const { data, error } = await (await serveur()).from("membres").select("user_id, prenom, place").eq("foyer_id", foyer.id);
   if (error) throw error;
   const membres: Membre[] = data.map((m) => ({ userId: m.user_id, prenom: m.prenom, place: m.place }));
   const noms: Noms = nettoyerNoms((await db.reglages.get("noms"))?.valeur, NOMS_DEFAUT);
@@ -504,13 +504,13 @@ export async function demarrer() {
   foyer = await lireFoyer();
   garderBases(!!foyer);
   if (!foyer) return;
-  const { data } = await supa.auth.getSession();
+  const { data } = await (await serveur()).auth.getSession();
   if (!data.session) return; // plus connecté : les Réglages proposent de reconnecter ce téléphone
   synchroniser();
   // Les rappels suivent le compte de ce téléphone (il change quand on le reconnecte).
   void rattacherRappels(data.session.user.id).catch((e) => console.warn("[Echo rappels]", e));
-  if (canal) supa.removeChannel(canal);
-  canal = supa.channel("foyer-" + foyer.id)
+  if (canal) (await serveur()).removeChannel(canal);
+  canal = (await serveur()).channel("foyer-" + foyer.id)
     .on("postgres_changes", { event: "*", schema: "public", table: "elements", filter: `foyer_id=eq.${foyer.id}` }, () => bientot(recevoir, 300))
     .on("postgres_changes", { event: "*", schema: "public", table: "membres", filter: `foyer_id=eq.${foyer.id}` }, () => enFile(chargerMembres))
     .subscribe();
@@ -527,4 +527,4 @@ export function suivre() {
 }
 
 // Pour les Réglages : ce téléphone est-il encore connecté ?
-export const estConnecte = async () => !!(await supa.auth.getSession()).data.session;
+export const estConnecte = async () => !!(await (await serveur()).auth.getSession()).data.session;

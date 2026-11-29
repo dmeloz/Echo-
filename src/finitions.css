@@ -134,3 +134,9 @@ html[data-sens="droite"] .arrivee > .agenda-barre, html[data-sens="gauche"] .arr
    Sous une carte, il n'y a que le fond lisse : le flou n'y change rien à l'œil (mesuré : moins de 1 % des points, de 8/255 au plus),
    mais chaque carte floutée coûte un calcul de plus à chaque image du défilement. Les cartes gardent leur blanc translucide et leurs reflets. */
 .defile .g { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* 11. Clavier physique (iPad avec clavier ou pavé, ordinateur) : les champs « sans bord » montrent où l'on écrit.
+   Sur iPhone (pas de survol possible) rien ne change : le curseur et le clavier suffisent. Règle Vercel « focus visible ». */
+@media (any-hover: hover) {
+  .ajout:focus-within, .loupe:focus-within, .ajout-courses:focus-within, .budget-montant:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+}
