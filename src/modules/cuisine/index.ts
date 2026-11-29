@@ -4,6 +4,7 @@ import { ajouterArticles } from "./actions";
 import { lireDemande } from "./donnees";
 import { ReglagesCuisine } from "./ReglagesCuisine";
 import { TuileCuisine } from "./Tuile";
+import { JourneeCuisine } from "./Journee";
 import { OUTILS_CUISINE } from "./outilsEcho";
 
 export const cuisine: Module = {
@@ -14,6 +15,7 @@ export const cuisine: Module = {
   prevu: [],
   Page: lazy(() => import("./Page").then((m) => ({ default: m.PageCuisine }))), // chargée à la première ouverture
   Tuile: TuileCuisine,
+  Journee: JourneeCuisine,
   Reglages: ReglagesCuisine,
   outils: OUTILS_CUISINE,
   // « plus de lait », « des œufs aux courses » : la phrase va à la liste de courses, pas dans les tâches.
