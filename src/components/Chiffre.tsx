@@ -8,10 +8,11 @@ const calme = () => typeof matchMedia === "function" && matchMedia("(prefers-red
 
 export function Chiffre({ valeur, format = String }: { valeur: number; format?: (n: number) => string }) {
   const [vu, setVu] = useState(valeur);
-  const depuis = useRef(valeur);
+  // Le chiffre affiché à l'instant : un nouveau changement repart de là, sans saut.
+  const affiche = useRef(valeur);
+  affiche.current = vu;
   useEffect(() => {
-    const de = depuis.current;
-    depuis.current = valeur;
+    const de = affiche.current;
     if (de === valeur || calme()) { setVu(valeur); return; }
     let image = 0;
     const debut = performance.now();
