@@ -16,42 +16,62 @@ export async function installer() {
 
 // Le bouton « Mettre à jour » des Réglages : va chercher la nouvelle version, l'active et recharge, en un toucher.
 // Sans attendre que l'app soit fermée et rouverte (sur iPhone, il fallait parfois le faire deux fois).
-export type ResultatMaj = "recharge" | "a-jour" | "hors-ligne" | "erreur";
-const attendre = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+// « telecharge » : une version arrive mais n'a pas fini de se télécharger (réseau lent) ; le bandeau la proposera.
+export type ResultatMaj = "recharge" | "a-jour" | "telecharge" | "hors-ligne" | "erreur";
 
-// Attend que la version en train de se télécharger soit prête (ou abandonnée), 30 s au plus.
+// Attend que la version en train de se télécharger soit prête ou abandonnée, 60 s au plus.
 function installee(sw: ServiceWorker): Promise<void> {
   return new Promise((ok) => {
     if (sw.state !== "installing") { ok(); return; }
     const fin = () => { sw.removeEventListener("statechange", suivre); clearTimeout(minuterie); ok(); };
     const suivre = () => { if (sw.state !== "installing") fin(); };
-    const minuterie = setTimeout(fin, 30_000);
+    const minuterie = setTimeout(fin, 60_000);
     sw.addEventListener("statechange", suivre);
   });
 }
 
-// Fait passer la version qui attend devant, puis recharge la page dès qu'elle a la main (4 s au plus).
-function activer(attente: ServiceWorker) {
+// update() peut rendre la main avant que la nouvelle version ait commencé à se télécharger (WebKit) :
+// on attend « updatefound » quelques secondes plutôt qu'un délai fixe.
+function trouvee(reg: ServiceWorkerRegistration): Promise<ServiceWorker | null> {
+  if (reg.installing || reg.waiting) return Promise.resolve(reg.installing ?? reg.waiting);
+  return new Promise((ok) => {
+    const fin = () => { reg.removeEventListener("updatefound", fin); clearTimeout(minuterie); ok(reg.installing ?? reg.waiting); };
+    const minuterie = setTimeout(fin, 3000);
+    reg.addEventListener("updatefound", fin);
+  });
+}
+
+// Fait passer la version qui attend devant, puis recharge dès qu'elle a la main.
+// Si elle ne l'a pas prise au bout de 15 s, on ne recharge pas sur l'ancienne version : on le dit.
+function activer(reg: ServiceWorkerRegistration, attente: ServiceWorker): Promise<ResultatMaj> {
   majEtat({ enCours: true });
-  let fait = false;
-  const recharger = () => { if (fait) return; fait = true; location.reload(); };
-  navigator.serviceWorker.addEventListener("controllerchange", recharger, { once: true });
-  attente.postMessage({ type: "SKIP_WAITING" });
-  setTimeout(recharger, 4000);
+  return new Promise((ok) => {
+    const sw = navigator.serviceWorker;
+    const avant = sw.controller;
+    const recharger = () => { clearTimeout(minuterie); location.reload(); ok("recharge"); };
+    const minuterie = setTimeout(() => {
+      sw.removeEventListener("controllerchange", recharger);
+      if (sw.controller !== avant && !reg.waiting) { location.reload(); ok("recharge"); return; }
+      majEtat({ enCours: false });
+      ok("erreur");
+    }, 15_000);
+    sw.addEventListener("controllerchange", recharger, { once: true });
+    attente.postMessage({ type: "SKIP_WAITING" });
+  });
 }
 
 export async function mettreAJour(): Promise<ResultatMaj> {
+  if (!navigator.onLine) return "hors-ligne";
   const reg = etat.reg ?? (await navigator.serviceWorker?.getRegistration().catch(() => undefined)) ?? null;
   // Pas de service worker (navigateur, atelier) : recharger suffit à prendre la dernière version.
   if (!reg) { location.reload(); return "recharge"; }
-  if (reg.waiting) { activer(reg.waiting); return "recharge"; }
-  if (!navigator.onLine) return "hors-ligne";
+  if (reg.waiting) return activer(reg, reg.waiting);
   try { await reg.update(); } catch { return navigator.onLine ? "erreur" : "hors-ligne"; }
-  // update() rend la main dès que le serveur a répondu ; la nouvelle version peut encore se télécharger.
-  await attendre(300);
-  if (reg.installing) await installee(reg.installing);
-  if (reg.waiting) { activer(reg.waiting); return "recharge"; }
-  return "a-jour";
+  const nouvelle = await trouvee(reg);
+  if (!nouvelle) return "a-jour";
+  await installee(nouvelle);
+  if (reg.waiting) return activer(reg, reg.waiting);
+  return nouvelle.state === "installing" ? "telecharge" : "erreur"; // abandonnée (« redundant ») : le téléchargement a échoué
 }
 
 // Le numéro de version : la date de construction et le code du changement.

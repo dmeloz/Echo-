@@ -136,5 +136,5 @@ html[data-sens="droite"] .arrivee > .agenda-barre, html[data-sens="gauche"] .arr
 .defile .g { -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 /* Réglages : « Mettre à jour Echo ». Le point bleu dit qu'une version attend ; pendant la recherche, la ligne ne se grise pas. */
-.sommaire-ligne:disabled { cursor: progress; opacity: 1; }
-.pastille-maj { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px rgb(47 107 255 / .16); margin-right: 4px; }
+.sommaire-ligne[aria-busy="true"] { cursor: progress; }
+.pastille-maj { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent); margin-right: 4px; }

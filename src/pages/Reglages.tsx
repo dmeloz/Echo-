@@ -69,16 +69,18 @@ function LigneMiseAJour() {
   const lancer = async () => {
     if (occupe) return;
     setRecherche(true);
-    const r = await mettreAJour();
-    if (r === "recharge") return; // la page se recharge : le bouton reste sur « Un instant… »
+    let r: Awaited<ReturnType<typeof mettreAJour>> = "erreur";
+    try { r = await mettreAJour(); } catch { /* on le dit plus bas */ }
+    if (r === "recharge") return; // la page se recharge : la ligne reste sur « Un instant… »
     setRecherche(false);
     if (r === "a-jour") toast("Echo est à jour", { description: `Version du ${VERSION}` });
+    else if (r === "telecharge") toast("La nouvelle version se télécharge", { description: "Un bandeau apparaîtra en haut quand elle sera prête." });
     else if (r === "hors-ligne") toast("Pas de réseau. Réessaie quand le téléphone est connecté.");
-    else toast("La recherche n'a pas abouti. Réessaie dans un instant.");
+    else toast("La mise à jour n'a pas abouti. Réessaie dans un instant.");
   };
   return (
     <nav className="g sommaire" aria-label="Mise à jour">
-      <button type="button" className="sommaire-ligne" onClick={lancer} aria-busy={occupe} disabled={occupe}>
+      <button type="button" className="sommaire-ligne" onClick={lancer} aria-busy={occupe} aria-disabled={occupe}>
         <span className="sommaire-ico"><RefreshCw size={19} strokeWidth={2} play={occupe} /></span>
         <span className="sommaire-txt">
           <b>{occupe ? "Un instant…" : "Mettre à jour Echo"}</b>
