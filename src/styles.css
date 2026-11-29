@@ -1314,3 +1314,4 @@ label.rond-champ:focus-within { outline: 2px solid var(--accent); outline-offset
 .cv-encore { font-size: var(--t-petit); color: var(--discret); padding: 4px 2px 0; }
 @media (prefers-reduced-motion: reduce) { .carte-vivante, .cv-liste { animation: none; } .cv-barre i { transition: none; } }
 .cv-tete .tuile-icone { margin: 0; }
+.foyer-direct:empty { display: none; }
