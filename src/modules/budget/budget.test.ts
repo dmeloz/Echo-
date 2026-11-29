@@ -9,14 +9,14 @@ vi.stubGlobal("localStorage", { getItem: (k: string) => stock.get(k) ?? null, se
 
 import { db } from "../../data/db";
 import { GENRES } from "../../sync/genres";
-import { ajouterAPayer, ajouterCategorie, ajouterDepense, ajouterPoste, arreterPoste, changerCompteAPayer, changerValeur, modifierDepense, commencer, estPaye, marquerPaye, noterSolde, payer, recalculerVirements, rembourser, retirerDerniereValeur } from "./actions";
+import { ajouterAPayer, ajouterCategorie, ajouterDepense, ajouterPoste, arreterPoste, changerCompteAPayer, choisirFin, cocherCharge, changerValeur, modifierDepense, commencer, estPaye, marquerPaye, noterSolde, payer, recalculerVirements, rembourser, retirerDerniereValeur } from "./actions";
 import {
   DEPART, aRemplir, avancee, avances, avecTickets, bilan, debutBudget, depenseDuTicket, duA, echeancesDu, bornes, changer, chf, cleCategorie, dernierSolde, duMois, effets, enveloppes, historique, lireMontant, moisDe, nettoyerAPayer, nettoyerCategorie, nettoyerDepense, nettoyerPoste,
   nettoyerSolde, nomMois, parMois, periode, plusMoisB, posteRempli, proposerVirements, toutesCategories, valeurDe, type Depense, type Poste,
 } from "./donnees";
 import { budget } from "./index";
 import { OUTILS_BUDGET } from "./outilsEcho";
-import { alertesBudget, enveloppesTropPetites, matinBudget, pointDuMois, projection, tropVite } from "./donnees";
+import { PART_PLAISIR, alertesBudget, enveloppesTropPetites, finsAChoisir, matinBudget, pointDuMois, projection, soldeEstime, tropVite } from "./donnees";
 import type { Action, ContexteEcho } from "../../lib/echo/outils";
 
 // Un foyer d'essai (des chiffres ronds, pas ceux d'un vrai foyer).
@@ -676,5 +676,67 @@ describe("lot A : le résumé du matin ne redit pas une alerte", () => {
     expect((await dit("2026-12-03"))[0]).toContain("84 %");
     expect((await dit("2026-12-03"))[0]).toContain("84 %"); // rouvert le même jour : toujours là
     expect(await dit("2026-12-04")).toEqual([]);
+  });
+});
+
+describe("lot B : des chiffres vrais", () => {
+  const D = (id: string, jour: string, c: number, cat = "courses", qui: Depense["qui"] = "commun"): Depense => ({ id, jour, c, quoi: "", cat, qui, cree: 1 });
+  it("une entrée ponctuelle compte un seul mois", async () => {
+    await ajouterPoste({ nom: "13e salaire", sorte: "revenu", qui: "moi", c: 300_000, des: M, fin: plusMoisB(M, 1) });
+    const postes = [...FOYER, ...(await db.budget_postes.toArray())];
+    expect(bilan(postes, M).reste.moi).toBe(bilan(FOYER, M).reste.moi + 300_000);
+    expect(bilan(postes, "2027-01").reste.moi).toBe(bilan(FOYER, "2027-01").reste.moi);
+  });
+  it("le reste d'une enveloppe : au mois suivant, ou à l'épargne ; un dépassement aussi", async () => {
+    await db.budget_postes.bulkAdd(FOYER);
+    const ds = [D("a", "2026-11-26", 46_000), D("p", "2026-11-27", 40_000, "plaisir")]; // courses : reste 40 ; plaisir 325 : dépassé de 75
+    let postes = await db.budget_postes.toArray();
+    expect(finsAChoisir(postes, ds, "2027-01").map((x) => [x.cat, x.reste])).toEqual([["courses", 4_000], ["plaisir", -7_500]]);
+    await choisirFin("courses", M, "report", 4_000, "moi");
+    await choisirFin(PART_PLAISIR, M, "report", -7_500, "elle");
+    postes = await db.budget_postes.toArray();
+    const janvier = enveloppes(postes, [], "2027-01");
+    expect(janvier.find((e) => e.cat === "courses")!.budget).toBe(54_000);
+    expect(janvier.find((e) => e.cat === "plaisir")!.budget).toBe(32_500 - 7_500);
+    expect(finsAChoisir(postes, ds, "2027-01")).toEqual([]); // choisi : plus rien à demander
+    expect(enveloppes(postes, [], "2027-02").find((e) => e.cat === "courses")!.budget).toBe(50_000); // un report ne vaut qu'un mois
+    await annuler(); // le dernier choix (plaisir) est défait
+    expect(finsAChoisir(await db.budget_postes.toArray(), ds, "2027-01").map((x) => x.cat)).toEqual(["plaisir"]);
+  });
+  it("estime le solde du compte commun et de l'épargne depuis le dernier solde noté", async () => {
+    const postes = FOYER.map((p) => ({ ...p })); // entrée 4000, charges 2600 (dont 500 de courses), dont 100 au compte facture
+    const soldes = [{ id: "s", compte: "commun" as const, c: 100_000, jour: "2026-11-20", cree: 1 }, { id: "e", compte: "epargne" as const, c: 500_000, jour: "2026-11-20", cree: 1 }];
+    const ds = [D("a", "2026-11-26", 8_000), D("b", "2026-11-27", 5_000, "plaisir", "moi")];
+    // Le 25 : + 4000 versés, − 100 vers le compte facture, − l'épargne ; le loyer pas encore coché ; − 80 de courses (la dépense de Dany ne sort pas du commun).
+    const b = bilan(postes, M);
+    expect(soldeEstime("commun", soldes, postes, ds, [], "2026-11-27")!.c).toBe(100_000 + b.entree - b.parCompte.facture - b.epargne - 8_000);
+    const coche = postes.map((p) => (p.id === "loyer" ? { ...p, payes: { [M]: "2026-11-27" } } : p));
+    expect(soldeEstime("commun", soldes, coche, ds, [], "2026-11-27")!.c).toBe(100_000 + b.entree - b.parCompte.facture - b.epargne - 8_000 - 200_000);
+    expect(soldeEstime("epargne", soldes, postes, ds, [], "2026-11-27")!.c).toBe(500_000 + b.epargne);
+    expect(soldeEstime("facture", soldes, postes, ds, [], "2026-11-27")).toBeNull(); // rien de noté
+  });
+  it("coche une charge payée, et la décoche", async () => {
+    await db.budget_postes.bulkAdd(FOYER);
+    await cocherCharge("loyer", M, true, new Date("2026-11-28T12:00:00"));
+    expect((await db.budget_postes.get("loyer"))!.payes).toEqual({ [M]: "2026-11-28" });
+    await cocherCharge("loyer", M, false);
+    expect((await db.budget_postes.get("loyer"))!.payes).toBeUndefined();
+  });
+  it("garde les choix et les coches à la synchro, et refuse ce qui est mal formé", () => {
+    const p = nettoyerPoste({ ...FOYER[7], fins: { [M]: { choix: "report", c: -500, quand: 1 }, "x": { choix: "report", c: 1 }, "2026-10": { choix: "bof", c: 1 } }, payes: { [M]: "2026-11-27", "2026-10": "hier" } })!;
+    expect(p.fins).toEqual({ [M]: { choix: "report", c: -500, quand: 1 } });
+    expect(p.payes).toEqual({ [M]: "2026-11-27" });
+    expect(nettoyerSolde({ id: "s", compte: "commun", c: 100, jour: "2026-11-27" })!.compte).toBe("commun");
+  });
+});
+
+describe("lot B : le compte facture estimé", () => {
+  it("reçoit sa part le 25, paie une charge à l'année le jour où elle tombe, et une facture payée par lui", () => {
+    const postes = FOYER.map((p) => (p.id === "assurance-voiture" ? { ...p, echeance: "12-10" } : p));
+    const soldes = [{ id: "f", compte: "facture" as const, c: 200_000, jour: "2026-11-20", cree: 1 }];
+    const apayer = [{ id: "a", titre: "Électricité", emetteur: "", c: 9_000, echeance: "2026-11-30", repete: "" as const, dossier: "autre" as const, paye: "2026-11-30", compte: "facture" as const, cree: 1 }];
+    const b = bilan(postes, M);
+    expect(soldeEstime("facture", soldes, postes, [], apayer, "2026-12-09")!.c).toBe(200_000 + b.parCompte.facture - 9_000);
+    expect(soldeEstime("facture", soldes, postes, [], apayer, "2026-12-10")!.c).toBe(200_000 + b.parCompte.facture - 9_000 - 120_000);
   });
 });

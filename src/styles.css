@@ -1197,6 +1197,11 @@ button.budget-enveloppe { width: 100%; text-align: left; font: inherit; color: i
 .budget-enveloppe .budget-rythme { color: var(--rouge); font-weight: 600; }
 .budget-conseil { display: flex; flex-direction: column; align-items: flex-start; gap: var(--e3); }
 .budget-conseil p { margin: 0; font-size: 15px; line-height: 1.35; }
+.budget-fin-ligne { display: flex; flex-direction: column; gap: var(--e3); padding: var(--e3) 0; }
+.budget-fin-ligne b { display: flex; justify-content: space-between; gap: var(--e3); font-size: 15px; }
+.budget-fin-ligne b small { font-weight: 600; color: var(--discret); font-size: var(--t-petit); }
+.budget-estime { display: inline-flex; align-items: baseline; gap: 4px; }
+.budget-estime small { font-size: var(--t-petit); color: var(--discret); }
 .budget-actions .bouton { display: inline-flex; align-items: center; gap: var(--e3); }
 .budget-enveloppe .barre i.depasse { background: var(--urgent); }
 .budget-a-remplir { display: flex; flex-direction: column; gap: 2px; text-align: left; border: 0; border-radius: var(--r3); padding: 12px 16px; background: var(--bleu-pale); color: var(--encre); font: inherit; }
@@ -1235,7 +1240,6 @@ button.budget-enveloppe { width: 100%; text-align: left; font: inherit; color: i
 .budget-bulle-pied em { font-style: normal; font-size: 14px; font-weight: 700; color: var(--accent-texte); }
 .budget-bulle.ajouter { align-items: center; justify-content: center; flex-direction: row; border: 1.5px dashed rgb(18 40 58 / .2); background: rgb(255 255 255 / .35); color: var(--bleu); font-weight: 700; font-size: 14px; }
 /* Comptes */
-.budget-plus { font-size: 14px; font-weight: 700; color: var(--turquoise-texte); }
 .budget-vide { font-size: 14px; color: var(--discret); }
 .budget-puces { display: flex; flex-wrap: wrap; gap: var(--e3); }
 .budget-puces span, .budget-puces button { font-size: var(--t-petit); font-weight: 600; color: var(--encre); background: rgb(18 40 58 / .06); border-radius: 999px; padding: 5px 10px; font-variant-numeric: tabular-nums; }
