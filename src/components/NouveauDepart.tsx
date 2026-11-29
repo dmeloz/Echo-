@@ -8,14 +8,19 @@ import { poserReglage, useHoraires, useReglage } from "../data/hooks";
 import { RAPPELS_DEFAUT, type Rappels } from "../data/rappels";
 import { DEPART, routines } from "../lib/depart";
 import { bilanMois } from "../lib/horaires";
-import { auJour, nouvelId } from "../lib/dates";
+import { auJour, nouvelId, plusJours } from "../lib/dates";
 import { echecEcriture } from "../lib/messages";
 import { autre, type Noms, type Personne } from "../lib/types";
 import { InterrupteursEcho, SectionFoyer, SectionNotifications } from "../pages/Reglages";
 import { SectionTrajets } from "./Trajets";
 import { SectionIcloud } from "./Icloud";
 import { ReglagesCuisine } from "../modules/cuisine/ReglagesCuisine";
-import { COMPTES_SOLDE, aRemplir, bilan, bornes, chf, dernierSolde, jourLong, lireMontant, moisDe, nomMois, plusMoisB, type CompteSolde, type Solde } from "../modules/budget/donnees";
+import { demarrerMois } from "../modules/budget/actions";
+import { lirePostes } from "../modules/budget/calendrier";
+import {
+  AVANCE_MAX, COMPTES_SOLDE, DEBUT, JOURS_MIN, RETARD_MAX, aRemplir, bilan, bornes, chf, debutAccepte, debutDuMois, dernierSolde, jourLong, lireMontant, moisDe, nomMois, plusMoisB,
+  type CompteSolde, type Solde,
+} from "../modules/budget/donnees";
 import type { Module } from "../modules/contrat";
 import type { Foyer } from "../sync/moteur";
 
@@ -143,7 +148,7 @@ function Horaires({ noms, now }: { noms: Noms; now: Date }) {
 // ne change rien, sinon un vieux solde redeviendrait celui du jour et l'estimation oublierait les dépenses notées depuis.
 // Étape à deux : l'autre téléphone voit les soldes déjà notés aujourd'hui.
 function BudgetDepart({ noms, now }: { noms: Noms; now: Date }) {
-  const d = useLiveQuery(async () => ({ postes: await db.budget_postes.toArray(), soldes: await db.budget_soldes.toArray() }), [], undefined);
+  const d = useLiveQuery(async () => ({ postes: await lirePostes(), soldes: await db.budget_soldes.toArray() }), [], undefined);
   const [saisies, setSaisies] = useState<Partial<Record<CompteSolde, string | number>>>({}); // un nombre : le dernier solde, gardé
   const [occupe, setOccupe] = useState(false);
   if (!d) return null;
@@ -183,6 +188,7 @@ function BudgetDepart({ noms, now }: { noms: Noms; now: Date }) {
         </ul>
       </section>
       <p className="aide-champ">{vides ? `${vides} montant${vides > 1 ? "s" : ""} encore à remplir : tu le feras dans Budget.` : "Si un montant a changé, corrige-le dans Budget après le parcours."}</p>
+      <PremierJour mois={mois} today={today} />
       <section className="g reglages">
         <span className="lab">Les soldes d'aujourd'hui</span>
         <p>Regarde tes comptes, écris le solde du jour ou garde le dernier noté. Echo part de ces chiffres pour estimer la suite.</p>
@@ -203,6 +209,34 @@ function BudgetDepart({ noms, now }: { noms: Noms; now: Date }) {
         })}
         <div className="rangee"><button type="button" className="bouton second" disabled={occupe} onClick={noter}>{occupe ? "Un instant…" : "Noter ces soldes"}</button></div>
       </section>
+      <p className="aide-champ">Le demi 13e salaire : le jour où il arrive, dans Budget, touche « Il te reste », puis « Ton demi 13e salaire est arrivé ». Vous choisissez alors : dans le mois, à l'épargne ou moitié au commun. Rien n'est ajouté avant.</p>
     </>
+  );
+}
+
+// Le mois démarre le jour où le salaire est arrivé (cette fois plus tôt, ou plus tard que le 25) : partagé, tous les calculs du Budget suivent.
+// Un jour passé ou aujourd'hui seulement : le salaire est déjà là.
+function PremierJour({ mois, today }: { mois: string; today: string }) {
+  const d = debutDuMois(mois);
+  const [jour, setJour] = useState(d.jour);
+  const [occupe, setOccupe] = useState(false);
+  const max = [plusJours(d.habituel, RETARD_MAX), today].sort()[0];
+  const possible = jour <= today && debutAccepte(mois, jour), pret = possible && jour !== d.jour;
+  const lancer = async () => {
+    setOccupe(true);
+    try { if (!(await demarrerMois(mois, jour))) toast(`Ce jour ne va pas. Choisis un jour plus proche du ${DEBUT}.`); }
+    catch (err) { toast(echecEcriture(err), { duration: 7000 }); }
+    finally { setOccupe(false); }
+  };
+  return (
+    <section className="g reglages">
+      <span className="lab">Le premier jour</span>
+      <p>{nomMois(mois)} commence le {jourLong(d.jour)}{d.change ? ", choisi à la main" : ", jour des salaires"}. Le salaire est arrivé un autre jour ? Choisis ce jour : {nomMois(plusMoisB(mois, -1)).toLowerCase()} finira la veille, pour vous deux.</p>
+      <label className="champ">Le salaire est arrivé le
+        <input className="saisie" type="date" value={jour} min={plusJours(d.habituel, -AVANCE_MAX)} max={max} disabled={occupe} onChange={(e) => { if (e.target.value) setJour(e.target.value); }} />
+      </label>
+      {jour !== d.jour && !possible && <p className="aide-champ" role="alert">Ce jour ne va pas : un jour passé, entre {AVANCE_MAX} jours avant le {DEBUT} et {RETARD_MAX} jours après, et chaque mois garde au moins {JOURS_MIN} jours.</p>}
+      {pret && <div className="rangee"><button type="button" className="bouton second" disabled={occupe} onClick={lancer}>{occupe ? "Un instant…" : `Démarrer ${nomMois(mois).toLowerCase()} le ${jourLong(jour)}`}</button></div>}
+    </section>
   );
 }
