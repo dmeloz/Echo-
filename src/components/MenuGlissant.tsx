@@ -198,7 +198,7 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
     on(liste, "touchcancel", finParcours);
 
     // Le geste sur la page : tirer vers la gauche ouvre le menu (sauf là où le doigt a déjà un autre geste :
-    // une tâche, la grille des horaires, le résumé du matin, les pastilles des rayons). Tirer vers la droite, menu fermé : retour d'une sous-page, sinon rien.
+    // une tâche, la grille des horaires, le résumé du matin, les pastilles des rayons, les cartes du foyer tant qu'elles défilent). Tirer vers la droite, menu fermé : retour d'une sous-page, sinon rien.
     let g: { x0: number; y0: number; axe: "x" | "y" | null; base: number; traces: Array<[number, number]>; retour?: [number, number]; cible: HTMLElement } | null = null;
     // Le retour au doigt : la sous-page suit le doigt (en retenue) et s'efface un peu ; au-delà du seuil, un « tic » dit que lâcher fait revenir.
     const SEUIL_RETOUR = 70;
@@ -232,6 +232,14 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
       }
       return false;
     };
+    // Vers la gauche sur une bande qui peut encore défiler vers la droite (les cartes du foyer) : la bande défile, le menu attend.
+    // Arrivée au bout, le même geste ouvre le menu.
+    const resteADroite = (el: HTMLElement | null) => {
+      for (; el && el !== scene; el = el.parentElement) {
+        if (el.scrollWidth > el.clientWidth + 8 && /auto|scroll/.test(getComputedStyle(el).overflowX) && el.scrollLeft + el.clientWidth < el.scrollWidth - 4) return true;
+      }
+      return false;
+    };
     on(window, "touchstart", (e: TouchEvent) => {
       const cibleT = e.target as HTMLElement;
       // Un deuxième doigt (ou un toucher ailleurs) pendant le retour : la sous-page reprend sa place.
@@ -256,6 +264,7 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
           if (scene.querySelector(".retour, .retour-agenda, .reglage-page") && !defileDeCote(g.cible)) { g.retour = [dx, dy]; if (e.cancelable) e.preventDefault(); suivreRetour(dx, dy); } else g = null;
           return;
         }
+        if (!estOuvert() && p < 0.01 && resteADroite(g.cible)) { g = null; return; }
         cancelAnimationFrame(rafId); rafId = 0;
         g.base = p; g.x0 = t.clientX;
       }

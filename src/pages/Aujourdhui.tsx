@@ -11,14 +11,16 @@ import { quandFait } from "../lib/messages";
 import { triJour } from "../lib/ordre";
 import { momentDe, phraseDuJour } from "../lib/moment";
 import { meteo, phraseMeteo, type Meteo } from "../lib/meteo";
-import { LigneDuTemps } from "../components/LigneDuTemps";
+import { LigneDuTemps, type Trajet } from "../components/LigneDuTemps";
 import { Chiffre } from "../components/Chiffre";
 import { plusJours } from "../lib/dates";
 import { poserReglage, useAvecPhoto, useHoraires, useReglage } from "../data/hooks";
-import { ligneAccueil, prochainDebut } from "../lib/horaires";
+import { CODES, ligneAccueil, prochainDebut } from "../lib/horaires";
 import { departTravail, phraseDepart, type DepartTravail } from "../lib/trajet";
 import type { Module } from "../modules/contrat";
 import { tachesDuJour } from "../lib/journee";
+import { JourLibre } from "../components/JourLibre";
+import { aVenir } from "../lib/aVenir";
 
 interface Props { taches: Tache[]; noms: Noms; proprio: Personne; now: Date; modules: Module[]; onOuvrir: (t: Tache) => void; onAller: (id: string) => void; onCreer: () => void }
 
@@ -34,10 +36,16 @@ export function Aujourdhui({ taches, noms, proprio, now, modules, onOuvrir, onAl
   const { ouvertes, faites } = tachesDuJour(taches, now);
   const tri = triJour(now);
   const liste = [...ouvertes].sort(tri);
-  const pourDemain = taches.filter((t) => !t.fait && t.jour === demain).sort(tri);
+  // Journée libre : la carte du milieu montre déjà le prochain et « prendre de l'avance » ; les listes plus bas ne les répètent pas.
+  const av = !ouvertes.length ? aVenir(taches, now, proprio) : null;
+  // Rien à faire mais un rendez-vous plus tard aujourd'hui : la journée n'est pas « libre », elle est calme.
+  const rdvDuJour = av?.prochain?.jour === today ? av.prochain : null;
+  const dejaMontres = new Set([av?.prochain?.id, ...(av?.avance ?? []).map((t) => t.id)]);
+  const pourDemainTout = taches.filter((t) => !t.fait && t.jour === demain).sort(tri);
+  const pourDemain = pourDemainTout.filter((t) => !dejaMontres.has(t.id));
   // Cette semaine : après demain, jusqu'à dans six jours (tâches et rendez-vous), dans l'ordre des jours.
   const finSemaine = plusJours(today, 6);
-  const cetteSemaine = taches.filter((t) => !t.fait && t.jour > demain && t.jour <= finSemaine)
+  const cetteSemaine = taches.filter((t) => !t.fait && t.jour > demain && t.jour <= finSemaine && !dejaMontres.has(t.id))
     .sort((a, b) => a.jour.localeCompare(b.jour) || (a.heure ? minutes(a.heure) : 9999) - (b.heure ? minutes(b.heure) : 9999) || a.cree - b.cree);
   const nomJour = (j: string) => new Date(j + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long" });
   const total = ouvertes.length + faites.length;
@@ -48,7 +56,7 @@ export function Aujourdhui({ taches, noms, proprio, now, modules, onOuvrir, onAl
   // La page suit l'heure (lib/moment) : la phrase compte quand une chose approche, et le soir elle fait le bilan et regarde demain.
   const moment = momentDe(now.getHours());
   const aHeure = taches.filter((t) => t.jour === today && t.heure && !t.fait).sort((a, b) => minutes(a.heure) - minutes(b.heure));
-  const premiereDemain = [...pourDemain].sort((a, b) => (a.heure ? minutes(a.heure) : 9999) - (b.heure ? minutes(b.heure) : 9999))[0];
+  const premiereDemain = [...pourDemainTout].sort((a, b) => (a.heure ? minutes(a.heure) : 9999) - (b.heure ? minutes(b.heure) : 9999))[0];
   const phrase = phraseDuJour({ ouvertes: ouvertes.length, faites: faites.length, aHeure, demain: premiereDemain, nowMin }, moment);
   // La météo déjà lue pour le résumé du matin (gardée 3 h) : aujourd'hui, et le soir celle de demain.
   const [meteoDuJour, setMeteoDuJour] = useState<Meteo | null>(null);
@@ -71,20 +79,34 @@ export function Aujourdhui({ taches, noms, proprio, now, modules, onOuvrir, onAl
   const trajets = useReglage<unknown>("trajets", null);
   const [depart, setDepart] = useState<{ pour: string; d: DepartTravail } | null>(null);
   const [essai, setEssai] = useState(0);
+  // Le trajet est demandé pour le prochain début de travail ; une fois au travail, pour le premier début du jour
+  // (sa durée sert encore à dessiner le retour sur la frise).
+  const premierDebut = codeDuJour ? CODES[codeDuJour].plages[0]?.[0] ?? null : null;
+  const cibleTrajet = debut ?? premierDebut;
   useEffect(() => {
     if (!essai) setDepart(null); // un réglage changé : l'ancienne heure ne vaut plus (un nouvel essai garde la ligne en attendant)
-    if (!debut) return;
+    if (!cibleTrajet) return;
     let vivant = true, minuteur = 0;
-    departTravail(today, debut).then((d) => {
+    departTravail(today, cibleTrajet).then((d) => {
       if (!vivant) return;
-      if (typeof d !== "string") setDepart({ pour: `${today} ${debut}`, d });
+      if (typeof d !== "string") setDepart({ pour: `${today} ${cibleTrajet}`, d });
       // Pas de réseau, ou la session pas encore prête : on réessaie un peu plus tard (4 fois au plus).
       if ((d === "service" || (typeof d !== "string" && d.aRevoir)) && essai < 4) minuteur = window.setTimeout(() => setEssai((n) => n + 1), 60_000);
     }).catch(() => {});
     return () => { vivant = false; clearTimeout(minuteur); };
-  }, [today, debut, trajets, essai]);
+  }, [today, cibleTrajet, trajets, essai]);
   // Plus affichée une fois l'heure de départ passée (ou si elle tombe la veille).
   const pars = debut && depart?.pour === `${today} ${debut}` && depart.d.depart < debut ? phraseDepart(depart.d, (h) => heureFr(h).replace(/^0/, ""), `${String(Math.floor(nowMin / 60)).padStart(2, "0")}:${String(nowMin % 60).padStart(2, "0")}`) || null : null;
+  // Le parcours du jour sur la frise : l'aller avant le travail (l'heure de départ calculée si on l'a), le retour après.
+  const plagesDuJour = codeDuJour ? CODES[codeDuJour].plages : [];
+  const trajetsDuJour: Trajet[] = [];
+  // Seulement avec un trajet calculé pour aujourd'hui (un autre jour ou d'autres adresses : rien).
+  const dureeTrajet = depart?.pour.startsWith(today + " ") ? depart.d.minutes : null;
+  if (plagesDuJour.length && dureeTrajet) {
+    const arrivee = minutes(plagesDuJour[0][0]), sortie = minutes(plagesDuJour.at(-1)![1]);
+    const calcule = depart!.pour === `${today} ${plagesDuJour[0][0]}` ? minutes(depart!.d.depart) : null;
+    trajetsDuJour.push([calcule !== null && calcule < arrivee ? calcule : Math.max(0, arrivee - dureeTrajet), arrivee], [sortie, Math.min(24 * 60 - 1, sortie + dureeTrajet)]);
+  }
   // Poser une ligne ailleurs : devant une voisine, tout en haut (elle passe « En premier ») ou après la dernière ligne montrée.
   const poserLigne = (t: Tache, avantId: string | null) => {
     const apresDerniere = () => { const sans = liste.filter((x) => x.id !== t.id); const d = montres.filter((x) => x.id !== t.id).at(-1); return d ? sans[sans.indexOf(d) + 1]?.id ?? null : null; };
@@ -110,7 +132,7 @@ export function Aujourdhui({ taches, noms, proprio, now, modules, onOuvrir, onAl
         <p className="autre-fait" key={`${parLautre[0].id}-${parLautre.length}`}>{noms[lautre]} a fait « {parLautre[0].titre} »{parLautre.length > 1 ? ` et ${parLautre.length - 1} autre${parLautre.length > 2 ? "s" : ""} chose${parLautre.length > 2 ? "s" : ""}` : ""}.</p>
       )}
       {travail && codeDuJour && <p className={`travail-accueil code-${codeDuJour.toLowerCase()}`}>{travail}{pars ? ` · ${pars}` : ""}</p>}
-      <LigneDuTemps aHeure={aHeure} travail={codeDuJour} nowMin={nowMin} onOuvrir={onOuvrir} />
+      <LigneDuTemps aHeure={aHeure} travail={codeDuJour} trajets={trajetsDuJour} nowMin={nowMin} onOuvrir={onOuvrir} />
       {taches.some((t) => t.ex) && (
         <div className="exemples">
           <span>Exemples pour essayer. Glisse une tâche vers la droite pour la monter, vers la gauche pour la descendre.</span>
@@ -124,13 +146,15 @@ export function Aujourdhui({ taches, noms, proprio, now, modules, onOuvrir, onAl
         <section className="g vide fini" aria-live="polite">
           <svg className="sceau" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" pathLength={1} /><path d="M15 24.5l6 6 12-13" pathLength={1} /></svg>
           <h2>Tout est fait</h2>
-          <p>{pourDemain.length ? "La journée est libre. Demain est juste en dessous." : "La journée est libre. Rien ne presse pour demain non plus."}</p>
+          <p>{pourDemain.length ? "La journée est libre. Demain est juste en dessous." : av?.prochain || av?.avance.length ? "La journée est libre." : "La journée est libre. Rien ne presse pour demain non plus."}</p>
+          <JourLibre taches={taches} now={now} proprio={proprio} onOuvrir={onOuvrir} />
         </section>
       ) : (
         <section className="g vide">
           <span className="vide-icone" aria-hidden="true"><Sun size={26} strokeWidth={1.5} /></span>
-          <h2>Rien de prévu, rien ne presse</h2>
-          <p>Ajoute une première chose, ou dis-la à Echo avec l'étoile en bas.</p>
+          <h2>{rdvDuJour ? "Journée calme" : "Journée libre"}</h2>
+          <p>{rdvDuJour ? "Rien à faire, juste un rendez-vous. Ajoute une chose, ou dis-la à Echo avec l'étoile en bas." : "Rien n'est prévu aujourd'hui. Ajoute une chose, ou dis-la à Echo avec l'étoile en bas."}</p>
+          <JourLibre taches={taches} now={now} proprio={proprio} onOuvrir={onOuvrir} />
         </section>
       )}
       {/* Ajouter sans passer par Echo : un bouton visible, sous la carte du moment. */}
