@@ -40,6 +40,18 @@ const lire = async (nom) => {
     .disableRules(Object.keys(ECARTEES))
     .analyze();
   rapport[nom] = r.violations;
+  // Zones de toucher (docs/REGLES-UI.md, § 8) : tout ce qui se touche fait au moins 44 px de haut.
+  // axe ne demande que 24 px : on mesure nous-mêmes. Un lien dans une phrase (inline) est exempté, comme dans les WCAG.
+  const petites = await page.evaluate(() => [...document.querySelectorAll("a[href], button, [role=button], [role=tab], [role=switch], summary, input[type=checkbox], select")]
+    .filter((e) => {
+      const s = getComputedStyle(e), r = e.getBoundingClientRect();
+      if (!r.width || !r.height || s.visibility === "hidden" || s.display === "inline" || e.closest("[inert], [aria-hidden=true]")) return false;
+      // Une zone agrandie par un ::after (ou ::before) posé en absolu avec un bord négatif compte aussi.
+      const agrandie = Math.max(0, ...["::after", "::before"].map((p) => { const x = getComputedStyle(e, p); return x.content !== "none" && x.position === "absolute" ? -(parseFloat(x.top) || 0) - (parseFloat(x.bottom) || 0) : 0; }));
+      return r.height + agrandie < 43.5;
+    })
+    .map((e) => `${e.tagName.toLowerCase()}${e.className && typeof e.className === "string" ? "." + e.className.trim().split(/\s+/).join(".") : ""} « ${(e.getAttribute("aria-label") || e.textContent || "").trim().slice(0, 30)} » ${Math.round(e.getBoundingClientRect().height)} px`));
+  for (const p of petites) fautes.push(`${nom} · zone de toucher trop petite (44 px au moins) · ${p}`);
   for (const v of r.violations) for (const n of v.nodes) fautes.push(`${nom} · ${v.id} (${v.impact}) · ${n.target.join(" ")}\n    ${v.help}`);
   console.log(`${r.violations.length ? "✗" : "✓"} ${nom} : ${r.passes.length} règles tenues, ${r.violations.length} en faute`);
 };

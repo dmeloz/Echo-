@@ -94,7 +94,7 @@ Echo **garde** la barre d'ajout « + » (rangée derrière l'étoile Echo), le r
 
 ## 8. Accessibilité et les 9 détails de finition
 
-- [x] Zone de toucher de 44 points (coche, croix, petits boutons)
+- [x] Zone de toucher de 44 points (coche, croix, petits boutons) : mesurée sur chaque écran par `npm run accessibilite` ; une zone peut déborder du dessin par un `::after` en absolu
 - [ ] Les zones ne se marchent pas dessus : à vérifier page par page
 - [x] Contour bleu au clavier seulement (`:focus-visible`)
 - [ ] Le même trait pour toutes les icônes (1,5) : appliqué aux nouvelles icônes, les anciennes à reprendre

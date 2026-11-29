@@ -1290,7 +1290,7 @@ label.rond-champ:focus-within { outline: 2px solid var(--accent); outline-offset
 .carte-vivante:nth-child(4) { animation-delay: calc(var(--m-cascade) * 3); }
 .carte-vivante.urgente { box-shadow: 0 0 0 1.5px var(--accent), 0 6px 18px var(--ombre); }
 @keyframes cv-arrive { from { opacity: 0; transform: translateY(8px); } }
-.cv-tete { display: flex; align-items: center; gap: var(--e4); min-height: 36px; margin: -4px -4px 0; padding: 0 4px; color: var(--discret); text-decoration: none; font-size: var(--t-petit); text-transform: uppercase; letter-spacing: .06em; }
+.cv-tete { display: flex; align-items: center; gap: var(--e4); min-height: 44px; margin: -8px -4px -4px; padding: 0 4px; color: var(--discret); text-decoration: none; font-size: var(--t-petit); text-transform: uppercase; letter-spacing: .06em; }
 .cv-tete b { flex: 1; font-weight: 800; }
 .cv-tete .tuile-icone { width: 26px; height: 26px; }
 .cv-grand { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.25; text-wrap: balance; overflow-wrap: anywhere; }
@@ -1315,3 +1315,12 @@ label.rond-champ:focus-within { outline: 2px solid var(--accent); outline-offset
 @media (prefers-reduced-motion: reduce) { .carte-vivante, .cv-liste { animation: none; } .cv-barre i { transition: none; } }
 .cv-tete .tuile-icone { margin: 0; }
 .foyer-direct:empty { display: none; }
+
+/* Zones de toucher de 44 px (REGLES-UI § 8), sans changer l'allure : la zone déborde, pas le dessin. */
+.duo { position: relative; }
+.duo::after { content: ""; position: absolute; inset: -4px; }
+button.puce { position: relative; }
+button.puce::after { content: ""; position: absolute; inset: -4px 0; }
+.focus-titre { padding: 9px 0; margin: -9px 0; }
+.tache .corps { min-height: 44px; }
+.pilule-entete { height: 44px; }
