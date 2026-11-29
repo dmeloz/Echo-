@@ -16,6 +16,10 @@ describe("la page qui suit l'heure", () => {
     expect(phraseDuJour(j({ ouvertes: 2, aHeure: [t("Dentiste", "09:25", { evt: true, fin: "10:00" })] }), "matin")).toBe("Dentiste dans 25 min. 2 choses à faire.");
     expect(phraseDuJour(j({ ouvertes: 1, aHeure: [t("Dentiste", "08:45", { evt: true, fin: "09:30" })] }), "matin")).toBe("Dentiste en ce moment. 1 chose à faire.");
   });
+  it("une tâche un peu en retard (moins de 15 min) est encore « maintenant »", () => {
+    expect(phraseDuJour(j({ ouvertes: 1, aHeure: [t("Appeler", "08:50")] }), "matin")).toBe("Appeler maintenant. 1 chose à faire.");
+    expect(phraseDuJour(j({ ouvertes: 1, aHeure: [t("Appeler", "08:30")] }), "matin")).toBe("1 chose à faire.");
+  });
   it("un rendez-vous plus tard est dit à la fin", () => {
     expect(phraseDuJour(j({ ouvertes: 1, aHeure: [t("Dentiste", "16:00", { evt: true })] }), "matin")).toBe("1 chose à faire. Dentiste à 16 h.");
   });

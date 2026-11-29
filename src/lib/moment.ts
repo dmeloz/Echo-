@@ -22,9 +22,10 @@ export interface Jour {
 export function phraseDuJour(j: Jour, moment: Moment): string {
   const { ouvertes, faites, nowMin } = j;
   const enCours = j.aHeure.find((t) => t.evt && t.fin && minutes(t.heure) <= nowMin && minutes(t.fin) > nowMin);
-  const suivante = j.aHeure.filter((t) => minutes(t.heure) >= nowMin).sort((a, b) => minutes(a.heure) - minutes(b.heure))[0];
+  // Une tâche reste « la suivante » jusqu'à 15 minutes après son heure ; un rendez-vous, jusqu'à son début.
+  const suivante = j.aHeure.filter((t) => minutes(t.heure) >= nowMin - (t.evt ? 0 : 15)).sort((a, b) => minutes(a.heure) - minutes(b.heure))[0];
   const ecart = suivante ? minutes(suivante.heure) - nowMin : Infinity;
-  const bientot = enCours ? `${enCours.titre} en ce moment.` : ecart <= 60 ? (ecart === 0 ? `${suivante!.titre} maintenant.` : `${suivante!.titre} dans ${dans(ecart)}.`) : "";
+  const bientot = enCours ? `${enCours.titre} en ce moment.` : ecart <= 60 ? (ecart <= 0 ? `${suivante!.titre} maintenant.` : `${suivante!.titre} dans ${dans(ecart)}.`) : "";
 
   let base: string;
   if (moment === "soir") {
