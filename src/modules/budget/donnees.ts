@@ -1,4 +1,4 @@
-import { iso, sansAccents, z } from "../../lib/dates";
+import { iso, plusJours, sansAccents, z } from "../../lib/dates";
 import type { Personne } from "../../lib/types";
 
 // Les données du module Budget et tout ce qui se calcule sans toucher à la base.
@@ -321,6 +321,91 @@ export function pointDuMois(postes: Poste[], depenses: Depense[], apayer: APayer
     payees: apayer.filter((l) => l.paye && l.paye >= du && l.paye <= au).length,
     changements, aRendre: duA(depenses),
   };
+}
+
+/* ---------- Echo prévient : le rythme des enveloppes, la fin du mois, Entre nous ---------- */
+
+// Ce qu'une enveloppe aura dépensé à la fin du mois si le rythme continue. null : trop tôt (moins de 5 jours), mois fini, ou pas de budget.
+export function projection(e: Enveloppe, mois: string, today: string): number | null {
+  const { passes, total } = avancee(mois, today);
+  if (e.sansBudget || e.budget <= 0 || passes < 5 || passes >= total) return null;
+  return Math.round((e.depense / passes) * total / 100) * 100; // au franc près
+}
+// Le rythme est trop rapide quand la fin de mois prévue dépasse le budget d'au moins 5 %, sans être déjà dépassée.
+export const tropVite = (e: Enveloppe, mois: string, today: string) => {
+  const p = projection(e, mois, today);
+  return p !== null && e.reste >= 0 && p > e.budget * 1.05 ? p : null;
+};
+
+// Une enveloppe dépassée les n mois finis d'avant : Echo propose un budget plus grand (arrondi à 10 francs au-dessus).
+// Seulement pour une enveloppe financée par sa ligne du foyer, chaque mois (le Plaisir suit la part du reste, pas une ligne).
+export interface Conseil { cat: string; nom: string; poste: string; budget: number; moyenne: number; propose: number }
+export function enveloppesTropPetites(postes: Poste[], depenses: Depense[], mois: string, categories: Categorie[] = [], n = 3): Conseil[] {
+  const debut = debutBudget(postes), avant = Array.from({ length: n }, (_, i) => plusMoisB(mois, -1 - i));
+  if (!debut || bornes(avant[n - 1]).du < debut) return [];
+  const passes = avant.map((m) => enveloppes(postes, depenses, m, categories));
+  const conseils: Conseil[] = [];
+  for (const e of enveloppes(postes, depenses, mois, categories)) {
+    const ligne = vivants(postes, mois).find((p) => p.sorte === "foyer" && p.cat === e.cat);
+    if (e.sansBudget || !ligne || ligne.rythme === "an") continue;
+    const ces = passes.map((liste) => liste.find((y) => y.cat === e.cat));
+    if (!ces.every((x) => x && !x.sansBudget && x.reste < 0)) continue;
+    // Proposé : ce qui a vraiment été dépensé en moyenne. Une fois le budget monté à ce niveau, le conseil se tait.
+    const propose = Math.ceil(ces.reduce((s, x) => s + x!.depense, 0) / n / 1000) * 1000;
+    if (propose <= e.budget) continue;
+    conseils.push({ cat: e.cat, nom: e.nom, poste: ligne.id, budget: e.budget, moyenne: Math.round(ces.reduce((s, x) => s - x!.reste, 0) / n), propose });
+  }
+  return conseils;
+}
+
+// Entre nous : depuis combien de jours la plus vieille avance de quelqu'un attend (null : rien à rendre).
+export function attenteEntreNous(depenses: Depense[], qui: Personne, jour: string): number | null {
+  const liste = avances(depenses, qui);
+  return liste.length ? ecartJours(liste[liste.length - 1].jour, jour) : null;
+}
+
+// Ce que le Budget ajoute au résumé du matin, après les factures : au plus une phrase par sujet, chacune dite une seule fois.
+// - le 25 (premier jour du mois de budget) : le point du mois qui vient de finir, et les enveloppes trop petites ;
+// - une enveloppe qui a passé 80 % ou 100 % hier, ou qui va trop vite (dit le jour où elle commence à aller trop vite) ;
+// - Entre nous : une avance qui attend depuis 2 semaines, puis chaque semaine.
+export interface Foyer { noms: Record<Personne, string>; proprio: Personne }
+export function alertesBudget(postes: Poste[], depenses: Depense[], categories: Categorie[], jour: string, f: Foyer): string[] {
+  if (!postes.length) return [];
+  const mois = moisDe(jour), phrases: string[] = [];
+  if (jour === bornes(mois).du) {
+    const fini = plusMoisB(mois, -1), debut = debutBudget(postes);
+    if (debut && bornes(fini).du >= debut) {
+      const envs = enveloppes(postes, depenses, fini, categories).filter((e) => !e.sansBudget && (e.budget > 0 || e.depense > 0));
+      const depassees = envs.filter((e) => e.reste < 0);
+      const total = somme(duMois(depenses, fini));
+      phrases.push(`${nomMois(fini)} est fini : ${chf(total)} dépensés, ${!envs.length ? "le point est dans Budget" : !depassees.length ? "toutes les enveloppes ont tenu" : depassees.map((e) => `${e.nom} dépassé de ${chf(-e.reste)}`).join(", ")}.`);
+    }
+    const conseil = enveloppesTropPetites(postes, depenses, mois, categories)[0];
+    if (conseil) phrases.push(`${conseil.nom} dépassé 3 mois de suite (${chf(conseil.moyenne)} de plus en moyenne) : passer son budget à ${chf(conseil.propose)} ? C'est dans Budget, en touchant l'enveloppe.`);
+    return phrases;
+  }
+  // Hier contre avant-hier : ce qui a changé hier, pour ne le dire qu'une fois.
+  const hier = plusJours(jour, -1), avantHier = plusJours(jour, -2);
+  const jusqua = (j: string) => depenses.filter((d) => d.jour <= j);
+  const maintenant = enveloppes(postes, jusqua(hier), mois, categories), avant = enveloppes(postes, jusqua(avantHier), mois, categories);
+  for (const e of maintenant) {
+    if (e.sansBudget || e.budget <= 0) continue;
+    const a = avant.find((x) => x.cat === e.cat), part = e.depense / e.budget, partAvant = a ? a.depense / e.budget : 0;
+    const { restants } = avancee(mois, jour);
+    if (part > 1 && partAvant <= 1) phrases.push(`${e.nom} : budget dépassé de ${chf(-e.reste)}, avec encore ${restants} jours dans le mois.`);
+    else if (part >= 0.8 && partAvant < 0.8 && part <= 1) phrases.push(`${e.nom} : ${Math.floor(part * 100)} % du budget est parti, il reste ${chf(e.reste)} pour ${restants} jours.`);
+    else {
+      const vite = tropVite(e, mois, hier), viteAvant = a ? tropVite(a, mois, avantHier) : null;
+      if (vite !== null && viteAvant === null) phrases.push(`${e.nom} : à ce rythme, environ ${chf(vite)} à la fin du mois, pour un budget de ${chf(e.budget)}.`);
+    }
+  }
+  for (const q of [f.proprio, f.proprio === "moi" ? "elle" : "moi"] as Personne[]) {
+    const jours = attenteEntreNous(depenses, q, jour);
+    if (jours === null || jours < 14 || (jours - 14) % 7 !== 0) continue;
+    const du = duA(depenses)[q];
+    phrases.push(`Entre nous : le compte commun ${q === f.proprio ? "te doit" : `doit à ${f.noms[q]}`} ${chf(du)} depuis ${Math.floor(jours / 7)} semaines.`);
+  }
+  return phrases;
 }
 
 /* ---------- Écrire et lire un montant ---------- */

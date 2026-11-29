@@ -16,7 +16,7 @@ import {
 } from "./donnees";
 import { budget } from "./index";
 import { OUTILS_BUDGET } from "./outilsEcho";
-import { matinBudget, pointDuMois } from "./donnees";
+import { alertesBudget, enveloppesTropPetites, matinBudget, pointDuMois, projection, tropVite } from "./donnees";
 import type { Action, ContexteEcho } from "../../lib/echo/outils";
 
 // Un foyer d'essai (des chiffres ronds, pas ceux d'un vrai foyer).
@@ -615,5 +615,43 @@ describe("tout se touche : les cas à deux téléphones", () => {
     expect(enveloppes(await db.budget_postes.toArray(), [], M)[0]).toMatchObject({ cat: "vacances", budget: 30_000 });
     await annuler();
     expect((await db.budget_postes.get("vacances"))!.cat).toBeUndefined();
+  });
+});
+
+describe("lot A : Echo prévient avant", () => {
+  const D = (id: string, jour: string, c: number, cat = "courses", qui: Depense["qui"] = "commun"): Depense => ({ id, jour, c, quoi: "", cat, qui, cree: 1 });
+  const F = { noms: { moi: "Dany", elle: "Sarah" }, proprio: "moi" as const };
+  it("prévoit la fin du mois au rythme actuel, pas avant le 5e jour", () => {
+    const e = enveloppes(FOYER, [D("a", "2026-11-26", 20_000)], M).find((x) => x.cat === "courses")!; // 200 sur 500 en 6 jours
+    expect(projection(e, M, "2026-11-28")).toBeNull(); // 4e jour : trop tôt
+    expect(projection(e, M, "2026-11-30")).toBe(Math.round((20_000 / 6) * 30));
+    expect(tropVite(e, M, "2026-11-30")).toBe(100_000);
+    expect(tropVite({ ...e, depense: 5_000, reste: 45_000 }, M, "2026-11-30")).toBeNull(); // dans le rythme
+  });
+  it("dit une seule fois qu'une enveloppe a passé 80 %, puis 100 %", () => {
+    const ds = [D("a", "2026-11-26", 30_000), D("b", "2026-12-01", 11_000)]; // 410 sur 500 le 1er décembre
+    expect(alertesBudget(FOYER, ds, [], "2026-12-02", F)).toEqual(["courses : 82 % du budget est parti, il reste 90.00 pour 23 jours.".replace("90.00", chf(9_000))]);
+    expect(alertesBudget(FOYER, ds, [], "2026-12-03", F)).toEqual([]); // le lendemain : rien de nouveau
+    const plus = [...ds, D("c", "2026-12-03", 10_000)];
+    expect(alertesBudget(FOYER, plus, [], "2026-12-04", F)[0]).toContain("budget dépassé de");
+  });
+  it("le 25 : le point du mois fini et l'enveloppe dépassée 3 mois de suite", () => {
+    const ds = ["2026-09-30", "2026-10-30", "2026-11-30"].map((j, i) => D("x" + i, j, 56_000));
+    const postes = FOYER.map((p) => ({ ...p, valeurs: p.valeurs.map((v) => ({ ...v, des: "2026-08" })) }));
+    const conseils = enveloppesTropPetites(postes, ds, "2027-01");
+    expect(conseils).toEqual([{ cat: "courses", nom: "courses", poste: "courses", budget: 50_000, moyenne: 6_000, propose: 56_000 }]);
+    const p = alertesBudget(postes, ds, [], "2026-12-25", F);
+    expect(p[0]).toContain("Décembre est fini");
+    expect(p[0]).toContain("courses dépassé de");
+    expect(p[1]).toContain("dépassé 3 mois de suite");
+    expect(enveloppesTropPetites(FOYER, ds, "2027-01")).toEqual([]); // le budget n'existait pas encore 3 mois avant
+    const montee = postes.map((p) => (p.id === "courses" ? { ...p, valeurs: [...p.valeurs, { des: "2027-01", c: 56_000, quand: 2 }] } : p));
+    expect(enveloppesTropPetites(montee, ds, "2027-01")).toEqual([]); // le budget est passé à 560 : plus rien à proposer
+  });
+  it("Entre nous : une avance qui attend 2 semaines, puis chaque semaine", () => {
+    const ds = [D("e", "2026-11-26", 24_000, "plaisir", "elle")];
+    expect(alertesBudget(FOYER, ds, [], "2026-12-10", F)).toContain(`Entre nous : le compte commun doit à Sarah ${chf(24_000)} depuis 2 semaines.`);
+    expect(alertesBudget(FOYER, ds, [], "2026-12-11", F).some((x) => x.startsWith("Entre nous"))).toBe(false);
+    expect(alertesBudget(FOYER, ds, [], "2026-12-17", F).some((x) => x.includes("depuis 3 semaines"))).toBe(true);
   });
 });
