@@ -134,3 +134,7 @@ html[data-sens="droite"] .arrivee > .agenda-barre, html[data-sens="gauche"] .arr
    Sous une carte, il n'y a que le fond lisse : le flou n'y change rien à l'œil (mesuré : moins de 1 % des points, de 8/255 au plus),
    mais chaque carte floutée coûte un calcul de plus à chaque image du défilement. Les cartes gardent leur blanc translucide et leurs reflets. */
 .defile .g { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* Réglages : « Mettre à jour Echo ». Le point bleu dit qu'une version attend ; pendant la recherche, la ligne ne se grise pas. */
+.sommaire-ligne:disabled { cursor: progress; opacity: 1; }
+.pastille-maj { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px rgb(47 107 255 / .16); margin-right: 4px; }
