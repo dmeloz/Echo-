@@ -1349,3 +1349,10 @@ label.rond-champ:focus-within { outline: 2px solid var(--accent); outline-offset
 .fr-reperes span:last-child { translate: -100% 0; }
 .ciel { margin: -6px 0 0; font-size: var(--t-petit); color: var(--discret); }
 @media (prefers-reduced-motion: reduce) { .fr-maintenant { transition: none; } .fr-maintenant::after { animation: none; } }
+
+/* ---------- Le foyer qui bouge : ce qui arrive glisse en place, les chiffres roulent ---------- */
+.chiffre { font-variant-numeric: tabular-nums; }
+.journee .taches > .tache { animation: apparition var(--m-ligne) var(--douce) both; }
+.autre-fait { animation: autre-arrive var(--m-assistant) var(--douce) both; }
+@keyframes autre-arrive { from { opacity: 0; translate: 0 -6px; } 60% { color: var(--turquoise); } }
+@media (prefers-reduced-motion: reduce) { .journee .taches > .tache, .autre-fait { animation: none; } }

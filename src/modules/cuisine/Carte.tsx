@@ -2,6 +2,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { Check, ShoppingBasket } from "pulsoicon-react";
 import { useState } from "react";
 import { CarteVivante } from "../../components/CarteVivante";
+import { Chiffre } from "../../components/Chiffre";
 import { db } from "../../data/db";
 import { auJour } from "../../lib/dates";
 import { vibrer } from "../../lib/gestes";
@@ -33,7 +34,7 @@ export function CarteCuisine({ now, aller }: ContexteModule) {
       {sortir && <p className="cv-alerte">À sortir du congélateur : {d.sortir}</p>}
       {d.courses.length > 0 && (
         <button type="button" className="cv-action" aria-expanded={ouverte} onClick={() => setOuverte((o) => !o)}>
-          {reste.length ? `Courses : ${reste.length} article${reste.length > 1 ? "s" : ""}` : "Courses : tout est pris"}
+          {reste.length ? <span>Courses : <Chiffre valeur={reste.length} /> article{reste.length > 1 ? "s" : ""}</span> : "Courses : tout est pris"}
           <span className="cv-plus" aria-hidden="true">{ouverte ? "Fermer" : "Voir"}</span>
         </button>
       )}
