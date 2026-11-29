@@ -22,7 +22,7 @@ Pas de système de cartes à la Kora. L'accueil ne liste pas les modules (demand
 - **Une seule chose mise en avant à la fois** : ce qui est à faire maintenant (« En premier », avec « C'est fait » et « À demain »).
 - **Seule la carte « En premier » se retourne** (idée de Kora, validée par Melo) : devant la tâche, au dos ses étapes, sa note et les gestes rapides « À demain », « Pour l'autre », « Modifier ».
 
-Ordre de l'accueil : résumé du matin (jusqu'à midi) → phrase (et « Sarah a fait… ») → En premier → Ensuite (3 lignes, « Voir les autres ») → Le foyer en direct (une carte vivante par module, l'urgente devant, à faire glisser) → Demain → Cette semaine (cartes calmes).
+Ordre de l'accueil : résumé du matin (jusqu'à midi) → phrase qui suit l'heure (compte quand une chose approche ; le soir, bilan et demain) et météo → « Sarah a fait… », travail → frise du jour (6 h – 23 h, « maintenant » qui avance) → En premier → Ensuite (3 lignes, « Voir les autres ») → Le foyer en direct (une carte vivante par module, l'urgente devant, à faire glisser) → Demain → Cette semaine (cartes calmes).
 
 ## 3. Mouvement
 

@@ -1327,10 +1327,25 @@ label.rond-champ:focus-within { outline: 2px solid var(--accent); outline-offset
 .foyer-direct:empty { display: none; }
 
 /* Zones de toucher de 44 px (REGLES-UI § 8), sans changer l'allure : la zone déborde, pas le dessin. */
-.duo { position: relative; }
-.duo::after { content: ""; position: absolute; inset: -4px; }
-button.puce { position: relative; }
-button.puce::after { content: ""; position: absolute; inset: -4px 0; }
 .focus-titre { padding: 9px 0; margin: -9px 0; }
 .tache .corps { min-height: 44px; }
 .pilule-entete { height: 44px; }
+/* ---------- La frise du jour (accueil) : 6 h → 23 h, le travail en bandes, les heures fixes en points, « maintenant » qui avance ---------- */
+.frise { padding: 0 4px; }
+.fr-rail { position: relative; height: 44px; }
+.fr-rail::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; border-radius: 4px; background: var(--trait); }
+.fr-travail { position: absolute; top: 50%; height: 8px; margin-top: -4px; border-radius: 8px; background: var(--turquoise-pale); box-shadow: inset 0 0 0 1px rgb(11 125 112 / .25); }
+.fr-maintenant { position: absolute; top: 8px; bottom: 8px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--accent); transition: left var(--m-barre) var(--douce); }
+.fr-maintenant::after { content: ""; position: absolute; top: -3px; left: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: fr-pouls 2.4s ease-in-out infinite; }
+@keyframes fr-pouls { 50% { box-shadow: 0 0 0 5px rgb(47 107 255 / .18); } }
+.fr-point { position: absolute; top: 0; width: 44px; height: 44px; margin-left: -22px; border: 0; padding: 0; background: none; }
+.fr-point::before { content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #fff; border: 2.5px solid var(--accent); box-sizing: border-box; }
+.fr-point.evt::before { background: var(--accent); }
+.fr-point.passe::before { border-color: rgb(18 40 58 / .3); background: #fff; }
+.fr-point:active::before { scale: 1.3; }
+.fr-reperes { position: relative; height: 16px; margin-top: -6px; }
+.fr-reperes span { position: absolute; translate: -50% 0; white-space: nowrap; font-size: var(--t-petit); color: var(--discret); font-variant-numeric: tabular-nums; }
+.fr-reperes span:first-child { translate: 0 0; }
+.fr-reperes span:last-child { translate: -100% 0; }
+.ciel { margin: -6px 0 0; font-size: var(--t-petit); color: var(--discret); }
+@media (prefers-reduced-motion: reduce) { .fr-maintenant { transition: none; } .fr-maintenant::after { animation: none; } }
