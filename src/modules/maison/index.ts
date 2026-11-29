@@ -1,4 +1,5 @@
 import { lazy } from "react";
+import { CarteMaison } from "./Carte";
 import { liveQuery } from "dexie";
 import { db } from "../../data/db";
 import type { Personne } from "../../lib/types";
@@ -27,6 +28,7 @@ export const maison: Module = {
   Page: lazy(() => import("./Page").then((m) => ({ default: m.PageMaison }))), // chargée à la première ouverture
   Tuile: TuileMaison,
   Journee: JourneeMaison,
+  Carte: CarteMaison,
   Reglages: ReglagesMaison,
   outils: OUTILS_MAISON,
   avantToutEffacer: () => import("./photosPapiers").then((m) => m.preparerToutEffacer()),

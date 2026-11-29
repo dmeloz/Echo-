@@ -77,3 +77,12 @@ export function trous(avecHeure: Tache[], depuis: number): Array<{ de: number; a
   return res;
 }
 
+
+// « dans 25 min », « dans 1 h 20 », « maintenant »
+export function dansCombien(ecart: number): string {
+  if (ecart <= 0) return "maintenant";
+  if (ecart < 60) return `dans ${ecart} min`;
+  const h = Math.floor(ecart / 60), m = ecart % 60;
+  return `dans ${h} h${m ? ` ${String(m).padStart(2, "0")}` : ""}`;
+}
+

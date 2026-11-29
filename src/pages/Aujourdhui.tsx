@@ -157,8 +157,14 @@ export function Aujourdhui({ taches, noms, proprio, now, modules, onOuvrir, onAl
         </section>
       )}
 
-      {/* Ce que les modules ont pour toi aujourd'hui (les corvées de Maison) : une ligne calme chacun. */}
-      {modules.filter((m) => m.Journee && m.etat === "construit").map((m) => { const J = m.Journee!; return <J key={m.id} noms={noms} proprio={proprio} now={now} aller={onAller} ouvrir={onOuvrir} />; })}
+      {/* Le foyer en direct : une carte vivante par module (glisser pour passer de l'une à l'autre), l'urgente devant.
+          Un module sans carte garde sa ligne calme de la journée. */}
+      {modules.some((m) => m.Carte && m.etat === "construit") && (
+        <section className="foyer-direct" aria-label="Le foyer en direct">
+          {modules.filter((m) => m.Carte && m.etat === "construit").map((m) => { const C = m.Carte!; return <C key={m.id} noms={noms} proprio={proprio} now={now} aller={onAller} ouvrir={onOuvrir} />; })}
+        </section>
+      )}
+      {modules.filter((m) => m.Journee && !m.Carte && m.etat === "construit").map((m) => { const J = m.Journee!; return <J key={m.id} noms={noms} proprio={proprio} now={now} aller={onAller} ouvrir={onOuvrir} />; })}
 
       {pourDemain.length > 0 && (
         <section className="g demain" aria-labelledby="lab-demain">

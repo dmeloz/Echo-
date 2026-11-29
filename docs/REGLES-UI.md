@@ -17,12 +17,12 @@ Ce fichier fait foi pour toute nouvelle page et pour chaque module. Les mesures 
 
 ## 2. Les cartes de l'accueil
 
-Pas de système de cartes à la Kora. L'accueil ne liste pas les modules (demande de Dany, 2026-11-29) : ils s'ouvrent par le menu glissant ; un module peut seulement y poser une ligne calme pour la journée (`Journee`). Deux règles :
+Pas de système de cartes à la Kora. L'accueil ne liste pas les modules (demande de Dany, 2026-11-29) : ils s'ouvrent par le menu glissant ; un module y pose sa **carte vivante** (`Carte` : ce qui compte maintenant, un geste sur place, l'urgente passe devant) ou, à défaut, une ligne calme pour la journée (`Journee`). Deux règles :
 
 - **Une seule chose mise en avant à la fois** : ce qui est à faire maintenant (« En premier », avec « C'est fait » et « À demain »).
 - **Seule la carte « En premier » se retourne** (idée de Kora, validée par Melo) : devant la tâche, au dos ses étapes, sa note et les gestes rapides « À demain », « Pour l'autre », « Modifier ».
 
-Ordre de l'accueil : résumé du matin (jusqu'à midi) → phrase (et « Sarah a fait… ») → En premier → Ensuite (3 lignes, « Voir les autres ») → Demain → Cette semaine (cartes calmes).
+Ordre de l'accueil : résumé du matin (jusqu'à midi) → phrase (et « Sarah a fait… ») → En premier → Ensuite (3 lignes, « Voir les autres ») → Le foyer en direct (une carte vivante par module, l'urgente devant, à faire glisser) → Demain → Cette semaine (cartes calmes).
 
 ## 3. Mouvement
 

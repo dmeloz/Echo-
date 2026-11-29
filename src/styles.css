@@ -1280,3 +1280,37 @@ label.rond-champ:focus-within { outline: 2px solid var(--accent); outline-offset
 .repartir-ligne { display: flex; align-items: center; justify-content: space-between; gap: var(--e4); min-height: 54px; }
 .repartir-ligne .puce { flex: none; min-width: 72px; min-height: 40px; }
 .repartir-ligne .puce:disabled { opacity: .6; }
+
+/* ---------- Le foyer en direct (accueil) : une rangée de cartes vivantes, une par module ---------- */
+.foyer-direct { display: flex; align-items: flex-start; gap: var(--e4); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; margin: 0 -16px; padding: 2px 16px var(--e3); scrollbar-width: none; overscroll-behavior-x: contain; }
+.foyer-direct::-webkit-scrollbar { display: none; }
+.carte-vivante { flex: 0 0 min(78%, 300px); scroll-snap-align: start; display: flex; flex-direction: column; gap: var(--e3); padding: 12px 14px 14px; border-radius: var(--r3); background: var(--verre); border: 1px solid var(--bord); box-shadow: 0 6px 18px var(--ombre); color: var(--encre); animation: cv-arrive var(--m-apparition) var(--douce) both; }
+.carte-vivante:nth-child(2) { animation-delay: var(--m-cascade); }
+.carte-vivante:nth-child(3) { animation-delay: calc(var(--m-cascade) * 2); }
+.carte-vivante:nth-child(4) { animation-delay: calc(var(--m-cascade) * 3); }
+.carte-vivante.urgente { box-shadow: 0 0 0 1.5px var(--accent), 0 6px 18px var(--ombre); }
+@keyframes cv-arrive { from { opacity: 0; transform: translateY(8px); } }
+.cv-tete { display: flex; align-items: center; gap: var(--e4); min-height: 36px; margin: -4px -4px 0; padding: 0 4px; color: var(--discret); text-decoration: none; font-size: var(--t-petit); text-transform: uppercase; letter-spacing: .06em; }
+.cv-tete b { flex: 1; font-weight: 800; }
+.cv-tete .tuile-icone { width: 26px; height: 26px; }
+.cv-grand { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.25; text-wrap: balance; overflow-wrap: anywhere; }
+.cv-grand small, .cv-liste small { font-weight: 600; color: var(--discret); font-size: var(--t-petit); }
+.cv-petit { margin: 0; font-size: var(--t-petit); color: var(--discret); }
+.cv-alerte { margin: 0; font-size: var(--t-petit); font-weight: 700; color: var(--accent-texte); }
+.cv-chiffre { font-variant-numeric: tabular-nums; }
+.cv-bientot { color: var(--accent-texte); }
+.cv-corps { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left; border: 0; background: none; padding: 0; color: inherit; min-height: 44px; }
+.cv-action { display: flex; align-items: center; justify-content: space-between; gap: var(--e4); min-height: 44px; margin-top: var(--e2); padding: 0 14px; border-radius: 999px; border: 1px solid var(--trait); background: var(--verre-fort); font: inherit; font-size: 15px; font-weight: 700; color: var(--encre); }
+.cv-action.pleine { justify-content: center; background: var(--accent); border-color: transparent; color: #fff; }
+.cv-action:active { scale: .97; }
+.cv-plus { color: var(--accent-texte); font-size: var(--t-petit); }
+.cv-barre { height: 6px; border-radius: 6px; background: var(--trait); overflow: hidden; }
+.cv-barre i { display: block; height: 100%; border-radius: inherit; background: var(--turquoise); transition: width var(--m-barre) var(--douce); }
+.cv-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; animation: cv-arrive var(--m-apparition) var(--douce) both; }
+.cv-liste button { display: flex; align-items: center; gap: var(--e5); width: 100%; min-height: 44px; border: 0; background: none; padding: 0 2px; font: inherit; font-size: 15px; color: var(--encre); text-align: left; }
+.cv-liste button.fait > span:last-child { color: var(--discret); text-decoration: line-through; }
+.cv-coche { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgb(18 40 58 / .25); display: grid; place-items: center; color: #fff; transition: background var(--m-ligne) var(--douce), border-color var(--m-ligne) var(--douce); }
+.cv-liste .fait .cv-coche { background: var(--turquoise); border-color: var(--turquoise); }
+.cv-encore { font-size: var(--t-petit); color: var(--discret); padding: 4px 2px 0; }
+@media (prefers-reduced-motion: reduce) { .carte-vivante, .cv-liste { animation: none; } .cv-barre i { transition: none; } }
+.cv-tete .tuile-icone { margin: 0; }

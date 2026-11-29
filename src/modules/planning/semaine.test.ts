@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { auJour } from "../../lib/dates";
 import type { Tache } from "../../lib/types";
 import { construireResume } from "../../lib/resume";
-import { duJour, joursAVenir, proposerDeplacement, proposerRepos } from "./semaine";
+import { dansCombien, duJour, joursAVenir, proposerDeplacement, proposerRepos } from "./semaine";
 import { ligneAccueil, type Code } from "../../lib/horaires";
 
 const now = new Date("2026-11-22T08:00:00");
@@ -85,5 +85,15 @@ describe("jours de repos et horaires", () => {
     expect(ligneAccueil("C5", 17 * 60)).toBeNull();
     expect(ligneAccueil("R", 17 * 60)).toBe("Repos");
     expect(ligneAccueil(undefined, 0)).toBeNull();
+  });
+});
+
+describe("le compte à rebours de la carte Agenda", () => {
+  it("dit l'écart simplement", () => {
+    expect(dansCombien(0)).toBe("maintenant");
+    expect(dansCombien(25)).toBe("dans 25 min");
+    expect(dansCombien(60)).toBe("dans 1 h");
+    expect(dansCombien(80)).toBe("dans 1 h 20");
+    expect(dansCombien(125)).toBe("dans 2 h 05");
   });
 });

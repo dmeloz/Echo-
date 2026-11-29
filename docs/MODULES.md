@@ -13,6 +13,7 @@ Chaque module se branche de la même façon, par le contrat de `src/modules/cont
 | --- | --- |
 | `libelle` | une entrée dans le menu glissant |
 | `Page` | sa page (adresse `#<id>`) |
+| `Carte` | sa carte du « Foyer en direct » sur l'accueil : ce qui compte maintenant, un geste sur place (remplace sa ligne `Journee` sur l'accueil) |
 | `Tuile` (ou `resume`) | sa tuile : plus montrée sur l'accueil depuis le 2026-11-29 (les modules s'ouvrent par le menu) |
 | `Reglages` | une ligne à son nom dans le sommaire des Réglages, et sa sous-page |
 | `comprendre` | une phrase de la barre d'Echo que le module prend pour lui (« plus de lait » va aux courses, pas dans les tâches) |

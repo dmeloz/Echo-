@@ -1,4 +1,5 @@
 import { lazy } from "react";
+import { CarteBudget } from "./Carte";
 import type { Module } from "../contrat";
 import { JourneeBudget } from "./Journee";
 import { NOMS_DEFAUT, db } from "../../data/db";
@@ -33,6 +34,7 @@ export const budget: Module = {
   Page: lazy(() => import("./Page").then((m) => ({ default: m.PageBudget }))), // chargée à la première ouverture
   Tuile: TuileBudget,
   Journee: JourneeBudget,
+  Carte: CarteBudget,
   outils: OUTILS_BUDGET,
   // Le résumé du matin : les charges à l'année et les factures qui tombent ce jour-là (celles des Papiers seulement si la Maison est masquée).
   // Maison masquée : elle ne parle pas, le Budget dit alors aussi les factures des Papiers.
