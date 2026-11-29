@@ -8,10 +8,10 @@ import { auJour } from "../../lib/dates";
 import { vibrer } from "../../lib/gestes";
 import { autre, type Noms, type Personne } from "../../lib/types";
 import type { ContexteModule } from "../contrat";
-import { changerCompteAPayer, commencer, payer, rembourser } from "./actions";
+import { changerCompteAPayer, changerValeur, commencer, payer, rembourser } from "./actions";
 import { FeuilleChanger, FeuilleDepense, FeuillePoste, FeuilleSolde, type Nouveau } from "./Feuilles";
 import {
-  PART_PLAISIR, aRemplir, avances, avancee, avecTickets, bilan, bornes, chf, debutBudget, duA, estTicket, dernierSolde, duMois, enveloppes, jourLong, moisDe, nomMois, parMois, periode, plusMoisB, pointDuMois, resteAPayer, toutesCategories, valeurDe, vivants,
+  PART_PLAISIR, aRemplir, avances, avancee, avecTickets, bilan, bornes, chf, debutBudget, duA, estTicket, dernierSolde, duMois, enveloppes, jourLong, moisDe, nomMois, parMois, periode, plusMoisB, pointDuMois, resteAPayer, toutesCategories, tropVite, enveloppesTropPetites, valeurDe, vivants,
   type APayer, type Bilan, type Categorie, type CompteSolde, type Depense, type Enveloppe, type Poste, type Solde,
 } from "./donnees";
 
@@ -41,11 +41,13 @@ function LigneDepense({ d, cats, noms, proprio, sansCat, onOuvrir }: { d: Depens
 const nomEnveloppe = (e: Enveloppe, cats: Map<string, string>) => (e.sansBudget ? cats.get(e.cat) ?? e.nom : e.nom);
 
 // Une enveloppe (Courses, Plaisir, Frais divers, ou une catégorie sans budget). La toucher ouvre son détail.
-function CarteEnveloppe({ e, nom, enCours, restants, onOuvrir }: { e: Enveloppe; nom: string; enCours: boolean; restants: number; onOuvrir?: () => void }) {
+function CarteEnveloppe({ e, nom, enCours, restants, vite, onOuvrir }: { e: Enveloppe; nom: string; enCours: boolean; restants: number; vite?: number | null; onOuvrir?: () => void }) {
   const corps = (
     <>
       <div className="budget-tete"><b>{nom}</b><span className={!e.sansBudget && e.reste < 0 ? "depasse" : ""}>{e.sansBudget ? <>dépensé <b>{chf(e.depense)}</b></> : e.reste < 0 ? `dépassé de ${chf(-e.reste)}` : <>reste <b>{chf(e.reste)}</b></>}</span></div>
       {!e.sansBudget && <div className="barre"><i style={{ width: `${part(e.depense, e.budget)}%` }} className={e.reste < 0 ? "depasse" : ""} /></div>}
+      {/* Echo prévient avant le dépassement : la fin de mois prévue, si le rythme continue. */}
+      {vite != null && <small className="budget-rythme">À ce rythme, environ {chf(vite)} à la fin du mois</small>}
       <small>{e.sansBudget ? "Pas de budget pour cette catégorie" : `${chf(e.depense)} sur ${chf(e.budget)}${enCours && e.reste > 0 && restants > 1 ? ` · environ ${chf(Math.floor(e.reste / restants / 100) * 100)} par jour pendant ${restants} jours` : ""}`}</small>
     </>
   );
@@ -117,7 +119,7 @@ function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, ap
       </section>
 
       {envs.filter((e) => e.budget > 0 || e.depense > 0).map((e) => (
-        <CarteEnveloppe key={e.cat} e={e} nom={nomEnveloppe(e, cats)} enCours={enCours} restants={restants} onOuvrir={() => onEnveloppe(e.cat)} />
+        <CarteEnveloppe key={e.cat} e={e} nom={nomEnveloppe(e, cats)} enCours={enCours} restants={restants} vite={enCours ? tropVite(e, mois, today) : null} onOuvrir={() => onEnveloppe(e.cat)} />
       ))}
 
       {dus.length > 0 && (
@@ -173,10 +175,18 @@ function DetailEnveloppe({ postes, mois, noms, proprio, ouvrir, cat, depenses, c
   // Le budget de l'enveloppe : sa ligne du foyer, ou (pour le Plaisir sans ligne) la part du reste du commun.
   const ligne = vivants(postes, mois).find((p) => p.sorte === "foyer" && p.cat === cat);
   const parPart = !ligne && cat === "plaisir" && postes.some((p) => p.id === PART_PLAISIR);
+  // Le conseil ne vaut que pour le mois en cours : « Passer à … » écrit à partir de ce mois, jamais sur un mois passé.
+  const conseil = mois === moisDe(today) ? enveloppesTropPetites(postes, depenses, mois, categories).find((x) => x.cat === cat) : undefined;
   return (
     <>
       <button type="button" className="retour-agenda" onClick={onRetour}><ChevronLeft size={18} strokeWidth={2} animated={false} /> Budget</button>
-      <CarteEnveloppe e={e} nom={nom} enCours={mois === moisDe(today)} restants={restants} />
+      <CarteEnveloppe e={e} nom={nom} enCours={mois === moisDe(today)} restants={restants} vite={mois === moisDe(today) ? tropVite(e, mois, today) : null} />
+      {conseil && (
+        <section className="g budget-conseil">
+          <p><b>Dépassé 3 mois de suite</b>, de {chf(conseil.moyenne)} en moyenne. Un budget de {chf(conseil.propose)} serait plus proche de la réalité.</p>
+          <button type="button" className="bouton petit" onClick={() => { vibrer(8); changerValeur(conseil.poste, { c: conseil.propose, des: mois, par: proprio }); }}>Passer à {chf(conseil.propose)}</button>
+        </section>
+      )}
       <div className="budget-actions">
         <button type="button" className="bouton" onClick={() => { vibrer(8); onDepense({ cat }); }}><Plus size={17} strokeWidth={2.4} animated={false} />Ajouter une dépense</button>
         {ligne ? <button type="button" className="bouton-texte" onClick={() => ouvrir(ligne.id)}>Changer le budget</button>
