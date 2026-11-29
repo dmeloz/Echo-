@@ -16,6 +16,8 @@ Chaque module se branche de la même façon, par le contrat de `src/modules/cont
 | `Tuile` (ou `resume`) | sa tuile sur l'accueil |
 | `Reglages` | une ligne à son nom dans le sommaire des Réglages, et sa sous-page |
 | `comprendre` | une phrase de la barre d'Echo que le module prend pour lui (« plus de lait » va aux courses, pas dans les tâches) |
+| `matin` | ses phrases dans le résumé du matin (2 au plus) |
+| `avantToutEffacer` | « Tout effacer » (Réglages) : prépare avant que les tables soient vidées, et rend ce qu'il faut faire après (ex. Maison retire les photos des papiers du serveur du foyer) |
 | `etat: "bientot"` + `prevu` | une page « Pas encore construit » qui dit ce qui viendra |
 
 Chaque module peut être masqué dans **Réglages → Modules**.
