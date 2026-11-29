@@ -13,7 +13,7 @@ Chaque module se branche de la même façon, par le contrat de `src/modules/cont
 | --- | --- |
 | `libelle` | une entrée dans le menu glissant |
 | `Page` | sa page (adresse `#<id>`) |
-| `Tuile` (ou `resume`) | sa tuile sur l'accueil |
+| `Tuile` (ou `resume`) | sa tuile : plus montrée sur l'accueil depuis le 2026-11-29 (les modules s'ouvrent par le menu) |
 | `Reglages` | une ligne à son nom dans le sommaire des Réglages, et sa sous-page |
 | `comprendre` | une phrase de la barre d'Echo que le module prend pour lui (« plus de lait » va aux courses, pas dans les tâches) |
 | `etat: "bientot"` + `prevu` | une page « Pas encore construit » qui dit ce qui viendra |
