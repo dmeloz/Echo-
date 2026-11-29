@@ -29,6 +29,11 @@ jobs:
       - run: npm run build
         env:
           BASE: /${{ github.event.repository.name }}/
+      # Contrôle d'accessibilité (axe-core) sur l'app construite : une faute bloque la mise en ligne.
+      - run: npx playwright install --with-deps chromium
+      - run: npm run accessibilite
+        env:
+          BASE: /${{ github.event.repository.name }}/
       - name: Poser le site sur gh-pages
         run: |
           cd dist

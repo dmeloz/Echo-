@@ -112,6 +112,8 @@ Aussi : rien sous 13 px (sauf une initiale dans une pastille, marquée « except
 1. **Un seul fichier de jetons** : le haut de `src/styles.css`. On n'écrit pas une couleur ou une durée ailleurs.
 2. **Ce fichier de règles** est relu avant chaque nouveau module.
 3. **Vérification automatique avant chaque version** : `npm run verifier` (rien sous 13 px, pas d'emoji), lancée par la mise en ligne avec les tests.
+   Puis `npm run accessibilite` (après le build) : axe-core lit 8 écrans dans un iPhone simulé (WCAG 2.2 AA + bonnes pratiques). Une faute bloque la mise en ligne ; captures et détail dans `essais/accessibilite/`. Une règle ne s'écarte qu'avec sa raison écrite dans `ECARTEES` du script.
+   Un mot bleu sur le fond prend `var(--accent-texte)` (contraste AA), jamais `var(--bleu)` : #2f6bff reste pour les boutons pleins, les icônes et les bords.
 4. **Corbeille de 30 jours** (Réglages → Données et app) : ce qu'on efface reste récupérable, avec qui l'a effacé et quand, sur chaque téléphone.
 5. **Le guide** ne se remontre que si l'allure de l'app change vraiment.
 6. **Chaque module** suit `docs/MODULES.md` et ces règles.
