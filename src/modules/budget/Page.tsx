@@ -236,7 +236,9 @@ function Recherche({ depenses, categories, noms, proprio, onRetour, onDepense, o
   const toutes = toutesCategories(categories), cats = new Map(toutes.map((c) => [c.id, c.nom]));
   // Seulement les catégories où il y a des dépenses, pour des puces utiles.
   const utilisees = toutes.filter((k) => depenses.some((d) => d.cat === k.id));
-  const trouvees = chercher(depenses, { mot, cat, qui }), total = trouvees.reduce((x, d) => x + d.c, 0);
+  // Une catégorie retirée ou fondue depuis (feuille des catégories) ne filtre plus.
+  const catVue = cat && toutes.some((k) => k.id === cat) ? cat : undefined;
+  const trouvees = chercher(depenses, { mot, cat: catVue, qui }), total = trouvees.reduce((x, d) => x + d.c, 0);
   const l_autre = autre(proprio);
   return (
     <>
@@ -245,8 +247,8 @@ function Recherche({ depenses, categories, noms, proprio, onRetour, onDepense, o
         <label className="vh" htmlFor="b-chercher">Chercher une dépense</label>
         <input id="b-chercher" className="saisie" type="search" placeholder="Migros, essence, pizza…" enterKeyHint="search" value={mot} onChange={(e) => setMot(e.target.value)} />
         <div className="puces" role="group" aria-label="Catégorie">
-          <button type="button" className="puce" aria-pressed={!cat} onClick={() => setCat(undefined)}>Toutes</button>
-          {utilisees.map((k) => <button key={k.id} type="button" className="puce" aria-pressed={cat === k.id} onClick={() => { vibrer(4); setCat(cat === k.id ? undefined : k.id); }}>{k.nom}</button>)}
+          <button type="button" className="puce" aria-pressed={!catVue} onClick={() => setCat(undefined)}>Toutes</button>
+          {utilisees.map((k) => <button key={k.id} type="button" className="puce" aria-pressed={catVue === k.id} onClick={() => { vibrer(4); setCat(catVue === k.id ? undefined : k.id); }}>{k.nom}</button>)}
         </div>
         <div className="puces" role="group" aria-label="Qui a payé">
           {([[undefined, "Tout le monde"], ["commun", "Compte commun"], [proprio, noms[proprio]], [l_autre, noms[l_autre]]] as Array<[Payeur | undefined, string]>).map(([q, n]) =>

@@ -178,7 +178,7 @@ export function frequentes(depenses: Depense[], today: string, n = 6): Frequente
   const groupes = new Map<string, { d: Depense; fois: number }>();
   for (const d of depenses) {
     if (estTicket(d) || !d.quoi.trim() || d.jour < depuis || d.jour > today) continue;
-    const cle = `${cleCategorie(d.quoi)}|${d.cat}`, la = groupes.get(cle);
+    const cle = `${sansAccents(d.quoi).replace(/\s+/g, " ").trim()}|${d.cat}`, la = groupes.get(cle);
     if (!la) groupes.set(cle, { d, fois: 1 });
     else { la.fois++; if (d.jour > la.d.jour || (d.jour === la.d.jour && d.cree > la.d.cree)) la.d = d; }
   }

@@ -798,3 +798,21 @@ describe("lot C : ranger et noter vite", () => {
     expect((await db.budget_postes.get("a"))!.cat).toBe("resto");
   });
 });
+
+describe("lot C : corrections de la revue", () => {
+  it("« Frais divers » tapé à la main va dans la catégorie de base ; une charge arrêtée ne bloque plus la fusion", async () => {
+    await ajouterCategorie("Resto");
+    await db.budget_depenses.add({ id: "r", jour: "2026-11-26", c: 1_000, quoi: "", cat: "resto", qui: "commun", cree: 1 });
+    expect(await renommerCategorie("resto", "frais divers")).toBe(true);
+    expect((await db.budget_depenses.get("r"))!.cat).toBe("divers");
+    expect(await db.budget_categories.count()).toBe(0);
+    expect((await ajouterCategorie("Frais divers"))!.id).toBe("divers");
+    await ajouterCategorie("Sorties"); await ajouterCategorie("Bars");
+    await db.budget_postes.bulkAdd([poste({ id: "a", sorte: "foyer", compte: "commun", cat: "bars", fin: "2026-11" }, 10_000), poste({ id: "b", sorte: "foyer", compte: "commun", cat: "sorties" }, 10_000)]);
+    expect(await renommerCategorie("bars", "Sorties", new Date("2026-11-27T12:00:00"))).toBe(true); // la charge « bars » est arrêtée
+  });
+  it("« Souvent » ne mélange pas deux noms différents", () => {
+    const D = (id: string, quoi: string): Depense => ({ id, jour: "2026-11-20", c: 500, quoi, cat: "plaisir", qui: "commun", cree: 1 });
+    expect(frequentes([D("a", "☕"), D("b", "🍕")], "2026-11-27")).toEqual([]);
+  });
+});

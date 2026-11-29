@@ -547,10 +547,6 @@ details.faites summary { padding: 6px 4px; color: var(--discret); }
 .tuile { text-decoration: none; display: flex; flex-direction: column; gap: 2px; text-align: left; border-radius: 20px; padding: 12px; border: 1px solid var(--bord);
   background: var(--verre-fort); box-shadow: 0 6px 16px var(--ombre); color: var(--encre); transition: transform var(--m-apparition) var(--douce); }
 .tuile:active { transform: scale(.97); }
-/* Une tuile avec un rond d'action (Budget : noter une dépense) : le rond est posé sur la tuile, à côté du lien. */
-.tuile-pile { position: relative; display: grid; }
-.tuile-ajout { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--bleu); color: #fff; box-shadow: 0 6px 14px -6px rgb(47 107 255 / .7); }
-.tuile-ajout:active { transform: scale(.92); }
 .tuile-icone { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; background: var(--bleu-pale); color: var(--bleu); margin-bottom: 4px; }
 .tuile b { font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
 .tuile span:last-child { font-size: var(--t-petit); color: var(--discret); line-height: 1.3; }
