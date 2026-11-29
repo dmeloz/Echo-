@@ -1,4 +1,4 @@
-import { supa } from "../sync/client";
+import { serveur } from "../sync/client";
 import { db } from "./db";
 
 // Les rappels : le téléphone donne son accord, puis le serveur d'Echo envoie la notification à l'heure.
@@ -17,7 +17,7 @@ async function abonnement(creer: boolean) {
   const deja = await reg.pushManager.getSubscription();
   if (deja || !creer) return deja;
   // La clé publique vient du serveur d'Echo (il a fabriqué la paire lui-même).
-  const { data: cle } = await supa.rpc("cle_rappels");
+  const { data: cle } = await (await serveur()).rpc("cle_rappels");
   if (typeof cle !== "string" || !cle) throw new Error("clé absente");
   return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: enOctets(cle) });
 }
@@ -33,7 +33,7 @@ export async function reglerRappels(r: Rappels) {
   try { await inscrire(a, r); }
   catch { throw new Error(navigator.onLine ? "Le serveur d'Echo n'a pas pu noter les rappels. Réessaie dans un instant." : "Pas de réseau. Réessaie quand tu as une connexion."); }
   await ranger(r);
-  const compte = (await supa.auth.getSession()).data.session?.user.id;
+  const compte = (await (await serveur()).auth.getSession()).data.session?.user.id;
   if (compte) await db.reglages.put({ cle: COMPTE, valeur: compte });
 }
 
@@ -41,9 +41,9 @@ export async function reglerRappels(r: Rappels) {
 // Si la ligne existe déjà au nom d'un ancien compte de ce téléphone, le serveur la lui redonne d'abord
 // (il vérifie les clés de l'abonnement, que seul ce téléphone connaît) : sans ça, l'écriture serait refusée.
 async function inscrire(a: PushSubscriptionJSON, r: Rappels) {
-  const repris = await supa.rpc("reprendre_abonnement", { p_endpoint: a.endpoint, p_p256dh: a.keys?.p256dh, p_auth: a.keys?.auth });
+  const repris = await (await serveur()).rpc("reprendre_abonnement", { p_endpoint: a.endpoint, p_p256dh: a.keys?.p256dh, p_auth: a.keys?.auth });
   if (repris.error) console.warn("[Echo rappels]", repris.error.message);
-  const { error } = await supa.from("abonnements").upsert({
+  const { error } = await (await serveur()).from("abonnements").upsert({
     endpoint: a.endpoint, p256dh: a.keys?.p256dh, auth: a.keys?.auth,
     fuseau: Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Zurich",
     a_l_heure: r.aLHeure, matin: r.matin, maj: new Date().toISOString(),
@@ -70,6 +70,6 @@ async function couperRappels(r: Rappels) {
   if (!rappelsPossibles()) return;
   const a = await abonnement(false);
   if (!a) return;
-  await supa.from("abonnements").delete().eq("endpoint", a.endpoint);
+  await (await serveur()).from("abonnements").delete().eq("endpoint", a.endpoint);
   await a.unsubscribe();
 }

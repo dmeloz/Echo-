@@ -9,14 +9,14 @@ vi.stubGlobal("localStorage", { getItem: (k: string) => stock.get(k) ?? null, se
 
 import { db } from "../../data/db";
 import { GENRES } from "../../sync/genres";
-import { ajouterAPayer, ajouterCategorie, ajouterDepense, ajouterPoste, arreterPoste, changerValeur, commencer, estPaye, marquerPaye, noterSolde, payer, payeurDuTicket, recalculerVirements, rembourser, retirerDerniereValeur } from "./actions";
+import { ajouterAPayer, ajouterCategorie, ajouterDepense, ajouterPoste, arreterPoste, changerCompteAPayer, changerValeur, modifierDepense, commencer, estPaye, marquerPaye, noterSolde, payer, recalculerVirements, rembourser, retirerDerniereValeur } from "./actions";
 import {
   DEPART, aRemplir, avancee, avances, avecTickets, bilan, debutBudget, depenseDuTicket, duA, echeancesDu, bornes, changer, chf, cleCategorie, dernierSolde, duMois, effets, enveloppes, historique, lireMontant, moisDe, nettoyerAPayer, nettoyerCategorie, nettoyerDepense, nettoyerPoste,
   nettoyerSolde, nomMois, parMois, periode, plusMoisB, posteRempli, proposerVirements, toutesCategories, valeurDe, type Depense, type Poste,
 } from "./donnees";
 import { budget } from "./index";
 import { OUTILS_BUDGET } from "./outilsEcho";
-import { matinBudget, pointDuMois } from "./donnees";
+import { alertesBudget, enveloppesTropPetites, matinBudget, pointDuMois, projection, tropVite } from "./donnees";
 import type { Action, ContexteEcho } from "../../lib/echo/outils";
 
 // Un foyer d'essai (des chiffres ronds, pas ceux d'un vrai foyer).
@@ -297,14 +297,14 @@ describe("lot 2 : les tickets de Cuisine, Entre nous, les échéances du jour", 
   });
   it("un ticket retouché n'est compté qu'une fois ; retiré de Cuisine, il ne compte plus", async () => {
     const [d] = avecTickets([], [ticket()]);
-    await payeurDuTicket(d, "elle");
+    await modifierDepense(d, { qui: "elle" });
     let stockees = await db.budget_depenses.toArray();
     expect(avecTickets(stockees, [ticket()])).toEqual([{ ...d, qui: "elle" }]);
     expect(avecTickets(stockees, [])).toEqual([]);
     await annuler();
     stockees = await db.budget_depenses.toArray();
     expect(avecTickets(stockees, [ticket()])).toEqual([d]);
-    await payeurDuTicket(dep({}), "elle"); // une dépense à la main n'est pas un ticket : rien
+    await modifierDepense(dep({}), { qui: "elle" }); // une dépense à la main n'est pas un ticket : rien
     expect(await db.budget_depenses.count()).toBe(0);
   });
   it("un ticket d'avant le budget, ou déjà noté à la main, n'est pas compté", () => {
@@ -317,11 +317,11 @@ describe("lot 2 : les tickets de Cuisine, Entre nous, les échéances du jour", 
   });
   it("toucher le payeur déjà choisi ne rouvre pas une dette rendue ; Annuler respecte un changement fait depuis", async () => {
     const [d] = avecTickets([], [ticket()]);
-    await payeurDuTicket(d, "elle");
+    await modifierDepense(d, { qui: "elle" });
     const premier = toast.mock.calls.at(-1)![1] as { action: { onClick: () => Promise<unknown> } };
     await rembourser("elle", await db.budget_depenses.toArray(), new Date("2026-11-28T12:00:00"));
     const rendue = (await db.budget_depenses.get(d.id))!;
-    await payeurDuTicket(rendue, "elle");
+    await modifierDepense(rendue, { qui: "elle" });
     expect((await db.budget_depenses.get(d.id))!.rembourse).toBe("2026-11-28");
     await premier.action.onClick(); // l'Annuler du premier geste arrive trop tard : la ligne a changé depuis
     expect((await db.budget_depenses.get(d.id))!.rembourse).toBe("2026-11-28");
@@ -533,5 +533,148 @@ describe("le module", () => {
     expect(budget).toMatchObject({ id: "budget", etat: "construit" });
     expect(budget.Page).toBeDefined();
     expect(budget.Tuile).toBeDefined();
+  });
+});
+
+describe("tout se touche : une modification met à jour tous les chiffres", () => {
+  const now = new Date("2026-11-27T12:00:00");
+  it("changer une dépense déplace son montant d'une enveloppe à l'autre, et dans Entre nous", async () => {
+    await db.budget_postes.bulkAdd(FOYER);
+    const d = (await ajouterDepense({ c: 8_000, quoi: "Restaurant", cat: "courses", qui: "commun" }, now))!;
+    let e = enveloppes(FOYER, await db.budget_depenses.toArray(), M);
+    expect(e.find((x) => x.cat === "courses")!.depense).toBe(8_000);
+    // Sarah : c'était hier, au restaurant, payé avec sa carte, dans le Plaisir.
+    expect(await modifierDepense(d, { c: 9_500, cat: "plaisir", qui: "elle", jour: "2026-11-26" })).toBe(true);
+    const ds = await db.budget_depenses.toArray();
+    e = enveloppes(FOYER, ds, M);
+    expect(e.find((x) => x.cat === "courses")!.depense).toBe(0);
+    expect(e.find((x) => x.cat === "plaisir")).toMatchObject({ depense: 9_500, reste: 32_500 - 9_500 });
+    expect(duA(ds)).toEqual({ moi: 0, elle: 9_500 });
+    expect(pointDuMois(FOYER, ds, [], M, "2026-11-27").depense).toBe(9_500);
+    await annuler(); // tout revient comme avant
+    expect(duA(await db.budget_depenses.toArray())).toEqual({ moi: 0, elle: 0 });
+    expect(enveloppes(FOYER, await db.budget_depenses.toArray(), M).find((x) => x.cat === "courses")!.depense).toBe(8_000);
+  });
+  it("refuse un montant nul ou une date mal faite ; un changement de payeur efface le « rendu »", async () => {
+    const d = (await ajouterDepense({ c: 2_000, quoi: "", cat: "divers", qui: "moi" }, now))!;
+    expect(await modifierDepense(d, { c: 0 })).toBe(false);
+    expect(await modifierDepense(d, { jour: "hier" })).toBe(false);
+    await db.budget_depenses.update(d.id, { rembourse: "2026-11-27" });
+    await modifierDepense((await db.budget_depenses.get(d.id))!, { qui: "elle" });
+    expect((await db.budget_depenses.get(d.id))!.rembourse).toBeUndefined(); // c'est maintenant à Sarah qu'on doit
+  });
+  it("un ticket de Cuisine garde son montant et son jour : seuls la catégorie et le payeur changent", async () => {
+    const t = depenseDuTicket({ id: "t1", magasin: "Migros", date: "2026-11-26", total: 54.2, monnaie: "CHF", cree: 1 })!;
+    await modifierDepense(t, { c: 1, jour: "2026-11-01", quoi: "autre", cat: "plaisir", qui: "moi" });
+    expect(await db.budget_depenses.get(t.id)).toMatchObject({ c: 5_420, jour: "2026-11-26", quoi: "Migros", cat: "plaisir", qui: "moi" });
+    // Laissé tel quel : pas de ligne en plus.
+    const t2 = depenseDuTicket({ id: "t2", magasin: "Coop", date: "2026-11-26", total: 10, monnaie: "CHF", cree: 1 })!;
+    await modifierDepense(t2, { cat: "courses", qui: "commun" });
+    expect(await db.budget_depenses.get(t2.id)).toBeUndefined();
+  });
+  it("une catégorie dépensée sans budget apparaît, sans être « dépassée »", () => {
+    const ds: Depense[] = [{ id: "x", jour: "2026-11-27", c: 4_000, quoi: "", cat: "cadeaux", qui: "commun", cree: 1 }];
+    const e = enveloppes(FOYER, ds, M, [{ id: "cadeaux", nom: "Cadeaux", cree: 1 }]);
+    expect(e.at(-1)).toEqual({ cat: "cadeaux", nom: "Cadeaux", budget: 0, depense: 4_000, reste: -4_000, sansBudget: true });
+  });
+  it("donner un budget à une catégorie en fait une enveloppe, comptée dans les charges du foyer", async () => {
+    await db.budget_postes.bulkAdd(FOYER);
+    const avant = bilan(FOYER, M);
+    await ajouterPoste({ nom: "Cadeaux", sorte: "foyer", cat: "cadeaux", c: 10_000, des: M });
+    const postes = await db.budget_postes.toArray();
+    expect(enveloppes(postes, [], M).find((x) => x.cat === "cadeaux")).toMatchObject({ budget: 10_000, reste: 10_000 });
+    expect(bilan(postes, M).foyer).toBe(avant.foyer + 10_000);
+    expect(bilan(postes, M).plaisir).toBeLessThan(avant.plaisir); // le reste du commun baisse, le plaisir aussi
+  });
+  it("change le compte qui paie une facture, avec « Annuler »", async () => {
+    await ajouterAPayer({ id: "f1", titre: "Électricité", c: 9_000, echeance: "2026-12-10" } as never);
+    await changerCompteAPayer("f1", "facture");
+    expect((await db.budget_apayer.get("f1"))!.compte).toBe("facture");
+    await annuler();
+    expect((await db.budget_apayer.get("f1"))!.compte).toBeUndefined();
+  });
+});
+
+describe("tout se touche : les cas à deux téléphones", () => {
+  const now = new Date("2026-11-27T12:00:00");
+  it("une dépense retirée par l'autre n'est pas recréée ; un « rendu » noté entre-temps est gardé", async () => {
+    const d = (await ajouterDepense({ c: 5_000, quoi: "Fleurs", cat: "divers", qui: "elle" }, now))!;
+    await db.budget_depenses.update(d.id, { rembourse: "2026-11-27" }); // l'autre téléphone : « C'est rendu »
+    await modifierDepense(d, { quoi: "Fleurs pour maman" });
+    expect(await db.budget_depenses.get(d.id)).toMatchObject({ quoi: "Fleurs pour maman", rembourse: "2026-11-27" });
+    await modifierDepense((await db.budget_depenses.get(d.id))!, { c: 8_000 }); // un autre montant : la différence est de nouveau due
+    expect((await db.budget_depenses.get(d.id))!.rembourse).toBeUndefined();
+    await db.budget_depenses.delete(d.id);
+    expect(await modifierDepense(d, { quoi: "x" })).toBe(false);
+    expect(await db.budget_depenses.count()).toBe(0);
+  });
+  it("donner un budget à une catégorie qui a déjà une charge du même nom relie cette charge", async () => {
+    await db.budget_postes.bulkAdd([poste({ id: "vacances", nom: "Vacances", sorte: "foyer", compte: "commun" }, 30_000)]);
+    const p = await ajouterPoste({ nom: "Vacances", sorte: "foyer", cat: "vacances", c: 1, des: M });
+    expect(p).toMatchObject({ id: "vacances", cat: "vacances" });
+    expect(enveloppes(await db.budget_postes.toArray(), [], M)[0]).toMatchObject({ cat: "vacances", budget: 30_000 });
+    await annuler();
+    expect((await db.budget_postes.get("vacances"))!.cat).toBeUndefined();
+  });
+});
+
+describe("lot A : Echo prévient avant", () => {
+  const D = (id: string, jour: string, c: number, cat = "courses", qui: Depense["qui"] = "commun"): Depense => ({ id, jour, c, quoi: "", cat, qui, cree: 1 });
+  const F = { noms: { moi: "Dany", elle: "Sarah" }, proprio: "moi" as const };
+  it("prévoit la fin du mois au rythme actuel, pas avant le 5e jour", () => {
+    const e = enveloppes(FOYER, [D("a", "2026-11-26", 20_000)], M).find((x) => x.cat === "courses")!; // 200 sur 500 en 6 jours
+    expect(projection(e, M, "2026-11-28")).toBeNull(); // 4e jour : trop tôt
+    expect(projection(e, M, "2026-11-30")).toBe(Math.round((20_000 / 6) * 30));
+    expect(tropVite(e, M, "2026-11-30")).toBe(100_000);
+    expect(tropVite({ ...e, depense: 5_000, reste: 45_000 }, M, "2026-11-30")).toBeNull(); // dans le rythme
+  });
+  it("une enveloppe à 80 %, puis dépassée : une clé par seuil et par mois", () => {
+    const ds = [D("a", "2026-11-26", 30_000), D("b", "2026-12-01", 11_000)]; // 410 sur 500
+    expect(alertesBudget(FOYER, ds, [], "2026-12-02", F)).toEqual([{ cle: `80:${M}:courses`, texte: `courses : 82 % du budget est parti, il reste ${chf(9_000)} pour 23 jours.` }]);
+    expect(alertesBudget(FOYER, ds, [], "2026-11-30", F).map((a) => a.cle)).toEqual(["point:2026-11", `vite:${M}:courses`]); // pas encore 80 % : la dépense du 1er n'est pas là
+    const plus = [...ds, D("c", "2026-12-03", 10_000)];
+    expect(alertesBudget(FOYER, plus, [], "2026-12-04", F)[0].cle).toBe(`100:${M}:courses`);
+  });
+  it("une enveloppe trop petite à 0 n'est pas « dépassée »", () => {
+    const zero = FOYER.map((p) => (p.id === "courses" ? { ...p, valeurs: [{ des: "2026-08", c: 0, quand: 1 }] } : { ...p, valeurs: p.valeurs.map((v) => ({ ...v, des: "2026-08" })) }));
+    const ds = ["2026-09-20", "2026-10-10", "2026-11-20"].map((j, i) => D("z" + i, j, 3_000));
+    expect(enveloppesTropPetites(zero, ds, "2026-12")).toEqual([]);
+  });
+  it("le 25 : le point du mois fini et l'enveloppe dépassée 3 mois de suite", () => {
+    const ds = ["2026-09-30", "2026-10-30", "2026-11-30"].map((j, i) => D("x" + i, j, 56_000));
+    const postes = FOYER.map((p) => ({ ...p, valeurs: p.valeurs.map((v) => ({ ...v, des: "2026-08" })) }));
+    const conseils = enveloppesTropPetites(postes, ds, "2027-01");
+    expect(conseils).toEqual([{ cat: "courses", nom: "courses", poste: "courses", budget: 50_000, moyenne: 6_000, propose: 56_000 }]);
+    const p = alertesBudget(postes, ds, [], "2026-12-25", F).map((a) => a.texte);
+    expect(p[0]).toContain("Décembre est fini");
+    expect(p[0]).toContain("courses dépassé de");
+    expect(p[1]).toContain("dépassé 3 mois de suite");
+    expect(alertesBudget(postes, ds, [], "2026-12-31", F)[0].cle).toBe("point:2026-12"); // encore la première semaine : un 25 sans résumé n'est pas perdu
+    expect(alertesBudget(postes, ds, [], "2027-01-01", F).some((a) => a.cle.startsWith("point"))).toBe(false);
+    expect(enveloppesTropPetites(FOYER, ds, "2027-01")).toEqual([]); // le budget n'existait pas encore 3 mois avant
+    const montee = postes.map((p) => (p.id === "courses" ? { ...p, valeurs: [...p.valeurs, { des: "2027-01", c: 56_000, quand: 2 }] } : p));
+    expect(enveloppesTropPetites(montee, ds, "2027-01")).toEqual([]); // le budget est passé à 560 : plus rien à proposer
+  });
+  it("Entre nous : une avance qui attend 2 semaines, puis chaque semaine, même le 25", () => {
+    const ds = [D("e", "2026-11-26", 24_000, "plaisir", "elle")];
+    const nous = (j: string) => alertesBudget(FOYER, ds, [], j, F).filter((a) => a.cle.startsWith("nous"));
+    expect(nous("2026-12-09")).toEqual([]);
+    expect(nous("2026-12-10")).toEqual([{ cle: "nous:elle:e:2", texte: `Entre nous : le compte commun doit à Sarah ${chf(24_000)} depuis 2 semaines.` }]);
+    expect(nous("2026-12-16")[0].cle).toBe("nous:elle:e:2"); // la même semaine : la même clé, pas redite
+    expect(nous("2026-12-17")[0].cle).toBe("nous:elle:e:3");
+    expect(nous("2026-12-25")).toHaveLength(1);
+  });
+
+});
+
+describe("lot A : le résumé du matin ne redit pas une alerte", () => {
+  it("dit l'alerte, la garde le même jour, ne la redit pas le lendemain ; le soir, seulement les factures", async () => {
+    await db.budget_postes.bulkAdd(FOYER);
+    await db.budget_depenses.bulkAdd([{ id: "a", jour: "2026-12-01", c: 42_000, quoi: "", cat: "courses", qui: "commun", cree: 1 }]);
+    const dit = (jour: string, demain = false) => budget.matin!({ jour, demain });
+    expect(await dit("2026-12-03", true)).toEqual([]);
+    expect((await dit("2026-12-03"))[0]).toContain("84 %");
+    expect((await dit("2026-12-03"))[0]).toContain("84 %"); // rouvert le même jour : toujours là
+    expect(await dit("2026-12-04")).toEqual([]);
   });
 });

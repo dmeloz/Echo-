@@ -31,17 +31,24 @@ export async function commencer(now = new Date()): Promise<number> {
 
 /* ---------- Les postes ---------- */
 
-export interface NouveauPoste { nom: string; sorte: Sorte; qui?: Personne; compte?: Compte; rythme?: Rythme; groupe?: string; c: number; des: string; par?: Personne }
+export interface NouveauPoste { nom: string; sorte: Sorte; qui?: Personne; compte?: Compte; rythme?: Rythme; groupe?: string; cat?: string; c: number; des: string; par?: Personne }
 // Ajouter une charge (ou un revenu). Le même nom, au même endroit, n'est pas doublé. Rend le poste, ou null.
 export async function ajouterPoste(n: NouveauPoste): Promise<Poste | null> {
   const nom = propre(n.nom, 60);
   if (!nom) return null;
   const tous = await db.budget_postes.toArray();
-  if (tous.some((p) => p.sorte === n.sorte && p.qui === n.qui && memeNom(p.nom, nom) && valeurDe(p, n.des) !== null)) { toast("C'est déjà dans la liste"); return null; }
+  const deja = tous.find((p) => p.sorte === n.sorte && p.qui === n.qui && memeNom(p.nom, nom) && valeurDe(p, n.des) !== null);
+  // Donner un budget à une catégorie qui a déjà une charge du même nom : cette charge devient son enveloppe (son montant ne change pas).
+  if (deja && n.cat && n.sorte === "foyer" && !deja.cat) {
+    await db.budget_postes.update(deja.id, { cat: n.cat });
+    toast(`${deja.nom} : sert maintenant de budget à cette catégorie`, annuler(() => db.budget_postes.update(deja.id, { cat: undefined })));
+    return { ...deja, cat: n.cat };
+  }
+  if (deja) { toast("C'est déjà dans la liste"); return null; }
   const quand = Date.now();
   const p: Poste = {
     id: nouvelId(), nom: nom[0].toUpperCase() + nom.slice(1), sorte: n.sorte, ...(n.qui && n.sorte !== "foyer" ? { qui: n.qui } : {}), ...(n.sorte === "foyer" ? { compte: n.compte ?? "commun" } : {}),
-    rythme: n.rythme ?? "mois", ...(n.groupe ? { groupe: propre(n.groupe, 40) } : {}), valeurs: [{ des: n.des, c: n.c, quand, ...(n.par ? { par: n.par } : {}) }], cree: quand,
+    rythme: n.rythme ?? "mois", ...(n.groupe ? { groupe: propre(n.groupe, 40) } : {}), ...(n.cat && n.sorte === "foyer" ? { cat: n.cat } : {}), valeurs: [{ des: n.des, c: n.c, quand, ...(n.par ? { par: n.par } : {}) }], cree: quand,
   };
   await db.budget_postes.add(p);
   toast(`${p.nom} : ajouté`, annuler(() => db.budget_postes.delete(p.id)));
@@ -106,19 +113,52 @@ export async function retirerDepense(d: Depense) {
   await db.budget_depenses.delete(d.id);
   toast(`${d.quoi || "Dépense"} : retiré`, annuler(() => db.budget_depenses.put(d)));
 }
-// Un ticket de caisse est compté pour le compte commun ; dire que c'est l'un des deux qui a payé garde une ligne à part pour ce ticket.
-const pareille = (a: Depense | undefined, b: Depense) => !!a && a.qui === b.qui && a.c === b.c && a.rembourse === b.rembourse;
-export async function payeurDuTicket(d: Depense, qui: Payeur) {
-  if (!estTicket(d) || d.qui === qui) return; // le même payeur : rien ne change (un remboursement déjà noté reste noté)
+// Modifier une dépense déjà notée. Rien d'autre n'est gardé : tous les totaux (enveloppes, ce qui reste, Entre nous, le point du mois)
+// sont recalculés depuis cette ligne. Un ticket de Cuisine garde son montant et son jour (ils viennent du ticket) : on change sa catégorie
+// et qui l'a payé, sur sa ligne à lui. Changer qui a payé efface un remboursement noté (il concernait l'autre payeur).
+export type ChangementDepense = Partial<Pick<Depense, "c" | "quoi" | "cat" | "qui" | "jour">>;
+// Deux états d'une dépense, comparés champ par champ (l'ordre des clés peut changer après une synchro).
+const CHAMPS_DEPENSE = ["jour", "c", "quoi", "cat", "qui", "rembourse"] as const;
+const memeDepense = (a: Depense | undefined, b: Depense) => !!a && CHAMPS_DEPENSE.every((k) => a[k] === b[k]);
+export async function modifierDepense(d: Depense, x: ChangementDepense): Promise<boolean> {
+  const ticket = estTicket(d);
+  // On part de la ligne telle qu'elle est maintenant (l'autre téléphone a pu la changer pendant que la feuille était ouverte).
   const avant = await db.budget_depenses.get(d.id);
-  const apres: Depense = { id: d.id, jour: d.jour, c: d.c, quoi: d.quoi, cat: d.cat, qui, cree: d.cree };
+  if (!avant && !ticket) { toast("Cette dépense a été retirée entre-temps"); return false; }
+  const la = avant ?? d;
+  const c = ticket || x.c === undefined ? la.c : x.c;
+  if (!Number.isInteger(c) || c <= 0 || c > 100_000_000) return false;
+  const jour = ticket || !x.jour ? la.jour : x.jour;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(jour)) return false;
+  const qui = x.qui ?? la.qui;
+  // Un autre payeur ou un autre montant : ce qui avait été rendu ne correspond plus, la dépense revient dans Entre nous.
+  const garderRendu = !!la.rembourse && qui === la.qui && c === la.c && qui !== "commun";
+  const apres: Depense = {
+    id: d.id, jour, c, quoi: ticket || x.quoi === undefined ? la.quoi : propre(x.quoi, 80), cat: x.cat || la.cat, qui, cree: la.cree,
+    ...(garderRendu ? { rembourse: la.rembourse } : {}),
+  };
+  if (memeDepense(avant, apres)) return true;
+  if (!avant && apres.qui === "commun" && apres.cat === d.cat) return true; // un ticket laissé tel quel n'a pas besoin de sa ligne
   await db.budget_depenses.put(apres);
   // « Annuler » ne remet l'état d'avant que si la ligne n'a pas rechangé entre-temps.
-  toast(qui === "commun" ? `${d.quoi} : payé par le compte commun` : `${d.quoi} : noté dans Entre nous`, annuler(async () => {
-    if (!pareille(await db.budget_depenses.get(d.id), apres)) return;
+  toast(`${apres.quoi || "Dépense"} : modifié`, annuler(async () => {
+    if (!memeDepense(await db.budget_depenses.get(d.id), apres)) return;
     await (avant ? db.budget_depenses.put(avant) : db.budget_depenses.delete(d.id));
   }));
+  return true;
 }
+// Qui paie une facture « À payer » (le compte commun, le compte facture, ou l'un des deux). C'est le Budget qui le fixe.
+export async function changerCompteAPayer(id: string, compte: Compte | Personne) {
+  const avant = await db.budget_apayer.get(id);
+  if (!avant || avant.compte === compte) return;
+  await db.budget_apayer.update(id, { compte });
+  toast(`${avant.titre} : payé par un autre compte`, annuler(async () => {
+    if ((await db.budget_apayer.get(id))?.compte !== compte) return;
+    await db.budget_apayer.update(id, { compte: avant.compte });
+  }));
+}
+// Le même payeur, le même montant, le même « rendu » (pour l'Annuler de « C'est rendu »).
+const pareille = (a: Depense | undefined, b: Depense) => !!a && a.qui === b.qui && a.c === b.c && a.rembourse === b.rembourse;
 // Entre nous : le compte commun a rendu à quelqu'un tout ce qu'il avait avancé. Les lignes venues d'un ticket sont gardées avec leur date de remboursement.
 export async function rembourser(qui: Personne, toutes: Depense[], now = new Date()): Promise<number> {
   const dues = avances(toutes, qui), jour = auJour(0, now);

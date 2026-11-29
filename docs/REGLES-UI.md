@@ -112,6 +112,8 @@ Aussi : rien sous 13 px (sauf une initiale dans une pastille, marquée « except
 1. **Un seul fichier de jetons** : le haut de `src/styles.css`. On n'écrit pas une couleur ou une durée ailleurs.
 2. **Ce fichier de règles** est relu avant chaque nouveau module.
 3. **Vérification automatique avant chaque version** : `npm run verifier` (rien sous 13 px, pas d'emoji), lancée par la mise en ligne avec les tests.
+   Puis `npm run accessibilite` (après le build) : axe-core lit 8 écrans dans un iPhone simulé (WCAG 2.2 AA + bonnes pratiques). Une faute bloque la mise en ligne ; captures et détail dans `essais/accessibilite/`. Une règle ne s'écarte qu'avec sa raison écrite dans `ECARTEES` du script.
+   Un mot bleu sur le fond prend `var(--accent-texte)` (contraste AA), jamais `var(--bleu)` : #2f6bff reste pour les boutons pleins, les icônes et les bords.
 4. **Corbeille de 30 jours** (Réglages → Données et app) : ce qu'on efface reste récupérable, avec qui l'a effacé et quand, sur chaque téléphone.
 5. **Le guide** ne se remontre que si l'allure de l'app change vraiment.
 6. **Chaque module** suit `docs/MODULES.md` et ces règles.
@@ -129,3 +131,14 @@ Outil de travail de Melo, **hors de l'app** : une page du projet Claude qui mont
 - **Pas de bande grise** pour choisir entre deux ou trois vues : les mots sont posés sur la page, une goutte de verre glisse dessous.
 - **Rien sous 13 px**, y compris dans le raccourci `font:` (vérifié par `npm run verifier`).
 - **Vibration** : `vibrer()` vibre sur Android ; sur iPhone elle fait le « tic » d'iOS quand le système le permet (17.4 à 26.4), sinon rien. Ne jamais compter dessus pour dire quelque chose.
+- **Ce qui arrive vient du côté où l'on va** (`src/lib/mouvement.ts`). Une sous-page vient de la droite, le retour revient de la gauche, un onglet ou un jour plus à droite vient de la droite. Rien à écrire dans un module, sauf trois gestes : une sous-page montre `.retour` (ou `.retour-agenda`, même pastille) et se ferme elle-même quand « echo-retour » arrive (le sens et la hauteur, eux, sont gérés pour toute l'app) ; des flèches « d'avant / d'après » portent `data-va="avant"` / `data-va="apres"` ; ce qui change (le jour, le mois, la semaine) a une `key`, pour se redessiner.
+- **Le retour ramène là où l'on était** : à la même hauteur dans la page d'avant. Ne pas remettre soi-même la page en haut au retour.
+- **Tout répond sous le doigt** : un bouton se tasse un peu (règle commune sans poids : un appui écrit pour un bouton garde la main), une ligne de liste s'éclaire.
+
+## 10. Vitesse (lot 3 des finitions)
+
+- **Le verre là où il sert** : sur ce qui flotte (capsule, barre, feuilles, messages, résumé). Pas de flou sur les cartes de la page : sur le fond lisse il ne se voit pas, et il coûte à chaque image du défilement.
+- **Écrire `-webkit-backdrop-filter` avant `backdrop-filter`.** Le build (lightningcss) ne garde que la dernière des deux : dans l'autre ordre, le verre disparaît partout sauf sur iPhone.
+- **Rien ne tourne pour rien** : pas d'animation sans fin sur un écran au repos (un point qui appelle pulse 3 fois, puis se tait ; les lueurs des coulisses dorment quand la page les couvre).
+- **`will-change` seulement pendant un geste**, jamais posé d'avance sur chaque ligne d'une liste.
+

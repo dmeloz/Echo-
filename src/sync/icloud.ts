@@ -2,7 +2,7 @@ import type { Transaction } from "dexie";
 import { db } from "../data/db";
 import { auJour } from "../lib/dates";
 import type { Personne, Tache } from "../lib/types";
-import { supa } from "./client";
+import { serveur } from "./client";
 import { locale } from "./file";
 
 // Le calendrier iCloud, dans les deux sens, par la fonction serveur « icloud ».
@@ -30,7 +30,7 @@ export const icloudActif = () => actif;
 
 async function appeler<T>(corps: Record<string, unknown>): Promise<T> {
   if (!navigator.onLine) throw new Error("Pas de connexion internet.");
-  const { data, error } = await supa.functions.invoke("icloud", { body: corps });
+  const { data, error } = await (await serveur()).functions.invoke("icloud", { body: corps });
   if (error) {
     const r = (error as { context?: Response }).context;
     const code = r && typeof r.json === "function" ? ((await r.json().catch(() => ({}))) as { erreur?: string }).erreur : undefined;

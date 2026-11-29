@@ -10,7 +10,7 @@ vi.stubGlobal("navigator", reseau);
 const stock = new Map<string, string>();
 vi.stubGlobal("localStorage", { getItem: (k: string) => stock.get(k) ?? null, setItem: (k: string, v: string) => stock.set(k, v), removeItem: (k: string) => stock.delete(k) });
 const { etat, supa } = fauxServeur();
-vi.mock("./client", () => ({ get supa() { return supa; } }));
+vi.mock("./client", () => ({ serveur: async () => supa }));
 vi.mock("../lib/echo/discussions", () => ({ annoncer: () => undefined, motDeLAutre: () => "" }));
 
 import { db } from "../data/db";
