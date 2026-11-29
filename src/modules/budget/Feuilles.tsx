@@ -1,12 +1,13 @@
 import { Plus } from "pulsoicon-react";
 import { useState, type ReactNode } from "react";
 import { Drawer } from "vaul";
+import { auJour } from "../../lib/dates";
 import { vibrer } from "../../lib/gestes";
 import type { Noms, Personne } from "../../lib/types";
-import { ajouterCategorie, ajouterDepense, ajouterPoste, arreterPoste, changerPoste, changerValeur, noterSolde, recalculerVirements, retirerDerniereValeur } from "./actions";
+import { ajouterCategorie, ajouterDepense, ajouterPoste, modifierDepense, retirerDepense, arreterPoste, changerPoste, changerValeur, noterSolde, recalculerVirements, retirerDerniereValeur } from "./actions";
 import {
-  chf, ecrire, effets, historique, lireMontant, nomMois, plusMoisB, proposerVirements, toutesCategories, valeurDe,
-  type Categorie, type Compte, type CompteSolde, type Effet, type Payeur, type Poste, type Rythme, type Sorte,
+  chf, ecrire, effets, estTicket, jourLong, historique, lireMontant, nomMois, plusMoisB, proposerVirements, toutesCategories, valeurDe,
+  type Categorie, type Compte, type CompteSolde, type Depense, type Effet, type Payeur, type Poste, type Rythme, type Sorte,
 } from "./donnees";
 
 // Les feuilles du Budget (elles montent du bas, comme la feuille d'une tâche).
@@ -136,15 +137,16 @@ export function FeuilleChanger({ poste, postes, mois, noms, proprio, onFermer }:
 
 /* ---------- Une nouvelle charge ---------- */
 
-export interface Nouveau { sorte: Sorte; qui?: Personne; groupe?: string }
+// cat : une enveloppe (une catégorie de dépenses qui reçoit un budget) ; nom : le nom proposé.
+export interface Nouveau { sorte: Sorte; qui?: Personne; groupe?: string; cat?: string; nom?: string }
 export function FeuillePoste({ nouveau, mois, proprio, onFermer }: { nouveau: Nouveau; mois: string; proprio: Personne; onFermer: () => void }) {
-  const [nom, setNom] = useState("");
+  const [nom, setNom] = useState(nouveau.nom ?? "");
   const [texte, setTexte] = useState("");
   const [rythme, setRythme] = useState<Rythme>(nouveau.groupe ? "an" : "mois");
   const [compte, setCompte] = useState<Compte>(nouveau.groupe ? "facture" : "commun");
   const c = lireMontant(texte);
   const pret = !!nom.trim() && c !== null;
-  const titre = nouveau.sorte === "foyer" ? "Nouvelle charge du foyer" : nouveau.sorte === "perso" ? "Nouvelle charge perso" : "Nouvelle ligne";
+  const titre = nouveau.cat ? `Un budget pour ${nouveau.nom ?? "cette catégorie"}` : nouveau.sorte === "foyer" ? "Nouvelle charge du foyer" : nouveau.sorte === "perso" ? "Nouvelle charge perso" : "Nouvelle ligne";
   return (
     <Feuille titre={titre} onFermer={onFermer} onValider={async () => { if (!pret) return; if (await ajouterPoste({ ...nouveau, nom, c: c!, des: mois, rythme, compte, par: proprio })) onFermer(); }}>
       <ChampMontant id="b-nv-montant" valeur={texte} onChange={setTexte} unite={rythme === "an" ? "CHF par an" : "CHF par mois"} />
@@ -170,21 +172,51 @@ export function FeuillePoste({ nouveau, mois, proprio, onFermer }: { nouveau: No
 
 /* ---------- Une dépense ---------- */
 
-export function FeuilleDepense({ categories, noms, proprio, onFermer }: { categories: Categorie[]; noms: Noms; proprio: Personne; onFermer: () => void }) {
-  const [texte, setTexte] = useState("");
-  const [quoi, setQuoi] = useState("");
-  const [cat, setCat] = useState("courses");
-  const [qui, setQui] = useState<Payeur>("commun");
+// Une dépense : nouvelle (avec une catégorie de départ, quand on vient d'une enveloppe) ou déjà notée (depense), à modifier ou retirer.
+// Un ticket de Cuisine garde son montant, son nom et son jour : on change seulement sa catégorie et qui l'a payé.
+export function FeuilleDepense({ categories, noms, proprio, depense, cat: catDepart = "courses", onFermer }: {
+  categories: Categorie[]; noms: Noms; proprio: Personne; depense?: Depense; cat?: string; onFermer: () => void;
+}) {
+  const ticket = !!depense && estTicket(depense);
+  const aujourdhui = auJour(0), hier = auJour(-1);
+  const [texte, setTexte] = useState(depense ? chf(depense.c).replace(/\s/g, "") : "");
+  const [quoi, setQuoi] = useState(depense?.quoi ?? "");
+  const [cat, setCat] = useState(depense?.cat ?? catDepart);
+  const [qui, setQui] = useState<Payeur>(depense?.qui ?? "commun");
+  const [jour, setJour] = useState(depense?.jour ?? aujourdhui);
   const [nouvelle, setNouvelle] = useState<string | null>(null);
-  const c = lireMontant(texte);
-  const pret = c !== null && c > 0;
+  const c = ticket ? depense!.c : lireMontant(texte);
+  const pret = c !== null && c > 0 && /^\d{4}-\d{2}-\d{2}$/.test(jour) && jour <= aujourdhui;
   const toutes = toutesCategories(categories);
+  // Une catégorie qui n'existe plus dans la liste (venue de l'autre téléphone) reste montrée, pour ne pas la perdre en modifiant.
+  if (!toutes.some((k) => k.id === cat)) toutes.push({ id: cat, nom: cat, cree: 0 });
   const autre: Personne = proprio === "moi" ? "elle" : "moi";
+  const valider = async () => {
+    if (!pret) return;
+    const creee = nouvelle?.trim() ? await ajouterCategorie(nouvelle) : null;
+    const x = { c: c!, quoi, cat: creee?.id ?? cat, qui, jour };
+    if (depense ? await modifierDepense(depense, x) : await ajouterDepense(x)) onFermer();
+  };
   return (
-    <Feuille titre="Nouvelle dépense" onFermer={onFermer} onValider={async () => { if (!pret) return; const creee = nouvelle?.trim() ? await ajouterCategorie(nouvelle) : null; await ajouterDepense({ c: c!, quoi, cat: creee?.id ?? cat, qui }); onFermer(); }}>
-      <ChampMontant id="b-dep-montant" valeur={texte} onChange={setTexte} focus />
-      <div className="champ"><label htmlFor="b-dep-quoi">C'est quoi</label>
-        <input id="b-dep-quoi" className="saisie" maxLength={80} enterKeyHint="done" value={quoi} onChange={(e) => setQuoi(e.target.value)} /></div>
+    <Feuille titre={depense ? (ticket ? depense.quoi || "Ticket de caisse" : "Modifier la dépense") : "Nouvelle dépense"} onFermer={onFermer} onValider={valider}>
+      {ticket ? (
+        <p className="aide-champ">Ticket de caisse du {jourLong(depense!.jour)}, {chf(depense!.c)} CHF. Il vient de Cuisine : son montant et son jour se changent là-bas.</p>
+      ) : (
+        <>
+          <ChampMontant id="b-dep-montant" valeur={texte} onChange={setTexte} focus={!depense} />
+          <div className="champ"><label htmlFor="b-dep-quoi">C'est quoi</label>
+            <input id="b-dep-quoi" className="saisie" maxLength={80} enterKeyHint="done" value={quoi} onChange={(e) => setQuoi(e.target.value)} /></div>
+          <div className="champ"><span className="lab">Quand</span>
+            <div className="puces" role="group" aria-label="Le jour de la dépense">
+              <button type="button" className="puce" aria-pressed={jour === aujourdhui} onClick={() => { vibrer(4); setJour(aujourdhui); }}>Aujourd'hui</button>
+              <button type="button" className="puce" aria-pressed={jour === hier} onClick={() => { vibrer(4); setJour(hier); }}>Hier</button>
+              <label className={`puce${jour !== aujourdhui && jour !== hier ? " choisie" : ""}`}>{jour !== aujourdhui && jour !== hier ? jourLong(jour) : "Un autre jour"}
+                <input type="date" className="vh-date" max={aujourdhui} value={jour} aria-label="Choisir le jour" onChange={(e) => e.target.value && setJour(e.target.value)} />
+              </label>
+            </div>
+          </div>
+        </>
+      )}
       <div className="champ"><span className="lab">Catégorie</span>
         <div className="puces" role="group" aria-label="Catégorie">
           {toutes.map((k) => <button key={k.id} type="button" className="puce" aria-pressed={cat === k.id && nouvelle === null} onClick={() => { vibrer(4); setCat(k.id); setNouvelle(null); }}>{k.nom}</button>)}
@@ -205,7 +237,8 @@ export function FeuilleDepense({ categories, noms, proprio, onFermer }: { catego
         </div>
         {qui !== "commun" && <p className="aide-champ">Payé avec {qui === proprio ? "ton argent" : `l'argent de ${noms[qui]}`} : c'est noté dans Entre nous, pour que le compte commun le rende.</p>}
       </div>
-      <Pied onFermer={onFermer} libelle="Ajouter" pret={pret} />
+      {depense && !ticket && <button type="button" className="bouton-texte danger gauche" onClick={() => { onFermer(); retirerDepense(depense); }}>Retirer cette dépense</button>}
+      <Pied onFermer={onFermer} libelle={depense ? "Enregistrer" : "Ajouter"} pret={pret} />
     </Feuille>
   );
 }
