@@ -1,5 +1,6 @@
 import { Hand, Lock, Menu, Plus, Sun } from "pulsoicon-react";
-import { useState, type ComponentType } from "react";
+import { useRef, useState, type ComponentType } from "react";
+import { DEPART } from "../lib/depart";
 import { autrePrenom, type Noms, type Personne } from "../lib/types";
 import { choisirProprio, enregistrerNoms, marquerGuide, poserReglage } from "../data/hooks";
 import { Connexion } from "./Connexion";
@@ -23,6 +24,7 @@ const guide = (noms: Noms, proprio: Personne): PageGuide[] => {
 // codeRecu : Echo a été ouvert par un lien d'invitation ; après le prénom, on arrive sur « Rejoindre », code déjà écrit.
 export function Bienvenue({ noms, proprio, onFini, codeRecu }: { noms: Noms; proprio: Personne | null; onFini: () => void; codeRecu?: string | null }) {
   const [moi, setMoi] = useState<Personne | null>(proprio);
+  const premier = useRef(proprio === null); // le prénom n'était pas encore choisi : premier lancement
   const [prenom, setPrenom] = useState("");
   const [relier, setRelier] = useState(false);
   const [i, setI] = useState(0);
@@ -55,7 +57,8 @@ export function Bienvenue({ noms, proprio, onFini, codeRecu }: { noms: Noms; pro
   const qui = proprio ?? moi; // la place a pu changer en rejoignant le foyer
   const pages = guide(noms, qui);
   const pg = pages[i];
-  const fin = () => { marquerGuide(true); onFini(); };
+  // Un téléphone tout neuf n'a rien à remettre à zéro : le « Nouveau départ » est fait pour lui.
+  const fin = () => { marquerGuide(true); if (premier.current) poserReglage("depart", DEPART); onFini(); };
   return (
     <div className="bienvenue" role="dialog" aria-modal="true" aria-labelledby="bv-titre">
       <div className="bv-corps" key={i}>

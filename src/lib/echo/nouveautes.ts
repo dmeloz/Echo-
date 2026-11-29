@@ -4,6 +4,13 @@ export interface Nouveaute { jour: string; titre: string; points: string[] }
 
 export const NOUVEAUTES: Nouveaute[] = [
   {
+    jour: "2026-11-30", titre: "Le nouveau départ",
+    points: [
+      "Echo repart de zéro avec vos vraies données : un court parcours fait relire le foyer, les rappels, l'agenda, le budget et la cuisine.",
+      "La Maison est éteinte pour l'instant, ses corvées sont gardées. Elle se rallume dans Réglages → Modules.",
+    ],
+  },
+  {
     jour: "2026-11-28", titre: "Inviter par un lien",
     points: [
       "Dans Réglages → Foyer, « Envoyer le lien » : l'autre le touche et Echo s'ouvre avec le code déjà écrit.",

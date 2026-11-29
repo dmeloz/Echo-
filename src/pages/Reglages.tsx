@@ -157,7 +157,7 @@ function Sommaire({ taches, noms, masques, proprio, onOuvrir }: { taches: Tache[
 }
 
 // Notifications : « Le matin » (le soleil de l'accueil) et les rappels envoyés par le serveur, au même endroit.
-function SectionNotifications({ noms, proprio }: { noms: Noms; proprio: Personne }) {
+export function SectionNotifications({ noms, proprio }: { noms: Noms; proprio: Personne }) {
   const resume = useReglage("resumeMatin", true);
   const relie = !!useReglage<Foyer | null>("foyer", null);
   return (
@@ -268,7 +268,7 @@ function SectionApp({ taches, onGuide, toi }: { taches: Tache[]; onGuide: () => 
 }
 
 // Le foyer : qui en fait partie, et un code pour inviter l'autre. Les prénoms ne se changent pas ici.
-function SectionFoyer({ noms, proprio, onRelier }: { noms: Noms; proprio: Personne; onRelier: () => void }) {
+export function SectionFoyer({ noms, proprio, onRelier }: { noms: Noms; proprio: Personne; onRelier: () => void }) {
   const foyer = useReglage<Foyer | null>("foyer", null);
   const membres = useReglage<Membre[]>("membres", []);
   const [connecte, setConnecte] = useState(true);
@@ -347,25 +347,11 @@ function SectionRappels({ relie }: { relie: boolean }) {
 
 // L'assistant Echo (Claude, sur le serveur du foyer) : il regarde, prépare, et demande avant de changer quoi que ce soit.
 function SectionEcho({ autre: nomAutre }: { autre: string }) {
-  const actif = useReglage("assistantEcho", true);
-  const seul = useReglage("echoSeul", false);
-  const initiative = useReglage("echoInitiative", true);
   const code = useReglage<string>("codeEcho", "");
   return (<>
     <section className="g reglages">
       <span className="lab">L'assistant</span>
-      <label className="module-ligne">
-        <span><b>Echo agit pour moi</b><small>Écris ou dis une phrase libre : Echo regarde ton agenda et tes horaires, puis prépare ce qu'il faut (ajouter, déplacer, donner à l'autre, cocher). Sans internet, l'app comprend seule, plus simplement.</small></span>
-        <input type="checkbox" role="switch" className="interrupteur" checked={actif} onChange={() => poserReglage("assistantEcho", !actif)} />
-      </label>
-      <label className="module-ligne">
-        <span><b>Petites choses sans demander</b><small>Echo ajoute, déplace et coche tes choses tout seul, et tu peux l'annuler pendant 7 jours (Ce qu'Echo a fait, plus bas). Effacer, et toucher aux choses de l'autre, restent toujours demandés.</small></span>
-        <input type="checkbox" role="switch" className="interrupteur" checked={seul} disabled={!actif} onChange={() => poserReglage("echoSeul", !seul)} />
-      </label>
-      <label className="module-ligne">
-        <span><b>Echo prend l'initiative</b><small>Un petit mot le matin quand tu ouvres l'app, et un message quand {nomAutre} ajoute ou termine quelque chose. Tu le retrouves en touchant l'étoile Echo.</small></span>
-        <input type="checkbox" role="switch" className="interrupteur" checked={initiative} disabled={!actif} onChange={() => poserReglage("echoInitiative", !initiative)} />
-      </label>
+      <InterrupteursEcho autre={nomAutre} />
       <label className="champ">Code Echo
         <input key={code} defaultValue={code} type="password" placeholder="Le code secret du foyer" autoComplete="off" onBlur={(e) => poserReglage("codeEcho", e.target.value.trim())} />
       </label>
@@ -375,6 +361,27 @@ function SectionEcho({ autre: nomAutre }: { autre: string }) {
     <JournalEcho />
     <ManquesEcho />
     <NouveautesEcho />
+  </>);
+}
+
+// Les trois interrupteurs de l'assistant (aussi dans le parcours « Nouveau départ »).
+export function InterrupteursEcho({ autre: nomAutre }: { autre: string }) {
+  const actif = useReglage("assistantEcho", true);
+  const seul = useReglage("echoSeul", false);
+  const initiative = useReglage("echoInitiative", true);
+  return (<>
+    <label className="module-ligne">
+      <span><b>Echo agit pour moi</b><small>Écris ou dis une phrase libre : Echo regarde ton agenda et tes horaires, puis prépare ce qu'il faut (ajouter, déplacer, donner à l'autre, cocher). Sans internet, l'app comprend seule, plus simplement.</small></span>
+      <input type="checkbox" role="switch" className="interrupteur" checked={actif} onChange={() => poserReglage("assistantEcho", !actif)} />
+    </label>
+    <label className="module-ligne">
+      <span><b>Petites choses sans demander</b><small>Echo ajoute, déplace et coche tes choses tout seul, et tu peux l'annuler pendant 7 jours (Réglages, Echo, « Ce qu'Echo a fait »). Effacer, et toucher aux choses de l'autre, restent toujours demandés.</small></span>
+      <input type="checkbox" role="switch" className="interrupteur" checked={seul} disabled={!actif} onChange={() => poserReglage("echoSeul", !seul)} />
+    </label>
+    <label className="module-ligne">
+      <span><b>Echo prend l'initiative</b><small>Un petit mot le matin quand tu ouvres l'app, et un message quand {nomAutre} ajoute ou termine quelque chose. Tu le retrouves en touchant l'étoile Echo.</small></span>
+      <input type="checkbox" role="switch" className="interrupteur" checked={initiative} disabled={!actif} onChange={() => poserReglage("echoInitiative", !initiative)} />
+    </label>
   </>);
 }
 

@@ -1,0 +1,199 @@
+import { useLiveQuery } from "dexie-react-hooks";
+import { useRef, useState, type ComponentType, type ReactNode } from "react";
+import { toast } from "sonner";
+import { Bell, Calendar, CircleCheck, Rocket, ShoppingBasket, Sparkles, Users, Wallet } from "pulsoicon-react";
+import { db } from "../data/db";
+import { effacerExemples } from "../data/actions";
+import { poserReglage, useHoraires, useReglage } from "../data/hooks";
+import { RAPPELS_DEFAUT, type Rappels } from "../data/rappels";
+import { DEPART, routines } from "../lib/depart";
+import { bilanMois } from "../lib/horaires";
+import { auJour, nouvelId } from "../lib/dates";
+import { echecEcriture } from "../lib/messages";
+import { autre, type Noms, type Personne } from "../lib/types";
+import { InterrupteursEcho, SectionFoyer, SectionNotifications } from "../pages/Reglages";
+import { SectionTrajets } from "./Trajets";
+import { SectionIcloud } from "./Icloud";
+import { ReglagesCuisine } from "../modules/cuisine/ReglagesCuisine";
+import { COMPTES_SOLDE, aRemplir, bilan, bornes, chf, dernierSolde, jourLong, lireMontant, moisDe, nomMois, plusMoisB, type CompteSolde, type Solde } from "../modules/budget/donnees";
+import type { Module } from "../modules/contrat";
+import type { Foyer } from "../sync/moteur";
+
+// Le « Nouveau départ » (bêta 1) : Echo s'ouvre comme au premier jour, mais avec vos données déjà dedans.
+// Chaque étape montre ce qu'Echo sait : on valide d'un geste ou on corrige. Rien n'est obligatoire, tout se retrouve dans les Réglages.
+// Une fois par téléphone (réglage « depart », src/lib/depart.ts). L'étape en cours est gardée : fermer Echo au milieu, c'est reprendre là.
+
+type Icone = ComponentType<{ size?: number; strokeWidth?: number; play?: boolean; autoAnimated?: boolean }>;
+interface Etape { id: string; Icone: Icone; titre: string; corps: ReactNode }
+const NOM_SOLDE: Record<CompteSolde, string> = { commun: "Compte commun", facture: "Compte facture", epargne: "Épargne" };
+
+export function NouveauDepart({ noms, proprio, actifs, now, onRelier, onFini }: {
+  noms: Noms; proprio: Personne; actifs: Module[]; now: Date; onRelier: () => void; onFini: () => void;
+}) {
+  const sauvee = useLiveQuery(async () => ((await db.reglages.get("departEtape"))?.valeur as string | undefined) ?? "", []);
+  const relie = !!useReglage<Foyer | null>("foyer", null);
+  const r = useReglage<Rappels>("rappels", RAPPELS_DEFAUT);
+  const soleil = useReglage("resumeMatin", true);
+  const habituels = useReglage("cuisineHabituels", true);
+  const echo = { actif: useReglage("assistantEcho", true), seul: useReglage("echoSeul", false) };
+  const [occupe, setOccupe] = useState(false);
+  const cadre = useRef<HTMLDivElement>(null);
+  const a = (id: string) => actifs.some((m) => m.id === id && m.etat === "construit");
+  const toi = noms[proprio], mois = moisDe(auJour(0, now));
+
+  const etapes: Etape[] = [
+    { id: "accueil", Icone: Rocket, titre: "On repart de zéro", corps: <>
+      <p>Echo garde ce qui est juste : vous deux, vos horaires, le budget, l'agenda iCloud et les tâches à venir.</p>
+      <p>Les essais de ces derniers jours s'en vont : courses, stock, tâches d'exemple et corbeille.</p>
+      <p>La Maison est éteinte pour l'instant. Ses corvées sont gardées pour plus tard.</p>
+      <p>Quelques étapes pour tout relire, puis Echo se lance.</p>
+    </> },
+    { id: "foyer", Icone: Users, titre: "Vous deux", corps: <SectionFoyer noms={noms} proprio={proprio} onRelier={onRelier} /> },
+    { id: "notifications", Icone: Bell, titre: "Tes rappels", corps: <>
+      <p>Allume les notifications sur ce téléphone et choisis l'heure du résumé du matin.</p>
+      <SectionNotifications noms={noms} proprio={proprio} />
+    </> },
+    { id: "agenda", Icone: Calendar, titre: "Ton agenda", corps: <><Horaires noms={noms} now={now} /><SectionTrajets /><SectionIcloud relie={relie} /></> },
+    ...(a("budget") ? [{ id: "budget", Icone: Wallet, titre: `Le budget de ${nomMois(mois).toLowerCase()}`, corps: <BudgetDepart noms={noms} now={now} /> }] : []),
+    ...(a("cuisine") ? [{ id: "cuisine", Icone: ShoppingBasket, titre: "La cuisine", corps: <>
+      <p>Les courses et le stock repartent vides. Echo apprend vos achats habituels au fil des tickets.</p>
+      <ReglagesCuisine noms={noms} proprio={proprio} now={now} aller={() => {}} ouvrir={() => {}} />
+    </> }] : []),
+    { id: "echo", Icone: Sparkles, titre: "Echo, ton assistant", corps: <>
+      <p>Choisis jusqu'où Echo peut aller seul. Il demande toujours dès que ça touche à l'argent.</p>
+      <section className="g reglages"><InterrupteursEcho autre={noms[autre(proprio)]} /></section>
+    </> },
+    { id: "fin", Icone: CircleCheck, titre: "C'est parti", corps: <>
+      <p>Voici ce qui tourne à partir de maintenant :</p>
+      <ul className="nd-routines">
+        {routines({ rappels: r, soleil, habituels: a("cuisine") ? habituels : null, echo,
+          budget: a("budget") ? { mois: nomMois(mois).toLowerCase(), jusquA: jourLong(bornes(mois).au) } : null }).map((t) => <li key={t}>{t}</li>)}
+      </ul>
+      <p className="bv-petit">Tout se change ensuite dans les Réglages.</p>
+    </> },
+  ];
+
+  if (sauvee === undefined) return null;
+  const i = Math.max(0, etapes.findIndex((e) => e.id === sauvee));
+  const e = etapes[i], derniere = i === etapes.length - 1;
+  const aller = (k: number) => { poserReglage("departEtape", etapes[k].id); cadre.current?.scrollTo(0, 0); };
+
+  // Au début : le téléphone fait son ménage (exemples, corbeille) et la Maison s'éteint, ses données restent (demande de Dany, 29/11).
+  const commencer = async () => {
+    setOccupe(true);
+    try {
+      await effacerExemples();
+      await db.corbeille.clear();
+      const masques = ((await db.reglages.get("modulesMasques"))?.valeur as string[] | undefined) ?? [];
+      if (!masques.includes("maison")) await poserReglage("modulesMasques", [...masques, "maison"]);
+      aller(1);
+    } catch (err) { toast(echecEcriture(err), { duration: 7000 }); }
+    finally { setOccupe(false); }
+  };
+  const finir = async () => {
+    setOccupe(true);
+    try { await poserReglage("depart", DEPART); await db.reglages.delete("departEtape"); onFini(); }
+    catch (err) { toast(echecEcriture(err), { duration: 7000 }); setOccupe(false); }
+  };
+
+  return (
+    <div className="bienvenue nd" role="dialog" aria-modal="true" aria-labelledby="nd-titre" ref={cadre}>
+      <div className="bv-corps" key={e.id}>
+        <span className="bv-icone" aria-hidden="true"><e.Icone size={30} strokeWidth={2} autoAnimated={false} play /></span>
+        <h1 id="nd-titre">{e.titre}</h1>
+        {e.corps}
+      </div>
+      <div className="bv-pied">
+        <div className="bv-points" aria-label={`Étape ${i + 1} sur ${etapes.length}`}>
+          {etapes.map((x, k) => <i key={x.id} className={k === i ? "on" : undefined} />)}
+        </div>
+        <div className="bv-boutons">
+          {i > 0 && <button type="button" className="bouton-texte" disabled={occupe} onClick={() => aller(i - 1)}>Retour</button>}
+          <button type="button" className="bouton" disabled={occupe} onClick={() => (i === 0 ? commencer() : derniere ? finir() : aller(i + 1))}>
+            {occupe ? "Un instant…" : i === 0 ? "Commencer" : derniere ? `C'est parti, ${toi} !` : "Suivant"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Les horaires déjà notés (la fiche, ou les horaires fixes) : ce mois-ci et le suivant, pour chacun.
+function Horaires({ noms, now }: { noms: Noms; now: Date }) {
+  const horaires = useHoraires();
+  const mois = [0, 1].map((n) => { const d = new Date(now.getFullYear(), now.getMonth() + n, 1, 12); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; });
+  const nom = (m: string) => new Date(`${m}-01T12:00:00`).toLocaleDateString("fr-FR", { month: "long" }).replace(/^./, (c) => c.toUpperCase());
+  const lignes = (["moi", "elle"] as Personne[]).flatMap((qui) => {
+    const parMois = mois.map((m) => ({ m, n: bilanMois(horaires.filter((h) => h.qui === qui), m).travail })).filter((x) => x.n > 0);
+    return parMois.length ? [{ qui, texte: parMois.map(({ m, n }) => `${nom(m)} : ${n} jour${n > 1 ? "s" : ""} de travail`).join(" · ") }] : [];
+  });
+  return (
+    <section className="g reglages">
+      <span className="lab">Horaires</span>
+      {lignes.length ? <ul className="nd-liste">{lignes.map((l) => <li key={l.qui}><b>{noms[l.qui]}</b><small>{l.texte}</small></li>)}</ul>
+        : <p>Pas encore d'horaires. Ils se notent dans Agenda, Mes horaires.</p>}
+      {lignes.length > 0 && <p className="aide-champ">Pour les changer : Agenda, Mes horaires.</p>}
+    </section>
+  );
+}
+
+// Le budget du mois qui commence : les grands chiffres à relire, puis les soldes d'aujourd'hui (le dernier noté est proposé).
+// Étape à deux : l'autre téléphone voit les soldes déjà notés aujourd'hui.
+function BudgetDepart({ noms, now }: { noms: Noms; now: Date }) {
+  const d = useLiveQuery(async () => ({ postes: await db.budget_postes.toArray(), soldes: await db.budget_soldes.toArray() }), [], undefined);
+  const [saisies, setSaisies] = useState<Partial<Record<CompteSolde, string>>>({});
+  const [occupe, setOccupe] = useState(false);
+  if (!d) return null;
+  const today = auJour(0, now), mois = moisDe(today), { du, au } = bornes(mois);
+  const avant = nomMois(plusMoisB(mois, -1)).toLowerCase();
+  if (!d.postes.length) return <section className="g reglages"><p>Le budget n'est pas encore rempli. Ouvre Budget après le parcours pour y mettre salaires et charges.</p></section>;
+  const b = bilan(d.postes, mois), vides = d.postes.filter((p) => aRemplir(p, mois)).length;
+  const texte = (k: CompteSolde) => { const s = dernierSolde(d.soldes, k); return saisies[k] ?? (s ? chf(s.c) : ""); };
+  const noter = async () => {
+    const lus = COMPTES_SOLDE.map((k) => ({ k, t: texte(k).trim() })).filter((x) => x.t);
+    if (!lus.length) { toast("Écris d'abord au moins un solde."); return; }
+    if (lus.some((x) => lireMontant(x.t) === null)) { toast("Un montant ne se lit pas. Écris-le en francs, par exemple 1250.50"); return; }
+    setOccupe(true);
+    // Les soldes notés ensemble, comme « Noter le solde » du Budget, mais avec un seul message (et un seul Annuler).
+    const lignes: Solde[] = lus.map((x) => ({ id: nouvelId(), compte: x.k, c: lireMontant(x.t)!, jour: today, cree: Date.now() }));
+    try {
+      await db.budget_soldes.bulkAdd(lignes);
+      setSaisies({});
+      toast(lignes.length > 1 ? "Soldes notés pour aujourd'hui" : "Solde noté pour aujourd'hui",
+        { action: { label: "Annuler", onClick: () => db.budget_soldes.bulkDelete(lignes.map((l) => l.id)) } });
+    } catch (err) { toast(echecEcriture(err), { duration: 7000 }); }
+    finally { setOccupe(false); }
+  };
+  const ligne = (titre: string, c: number, detail?: string) => (
+    <li><span className="stock-ligne"><b>{titre}{detail && <small>{detail}</small>}</b><span className="compte">{chf(c)}</span></span></li>
+  );
+  return (
+    <>
+      <p>{nomMois(mois)} va du {jourLong(du)} au {jourLong(au)}, avec les salaires de {avant}.</p>
+      <section className="g liste-stock budget-liste">
+        <ul>
+          {ligne("Salaires", b.revenu.moi + b.revenu.elle, `${noms.moi} ${chf(b.revenu.moi)} · ${noms.elle} ${chf(b.revenu.elle)}`)}
+          {ligne("Vers le compte commun", b.entree)}
+          {ligne("Charges du foyer", b.foyer)}
+          {ligne("Reste au commun", b.resteCommun)}
+        </ul>
+      </section>
+      <p className="aide-champ">{vides ? `${vides} montant${vides > 1 ? "s" : ""} encore à remplir : tu le feras dans Budget.` : "Si un montant a changé, corrige-le dans Budget après le parcours."}</p>
+      <section className="g reglages">
+        <span className="lab">Les soldes d'aujourd'hui</span>
+        <p>Regarde tes comptes et corrige si besoin. Echo part de ces chiffres pour estimer la suite.</p>
+        {COMPTES_SOLDE.map((k) => {
+          const s = dernierSolde(d.soldes, k);
+          return (
+            <label key={k} className="champ">{NOM_SOLDE[k]}
+              <input className="saisie" inputMode="decimal" autoComplete="off" placeholder="Montant en francs" value={texte(k)} disabled={occupe}
+                onChange={(ev) => setSaisies((x) => ({ ...x, [k]: ev.target.value }))} />
+              <small className="aide-champ">{!s ? "Pas encore noté" : s.jour === today ? "Noté aujourd'hui" : `Dernier noté : ${chf(s.c)} le ${jourLong(s.jour)}`}</small>
+            </label>
+          );
+        })}
+        <div className="rangee"><button type="button" className="bouton second" disabled={occupe} onClick={noter}>{occupe ? "Un instant…" : "Noter ces soldes"}</button></div>
+      </section>
+    </>
+  );
+}
