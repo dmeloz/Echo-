@@ -35,6 +35,10 @@ export interface Module {
   // Ce que le module a à dire dans le résumé du matin : de courtes phrases, sans mise en forme. Le résumé en montre 2 au plus par module.
   // jour : la journée racontée (demain, pour le résumé du soir : demain vaut alors true). Rien à dire : une liste vide.
   matin?: (c: { jour: string; demain: boolean }) => Promise<string[]>;
+  // « Tout effacer » (Réglages), pour ce que le module garde hors des tables du téléphone (des fichiers sur le serveur du foyer).
+  // Appelé avant d'effacer : prépare sans rien retirer, et rend ce qu'il faudra faire une fois tout effacé.
+  // Une erreur (pas d'internet) n'empêche pas d'effacer.
+  avantToutEffacer?: () => Promise<() => Promise<void>>;
   // Ce que le module sait faire d'une phrase écrite dans la barre d'Echo. null : ce n'est pas pour lui.
   comprendre?: (texte: string) => PourModule | null;
   // Ce que l'assistant Echo peut faire dans ce module : nom de l'outil → ce que fait l'app.

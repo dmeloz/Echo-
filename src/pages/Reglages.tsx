@@ -23,6 +23,14 @@ import { MAX_SOUVENIR, MAX_SOUVENIRS } from "../../supabase/functions/_shared/ec
 
 type Theme = "foyer" | "echo" | "notifications" | "agenda" | "modules" | "app";
 // Un module construit peut avoir sa propre sous-page : sa ligne arrive dans le sommaire, à son nom.
+// Avant « Tout effacer » : chaque module retire ce qu'il garde ailleurs (les photos des papiers sur le serveur). Une panne n'empêche pas d'effacer.
+// « Tout effacer » : chaque module prépare d'abord (rien ne change s'il échoue), puis les tables sont vidées,
+// puis chaque module finit hors du téléphone (photos des papiers sur le serveur).
+async function toutEffacerPartout() {
+  const ensuite = await Promise.all(MODULES.map((m) => m.avantToutEffacer?.().catch(() => undefined)));
+  await toutEffacer();
+  await Promise.all(ensuite.map((f) => f?.().catch(() => {})));
+}
 const avecReglages = (masques: string[]) => MODULES.filter((m) => m.etat === "construit" && m.Reglages && !masques.includes(m.id));
 
 // Réglages : un sommaire de 6 lignes qui disent leur état, et un toucher ouvre la page du thème.
@@ -220,14 +228,14 @@ function Corbeille({ toi }: { toi: string }) {
 
 function SectionApp({ taches, onGuide, toi }: { taches: Tache[]; onGuide: () => void; toi: string }) {
   const [sur, setSur] = useState(false);
-  const [occupe, setOccupe] = useState(false); // les exemples s'écrivent : pas de deuxième toucher
+  const [occupe, setOccupe] = useState(false); // exemples ou « Tout effacer » en cours : pas de deuxième toucher
   const nb = taches.length;
   const relie = !!useReglage<Foyer | null>("foyer", null);
   return (
     <>
       <section className="g reglages">
         <span className="lab">Tes données</span>
-        <p>{nb} tâche{nb > 1 ? "s" : ""} enregistrée{nb > 1 ? "s" : ""} sur cet appareil.{relie ? " Tâches et horaires sont aussi gardés dans votre foyer ; les photos restent sur ce téléphone." : " Rien n'est envoyé ailleurs tant que le téléphone n'est pas relié au foyer."} Une sauvegarde de temps en temps ne fait pas de mal.</p>
+        <p>{nb} tâche{nb > 1 ? "s" : ""} enregistrée{nb > 1 ? "s" : ""} sur cet appareil.{relie ? " Tâches et horaires sont aussi gardés dans votre foyer ; les photos des tâches restent sur ce téléphone, celles des papiers vont aussi dans le foyer." : " Rien n'est envoyé ailleurs tant que le téléphone n'est pas relié au foyer."} Une sauvegarde de temps en temps ne fait pas de mal.</p>
         <div className="rangee">
           <button className="bouton" onClick={() => exporter().catch((err) => toast(echecEcriture(err).replace("Pas enregistré", "La sauvegarde n'a pas pu être préparée"), { duration: 7000 }))}>Faire une sauvegarde</button>
           <label className="bouton second">Récupérer une sauvegarde
@@ -240,8 +248,9 @@ function SectionApp({ taches, onGuide, toi }: { taches: Tache[]; onGuide: () => 
             : <button className="bouton second" disabled={occupe} onClick={() => { setOccupe(true); quandFait(remettreExemples(), "Exemples remis").finally(() => setOccupe(false)); }}>Remettre les exemples</button>}
           <button className={`bouton danger${sur ? " sur" : ""}`} onClick={() => {
             if (!sur) { setSur(true); setTimeout(() => setSur(false), 4000); return; }
-            setSur(false); quandFait(toutEffacer(), "Tout est effacé", "Pas effacé. Rien n'a changé. Réessaie.");
-          }}>{sur ? "Touche encore pour confirmer" : relie ? "Tout effacer, pour vous deux" : "Tout effacer"}</button>
+            setSur(false); setOccupe(true);
+            quandFait(toutEffacerPartout(), "Tout est effacé", "Pas effacé. Rien n'a changé. Réessaie.").finally(() => setOccupe(false));
+          }} disabled={occupe}>{occupe ? "Un instant…" : sur ? "Touche encore pour confirmer" : relie ? "Tout effacer, pour vous deux" : "Tout effacer"}</button>
         </div>
       </section>
       <Corbeille toi={toi} />
