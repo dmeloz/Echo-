@@ -3,23 +3,20 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { auJour } from "../../lib/dates";
 import { vibrer } from "../../lib/gestes";
-import { bilanMois, CODES, CODES_COURANTS, CODES_RARES, decalageLundi, heuresDe, joursDuMois, lireSuite, moisDe, moisVoisin, type Code } from "../../lib/horaires";
+import { bilanMois, classeCode, CODES, ENTETES, nomMois, CODES_COURANTS, CODES_RARES, decalageLundi, heuresDe, joursDuMois, lireSuite, moisDe, moisVoisin, type Code } from "../../lib/horaires";
 import { ErreurLecture, lireFiche, preparerPhoto, propositions } from "../../lib/lecture";
 import type { Personne } from "../../lib/types";
 import { poserHoraire, remplirHoraires } from "../../data/actions";
 import { poserReglage, useHoraires, useReglage } from "../../data/hooks";
 
-const nomMois = (mois: string) => { const s = new Date(mois + "-01T12:00:00").toLocaleDateString("fr-FR", { month: "long", year: "numeric" }); return s.charAt(0).toUpperCase() + s.slice(1); };
-const ENTETES = ["L", "M", "M", "J", "V", "S", "D"];
-const classeCode = (c: Code) => "code-" + c.toLowerCase();
 
 interface Apercu { jours: Map<string, { code: Code; sur: boolean }>; remarque: string; concorde: boolean }
 
-// Mes horaires : le mois en grille, un code par jour.
+// Entrer mes horaires : l'écran de saisie d'un mois, ouvert depuis la feuille du mois.
 // Trois façons de remplir : prendre la fiche en photo (Echo la lit), toucher ou glisser sur les jours, ou écrire le mois d'un coup.
-export function VueHoraires({ proprio, now }: { proprio: Personne; now: Date }) {
+export function VueHoraires({ proprio, now, moisDepart, onFini }: { proprio: Personne; now: Date; moisDepart?: string; onFini?: () => void }) {
   const today = auJour(0, now);
-  const [mois, setMois] = useState(() => moisDe(today));
+  const [mois, setMois] = useState(() => moisDepart ?? moisDe(today));
   const [pinceau, setPinceau] = useState<Code>("C5");
   const [autres, setAutres] = useState(false);
   const [suite, setSuite] = useState("");
@@ -202,9 +199,9 @@ export function VueHoraires({ proprio, now }: { proprio: Personne; now: Date }) 
         </details>
       )}
       <p className="aide-champ">
-        Tes horaires apparaissent dans l'agenda et dans ton résumé du matin.{" "}
         {!reglagesPhoto && <button type="button" className="bouton-texte lien-petit" onClick={() => setReglagesPhoto(true)}>Réglages de la photo</button>}
       </p>
+      {onFini && !apercu && <button type="button" className="bouton fini-saisie" onClick={onFini}>Terminé</button>}
     </section>
   );
 }

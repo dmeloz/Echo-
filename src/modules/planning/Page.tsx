@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { auJour, heureFr, libelleJour, minutes } from "../../lib/dates";
 import { autre, type Personne, type Tache } from "../../lib/types";
-import { changerHeure, deplacer } from "../../data/actions";
+import { changerHeure, changerHoraire, deplacer } from "../../data/actions";
 import { initialeDe, nomDe, poserReglage, useHoraires, useReglage, useTaches } from "../../data/hooks";
 import { useModulesActifs } from "../registre";
 import type { ContexteModule } from "../contrat";
@@ -12,6 +12,7 @@ import { CODES, heuresDe, phraseDe, type Code } from "../../lib/horaires";
 import { aHorairesFixes } from "../../lib/fixes";
 import { VueMois } from "./Mois";
 import { PageHoraires } from "../horaires/PageHoraires";
+import { ChoixCode } from "../horaires/Feuille";
 import { CalendarClock, ChevronLeft, Plus } from "pulsoicon-react";
 import { vibrer } from "../../lib/gestes";
 
@@ -49,16 +50,17 @@ export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: Conte
   const choisirJour = (j: string) => { setJour(j); poserReglage("planningVue", "jour"); };
 
   // Glisser vers la droite (ou rechoisir Agenda dans le menu) referme « Mes horaires », comme le bouton retour.
+  const pasInterne = useRef<(() => boolean) | null>(null);
   useEffect(() => {
     if (!sousPage) return;
-    const retour = () => setSousPage(false);
+    const retour = () => { if (!pasInterne.current?.()) setSousPage(false); };
     addEventListener("echo-retour", retour);
     return () => removeEventListener("echo-retour", retour);
   }, [sousPage]);
   if (sousPage) return (
     <>
-      <button type="button" className="retour-agenda" onClick={() => setSousPage(false)}><ChevronLeft size={18} strokeWidth={2} animated={false} /> Agenda</button>
-      <PageHoraires noms={noms} proprio={proprio} now={now} aller={() => {}} ouvrir={ouvrir} />
+      <button type="button" className="retour-agenda" onClick={() => { if (!pasInterne.current?.()) setSousPage(false); }}><ChevronLeft size={18} strokeWidth={2} animated={false} /> Agenda</button>
+      <PageHoraires noms={noms} proprio={proprio} now={now} aller={() => {}} ouvrir={ouvrir} retour={pasInterne} />
     </>
   );
 
@@ -181,14 +183,24 @@ function BlocGlissable({ t, children }: { t: Tache; children: React.ReactNode })
 
 // Le bandeau du jour de travail, en haut de la vue Jour.
 // Pour l'autre (de = son prénom) : « Dany · Travail C6 », « Dany · Repos ».
-function BandeauTravail({ code, de }: { code: Code; de?: string }) {
+// Le sien (onChanger) se touche : « Mon horaire a changé », puis le nouveau code.
+function BandeauTravail({ code, de, onChanger }: { code: Code; de?: string; onChanger?: (c: Code) => void }) {
+  const [ouvert, setOuvert] = useState(false);
   const c = CODES[code];
   const quoi = c.travail ? (heuresDe(code) ? `Travail${c.court ? " " + c.court : ""}` : c.libelle) : c.libelle;
+  const dedans = <><b>{de ? `${de} · ${quoi}` : quoi}</b>{c.travail && heuresDe(code) && <span>{heuresDe(code)}</span>}</>;
+  const classe = `bandeau-travail code-${code.toLowerCase()}${de ? " de-lautre" : ""}`;
+  if (!onChanger) return <div className={classe}>{dedans}</div>;
   return (
-    <div className={`bandeau-travail code-${code.toLowerCase()}${de ? " de-lautre" : ""}`}>
-      <b>{de ? `${de} · ${quoi}` : quoi}</b>
-      {c.travail && heuresDe(code) && <span>{heuresDe(code)}</span>}
-    </div>
+    <>
+      <button type="button" className={classe} aria-expanded={ouvert} aria-label={`${quoi}${heuresDe(code) ? ", " + heuresDe(code) : ""}. Mon horaire a changé ?`} onClick={() => setOuvert((o) => !o)}>{dedans}</button>
+      {ouvert && (
+        <div className="jour-vu">
+          <span>Mon horaire a changé :</span>
+          <ChoixCode actuel={code} onChoisir={(n) => { onChanger(n); setOuvert(false); }} />
+        </div>
+      )}
+    </>
   );
 }
 
@@ -217,7 +229,7 @@ function VueJour({ taches, jour, today, now, noms, ouvrir, travail, travailAutre
   return (
     <section className="g planning-jour" aria-labelledby="lab-jour">
       <h2 className="jour-titre" id="lab-jour">{libelleJour(jour, now)}</h2>
-      {travail && <BandeauTravail code={travail} />}
+      {travail && <BandeauTravail code={travail} onChanger={CODES[travail].auto || aHorairesFixes(noms, proprio) ? undefined : (c) => void changerHoraire(proprio, jour, c)} />}
       {travailAutre && <BandeauTravail code={travailAutre} de={nomAutre} />}
       {!liste.length && !faites.length && (
         <div className="vide-jour"><b>Rien de prévu ce jour-là</b><span>Aucune tâche, aucun rendez-vous.</span>{creer && jour >= today && <button type="button" className="bouton-texte" onClick={() => creer({ jour })}>Ajouter ce jour-là</button>}</div>

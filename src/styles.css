@@ -686,6 +686,21 @@ details.faites summary { padding: 6px 4px; color: var(--discret); }
 .bande-jours button[aria-pressed="true"] .code-mini { box-shadow: 0 0 0 1.5px #fff; }
 .bandeau-travail { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; padding: 10px 14px; border-radius: 14px; background: var(--code); color: var(--code-t); }
 .bandeau-travail b { font-weight: 800; }
+/* Mes horaires : la feuille du mois (figée) et le changement d'un jour */
+.gm-jour { position: relative; }
+.gm-jour.change::after { content: ""; position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--encre); box-shadow: 0 0 0 1.5px #fff; }
+.feuille-mois .gm-jour.passe:not(.auj) { opacity: .6; }
+.feuille-mois .gm-jour[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--bleu); }
+.feuille-mois > .bouton, .fini-saisie { align-self: stretch; }
+.feuille-mois > .bouton-texte { align-self: center; }
+.jour-vu { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px; border-radius: 16px; background: rgb(255 255 255 / .7); }
+.jour-vu > b { font-weight: 800; }
+.jour-vu > span { color: var(--discret); font-size: 14.5px; }
+.jour-vu .bouton-texte { padding-left: 0; }
+.choix-code { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0 2px; }
+.choix-code button { border: 2px solid transparent; border-radius: 999px; min-height: 44px; min-width: 52px; padding: 6px 12px; font-size: 14px; font-weight: 800; background: var(--code); color: var(--code-t); }
+.choix-code button[aria-pressed="true"] { border-color: var(--encre); }
+button.bandeau-travail { border: 0; width: 100%; text-align: left; font: inherit; }
 .jr-travail { font-size: 13px; font-weight: 700; padding: 3px 8px; border-radius: 8px; background: var(--code); color: var(--code-t); align-self: flex-start; }
 @media (prefers-reduced-motion: reduce) { .gm-jour, .pinceau { transition: none; } }
 .bouton-photo { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 0; border-radius: 18px; padding: 12px 14px; background: var(--bleu); color: #fff; box-shadow: 0 10px 24px -10px rgb(47 107 255 / .6); }

@@ -63,6 +63,12 @@ La fiche sépare matin et après-midi : l'app garde un seul code pour la journé
 On remplit le mois en touchant les jours, ou en écrivant tous les codes d'un coup. Les horaires s'affichent dans les vues Jour et Semaine et dans le résumé du matin.
 Les codes et leurs heures sont dans `src/lib/horaires.ts`.
 
+Depuis le 2026-11-29, « Mes horaires » (sous-page de l'Agenda) a deux écrans (`src/modules/horaires/`) :
+- la feuille du mois (`Feuille.tsx`), figée, pour regarder : toucher un jour montre ses heures, rien ne change par erreur ;
+- la saisie d'un mois entier (`VueHoraires`, ouverte par « Entrer décembre » ou « Refaire tout décembre ») : pinceaux, mois d'un coup, photo.
+Un imprévu : « Mon horaire a changé » sur un jour de la feuille, ou en touchant le bandeau de travail de la vue Jour (`changerHoraire`).
+Le jour corrigé garde `change: true` (petit point sur la feuille) ; une nouvelle saisie du mois l'enlève.
+
 ### Lecture de la fiche par photo
 
 « Prendre la fiche en photo » envoie la photo (réduite à 2400 px) à la fonction Supabase `lire-horaires` (projet echo, code dans `supabase/functions/lire-horaires/`), qui la fait lire par Claude et renvoie un code par jour pour le nom donné. L'app montre un aperçu (jours douteux en pointillés), on corrige, puis on enregistre.
