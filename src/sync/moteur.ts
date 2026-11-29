@@ -504,13 +504,14 @@ export async function demarrer() {
   foyer = await lireFoyer();
   garderBases(!!foyer);
   if (!foyer) return;
-  const { data } = await (await serveur()).auth.getSession();
+  const supa = await serveur(); // une seule attente ici : plus bas, vérifier puis remplacer le canal se fait d'un seul tenant
+  const { data } = await supa.auth.getSession();
   if (!data.session) return; // plus connecté : les Réglages proposent de reconnecter ce téléphone
   synchroniser();
   // Les rappels suivent le compte de ce téléphone (il change quand on le reconnecte).
   void rattacherRappels(data.session.user.id).catch((e) => console.warn("[Echo rappels]", e));
-  if (canal) (await serveur()).removeChannel(canal);
-  canal = (await serveur()).channel("foyer-" + foyer.id)
+  if (canal) supa.removeChannel(canal);
+  canal = supa.channel("foyer-" + foyer.id)
     .on("postgres_changes", { event: "*", schema: "public", table: "elements", filter: `foyer_id=eq.${foyer.id}` }, () => bientot(recevoir, 300))
     .on("postgres_changes", { event: "*", schema: "public", table: "membres", filter: `foyer_id=eq.${foyer.id}` }, () => enFile(chargerMembres))
     .subscribe();

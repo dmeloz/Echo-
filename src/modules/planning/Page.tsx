@@ -81,7 +81,7 @@ export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: Conte
           const nm = charge(liste, "moi"), ne = charge(liste, "elle");
           return (
             <button key={j} type="button" aria-pressed={vue === "jour" && j === jourVu} onClick={() => choisirJour(j)}
-              aria-label={`${j === today ? "Auj." : court(j)} ${numero(j)} : ${liste.length} chose${liste.length > 1 ? "s" : ""}`}>
+              aria-label={`${j === today ? "Auj." : court(j)} ${numero(j)}, ${libelleJour(j, now)} : ${liste.length} chose${liste.length > 1 ? "s" : ""}`}>
               <span>{j === today ? "Auj." : court(j)}</span>{" "}<b>{numero(j)}</b>
               {travail.get(j) && CODES[travail.get(j)!].court && <em className={`code-mini code-${travail.get(j)!.toLowerCase()}`} aria-hidden="true">{CODES[travail.get(j)!].court}</em>}
               <span className="points" aria-hidden="true">{Array.from({ length: Math.min(3, nm) }, (_, i) => <i key={"m" + i} />)}{Array.from({ length: Math.min(3, ne) }, (_, i) => <i key={"e" + i} className="elle" />)}</span>

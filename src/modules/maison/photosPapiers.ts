@@ -17,7 +17,9 @@ const noter = (f: (deja: Set<string>) => void) => db.transaction("rw", db.reglag
 async function envoyer(nom: string, blob: Blob) {
   const c = await chemin(nom);
   if (!c) return false;
-  const { error } = await (await serveur()).storage.from(SEAU).upload(c, blob, { contentType: "image/jpeg", upsert: true });
+  const supa = await serveur().catch(() => null); // serveur pas joignable : la photo partira plus tard
+  if (!supa) return false;
+  const { error } = await supa.storage.from(SEAU).upload(c, blob, { contentType: "image/jpeg", upsert: true });
   if (error) return false;
   await noter((deja) => deja.add(nom));
   return true;
@@ -38,7 +40,7 @@ export async function photosDe(p: Papier): Promise<Array<{ nom: string; blob: Bl
   for (const nom of manquent) {
     const c = await chemin(nom);
     if (!c) break;
-    const { data } = await (await serveur()).storage.from(SEAU).download(c).catch(() => ({ data: null }));
+    const { data } = await serveur().then((supa) => supa.storage.from(SEAU).download(c)).catch(() => ({ data: null }));
     if (data) { await noter((deja) => deja.add(nom)); await db.photos.put({ id: nom, tacheId: clePhotos(p), blob: data, cree: Date.now() }); ici.push({ id: nom, tacheId: clePhotos(p), blob: data, cree: Date.now() }); }
   }
   return p.photos.flatMap((n) => { const x = ici.find((y) => y.id === n); return x ? [{ nom: n, blob: x.blob }] : []; });
@@ -50,7 +52,7 @@ export async function oublierPhotos(noms: string[]) {
   await db.photos.bulkDelete(noms);
   await noter((deja) => noms.forEach((n) => deja.delete(n)));
   const f = await lireFoyer();
-  if (f) await (await serveur()).storage.from(SEAU).remove(noms.map((n) => `${f.id}/${n}`)).catch(() => {});
+  if (f) await serveur().then((supa) => supa.storage.from(SEAU).remove(noms.map((n) => `${f.id}/${n}`))).catch(() => {});
 }
 
 // À l'ouverture de Papiers : les photos prises sans internet partent, et celles qu'aucun papier ne porte plus
