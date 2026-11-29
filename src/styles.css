@@ -400,6 +400,8 @@ details.faites summary { padding: 6px 4px; color: var(--discret); }
 :root:has(.nd) [data-sonner-toaster] { bottom: calc(env(safe-area-inset-bottom, 0px) + 112px) !important; right: 14px !important; }
 .nd-routines, .nd-liste { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .nd-routines li { background: #fff; border-radius: 16px; padding: 12px 14px; font-size: 15px; line-height: 1.4; box-shadow: 0 6px 18px var(--ombre); }
+.nd-compte { display: flex; flex-direction: column; gap: 4px; }
+.nd-solde { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .nd-liste b { display: block; font-size: 15px; }
 .nd-liste small { color: var(--discret); font-size: var(--t-petit); }
 .duo i.moi { background: var(--encre); }

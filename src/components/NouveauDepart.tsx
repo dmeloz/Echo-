@@ -56,7 +56,7 @@ export function NouveauDepart({ noms, proprio, actifs, now, onRelier, onFini }: 
     { id: "agenda", Icone: Calendar, titre: "Ton agenda", corps: <><Horaires noms={noms} now={now} /><SectionTrajets /><SectionIcloud relie={relie} /></> },
     ...(a("budget") ? [{ id: "budget", Icone: Wallet, titre: `Le budget de ${nomMois(mois).toLowerCase()}`, corps: <BudgetDepart noms={noms} now={now} /> }] : []),
     ...(a("cuisine") ? [{ id: "cuisine", Icone: ShoppingBasket, titre: "La cuisine", corps: <>
-      <p>Les courses et le stock repartent vides. Echo apprend vos achats habituels au fil des tickets.</p>
+      <p>Echo apprend vos achats habituels au fil des tickets, et il retient les goûts de chacun pour proposer les repas.</p>
       <ReglagesCuisine noms={noms} proprio={proprio} now={now} aller={() => {}} ouvrir={() => {}} />
     </> }] : []),
     { id: "echo", Icone: Sparkles, titre: "Echo, ton assistant", corps: <>
@@ -74,9 +74,10 @@ export function NouveauDepart({ noms, proprio, actifs, now, onRelier, onFini }: 
   ];
 
   if (sauvee === undefined) return null;
-  const i = Math.max(0, etapes.findIndex((e) => e.id === sauvee));
+  // Une étape gardée qui n'existe plus (module éteint entre-temps) : on reprend après l'accueil, sans refaire le ménage.
+  const k = etapes.findIndex((e) => e.id === sauvee), i = k >= 0 ? k : sauvee ? 1 : 0;
   const e = etapes[i], derniere = i === etapes.length - 1;
-  const aller = (k: number) => { poserReglage("departEtape", etapes[k].id); cadre.current?.scrollTo(0, 0); };
+  const aller = (n: number) => poserReglage("departEtape", etapes[n].id).then(() => cadre.current?.scrollTo(0, 0), (err) => toast(echecEcriture(err), { duration: 7000 }));
 
   // Au début : le téléphone fait son ménage (exemples, corbeille) et la Maison s'éteint, ses données restent (demande de Dany, 29/11).
   const commencer = async () => {
@@ -86,7 +87,7 @@ export function NouveauDepart({ noms, proprio, actifs, now, onRelier, onFini }: 
       await db.corbeille.clear();
       const masques = ((await db.reglages.get("modulesMasques"))?.valeur as string[] | undefined) ?? [];
       if (!masques.includes("maison")) await poserReglage("modulesMasques", [...masques, "maison"]);
-      aller(1);
+      await aller(1);
     } catch (err) { toast(echecEcriture(err), { duration: 7000 }); }
     finally { setOccupe(false); }
   };
@@ -138,24 +139,27 @@ function Horaires({ noms, now }: { noms: Noms; now: Date }) {
 }
 
 // Le budget du mois qui commence : les grands chiffres à relire, puis les soldes d'aujourd'hui (le dernier noté est proposé).
+// Seuls les comptes touchés sont notés : écrits, ou « Garder » (le dernier solde, confirmé pour aujourd'hui). Un champ laissé tel quel
+// ne change rien, sinon un vieux solde redeviendrait celui du jour et l'estimation oublierait les dépenses notées depuis.
 // Étape à deux : l'autre téléphone voit les soldes déjà notés aujourd'hui.
 function BudgetDepart({ noms, now }: { noms: Noms; now: Date }) {
   const d = useLiveQuery(async () => ({ postes: await db.budget_postes.toArray(), soldes: await db.budget_soldes.toArray() }), [], undefined);
-  const [saisies, setSaisies] = useState<Partial<Record<CompteSolde, string>>>({});
+  const [saisies, setSaisies] = useState<Partial<Record<CompteSolde, string | number>>>({}); // un nombre : le dernier solde, gardé
   const [occupe, setOccupe] = useState(false);
   if (!d) return null;
   const today = auJour(0, now), mois = moisDe(today), { du, au } = bornes(mois);
   const avant = nomMois(plusMoisB(mois, -1)).toLowerCase();
   if (!d.postes.length) return <section className="g reglages"><p>Le budget n'est pas encore rempli. Ouvre Budget après le parcours pour y mettre salaires et charges.</p></section>;
   const b = bilan(d.postes, mois), vides = d.postes.filter((p) => aRemplir(p, mois)).length;
-  const texte = (k: CompteSolde) => { const s = dernierSolde(d.soldes, k); return saisies[k] ?? (s ? chf(s.c) : ""); };
+  const texte = (k: CompteSolde) => { const x = saisies[k]; return typeof x === "number" ? chf(x) : x ?? ""; };
+  const montant = (k: CompteSolde) => { const x = saisies[k]; return typeof x === "number" ? x : lireMontant((x ?? "").trim()); };
   const noter = async () => {
-    const lus = COMPTES_SOLDE.map((k) => ({ k, t: texte(k).trim() })).filter((x) => x.t);
-    if (!lus.length) { toast("Écris d'abord au moins un solde."); return; }
-    if (lus.some((x) => lireMontant(x.t) === null)) { toast("Un montant ne se lit pas. Écris-le en francs, par exemple 1250.50"); return; }
+    const lus = COMPTES_SOLDE.filter((k) => saisies[k] !== undefined && texte(k).trim());
+    if (!lus.length) { toast("Écris d'abord au moins un solde, ou touche « Garder »."); return; }
+    if (lus.some((k) => montant(k) === null)) { toast("Un montant ne se lit pas. Écris-le en francs, par exemple 1250.50"); return; }
     setOccupe(true);
     // Les soldes notés ensemble, comme « Noter le solde » du Budget, mais avec un seul message (et un seul Annuler).
-    const lignes: Solde[] = lus.map((x) => ({ id: nouvelId(), compte: x.k, c: lireMontant(x.t)!, jour: today, cree: Date.now() }));
+    const lignes: Solde[] = lus.map((k) => ({ id: nouvelId(), compte: k, c: montant(k)!, jour: today, cree: Date.now() }));
     try {
       await db.budget_soldes.bulkAdd(lignes);
       setSaisies({});
@@ -181,15 +185,20 @@ function BudgetDepart({ noms, now }: { noms: Noms; now: Date }) {
       <p className="aide-champ">{vides ? `${vides} montant${vides > 1 ? "s" : ""} encore à remplir : tu le feras dans Budget.` : "Si un montant a changé, corrige-le dans Budget après le parcours."}</p>
       <section className="g reglages">
         <span className="lab">Les soldes d'aujourd'hui</span>
-        <p>Regarde tes comptes et corrige si besoin. Echo part de ces chiffres pour estimer la suite.</p>
+        <p>Regarde tes comptes, écris le solde du jour ou garde le dernier noté. Echo part de ces chiffres pour estimer la suite.</p>
         {COMPTES_SOLDE.map((k) => {
           const s = dernierSolde(d.soldes, k);
           return (
-            <label key={k} className="champ">{NOM_SOLDE[k]}
-              <input className="saisie" inputMode="decimal" autoComplete="off" placeholder="Montant en francs" value={texte(k)} disabled={occupe}
-                onChange={(ev) => setSaisies((x) => ({ ...x, [k]: ev.target.value }))} />
-              <small className="aide-champ">{!s ? "Pas encore noté" : s.jour === today ? "Noté aujourd'hui" : `Dernier noté : ${chf(s.c)} le ${jourLong(s.jour)}`}</small>
-            </label>
+            <div key={k} className="nd-compte">
+              <label className="champ">{NOM_SOLDE[k]}
+                <input className="saisie" inputMode="decimal" autoComplete="off" placeholder={s ? chf(s.c) : "Montant en francs"} value={texte(k)} disabled={occupe}
+                  onChange={(ev) => setSaisies((x) => ({ ...x, [k]: ev.target.value }))} />
+              </label>
+              <div className="nd-solde">
+                <small className="aide-champ">{!s ? "Pas encore noté" : s.jour === today ? "Noté aujourd'hui" : `Dernier noté : ${chf(s.c)} le ${jourLong(s.jour)}`}</small>
+                {s && s.jour !== today && saisies[k] === undefined && <button type="button" className="bouton-texte" disabled={occupe} onClick={() => setSaisies((x) => ({ ...x, [k]: s.c }))}>Garder {chf(s.c)}</button>}
+              </div>
+            </div>
           );
         })}
         <div className="rangee"><button type="button" className="bouton second" disabled={occupe} onClick={noter}>{occupe ? "Un instant…" : "Noter ces soldes"}</button></div>
