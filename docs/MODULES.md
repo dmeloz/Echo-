@@ -13,7 +13,7 @@ Chaque module se branche de la même façon, par le contrat de `src/modules/cont
 | --- | --- |
 | `libelle` | une entrée dans le menu glissant |
 | `Page` | sa page (adresse `#<id>`) |
-| `Tuile` (ou `resume`) | sa tuile sur l'accueil |
+| `Tuile` (ou `resume`) | sa tuile : plus montrée sur l'accueil depuis le 2026-11-29 (les modules s'ouvrent par le menu) |
 | `Reglages` | une ligne à son nom dans le sommaire des Réglages, et sa sous-page |
 | `comprendre` | une phrase de la barre d'Echo que le module prend pour lui (« plus de lait » va aux courses, pas dans les tâches) |
 | `matin` | ses phrases dans le résumé du matin (2 au plus) |
@@ -131,7 +131,7 @@ Donner des outils à un module :
 - **Batch du dimanche** (`Batch.tsx`, table `cuisine_batch`, clé = le lundi de la semaine) : dès que deux repas validés restent à manger, la Semaine montre la ligne « Batch du dimanche ». La page calcule les boîtes (`boites()` : portions du soir, plus une si le lendemain il y a une gamelle) et demande le plan de cuisson à la fonction `cuisine` (`mode: "batch"`) : des étapes à cocher, l'écran reste allumé.
 - **Stock à jour tout seul** : « Batch terminé » (`finirBatch`) range une boîte par plat au stock (id `boite-<jour>`, champ `repas`) et décompte ce qui a servi (`utilises()`), selon ce qu'on confirme : fini, il en reste, pas touché. Une boîte sort du stock le surlendemain de son repas (`rangerBoites`). Les boîtes ne sont pas envoyées à Echo comme ingrédients.
 - **Livre de recettes** (`Livre.tsx`, table `cuisine_recettes`, clé = nom simplifié du plat) : pouce en haut ou en bas dans le détail d'un jour passé ou d'aujourd'hui. Les plats aimés partent dans `aimes`, les refusés dans `eviter` de la demande de semaine. « Prévoir » pose la recette au premier soir libre et met aux courses ce qu'il manque.
-- **Accueil** : à partir de 17 h, la tuile dit « À sortir du congélateur » si le plat de demain en vient.
+- **Accueil** : à partir de 17 h, une ligne du jour dit « À sortir du congélateur » si le plat de demain en vient.
 - Avant la mise en ligne : migration `20261127200000_cuisine_batch_recettes.sql` (genres `batch` et `recette`), puis redéployer la fonction `cuisine`.
 
 

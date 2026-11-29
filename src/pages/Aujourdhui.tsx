@@ -20,7 +20,7 @@ interface Props { taches: Tache[]; noms: Noms; proprio: Personne; now: Date; mod
 
 const VISIBLES = 3; // « Ensuite » : trois lignes au plus, le reste se déplie.
 
-// Accueil : une phrase, UNE chose mise en avant (en premier), la suite en calme, demain, puis les modules.
+// Accueil : une phrase, UNE chose mise en avant (en premier), la suite en calme, demain, la semaine. Les modules s'ouvrent par le menu glissant, pas d'ici.
 type Filtre = "tout" | "moi" | "autre";
 
 export function Aujourdhui({ taches, noms, proprio, now, modules, onOuvrir, onAller, onCreer }: Props) {
@@ -182,20 +182,6 @@ export function Aujourdhui({ taches, noms, proprio, now, modules, onOuvrir, onAl
           </ul>
           {cetteSemaine.length > 3 && <p className="demain-plus">et {cetteSemaine.length - 3} autre{cetteSemaine.length - 3 > 1 ? "s" : ""}</p>}
         </section>
-      )}
-
-      {/* Les modules : chacun pose sa tuile ici (ou une tuile simple tant qu'il n'est pas construit). Une tuile ouvre la page de son module. */}
-      {modules.length > 0 && (
-        <>
-          <div className="bientot-tete"><span className="lab">{modules.every((m) => m.etat === "bientot") ? "Bientôt dans l'app" : "Tes modules"}</span></div>
-          <div className="trois">
-            {modules.map((m) => m.Tuile ? <m.Tuile key={m.id} noms={noms} proprio={proprio} now={now} aller={onAller} ouvrir={onOuvrir} /> : (
-              <a key={m.id} className="tuile-bientot" href={"#" + m.id} onClick={(e) => { e.preventDefault(); onAller(m.id); }}>
-                <b>{m.libelle}</b><span>{m.resume}</span>
-              </a>
-            ))}
-          </div>
-        </>
       )}
     </>
   );
