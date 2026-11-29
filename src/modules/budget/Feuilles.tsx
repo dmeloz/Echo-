@@ -186,7 +186,8 @@ export function FeuilleDepense({ categories, noms, proprio, depense, cat: catDep
   const [jour, setJour] = useState(depense?.jour ?? aujourdhui);
   const [nouvelle, setNouvelle] = useState<string | null>(null);
   const c = ticket ? depense!.c : lireMontant(texte);
-  const pret = c !== null && c > 0 && /^\d{4}-\d{2}-\d{2}$/.test(jour) && jour <= aujourdhui;
+  // Une dépense déjà notée garde son jour même s'il est après aujourd'hui (un ticket daté de demain, par exemple).
+  const pret = c !== null && c > 0 && /^\d{4}-\d{2}-\d{2}$/.test(jour) && (jour <= aujourdhui || jour === depense?.jour);
   const toutes = toutesCategories(categories);
   // Une catégorie qui n'existe plus dans la liste (venue de l'autre téléphone) reste montrée, pour ne pas la perdre en modifiant.
   if (!toutes.some((k) => k.id === cat)) toutes.push({ id: cat, nom: cat, cree: 0 });

@@ -37,6 +37,9 @@ function LigneDepense({ d, cats, noms, proprio, sansCat, onOuvrir }: { d: Depens
   );
 }
 
+// Le nom d'une enveloppe : celui de sa ligne du foyer quand elle en a une, sinon celui de la catégorie.
+const nomEnveloppe = (e: Enveloppe, cats: Map<string, string>) => (e.sansBudget ? cats.get(e.cat) ?? e.nom : e.nom);
+
 // Une enveloppe (Courses, Plaisir, Frais divers, ou une catégorie sans budget). La toucher ouvre son détail.
 function CarteEnveloppe({ e, nom, enCours, restants, onOuvrir }: { e: Enveloppe; nom: string; enCours: boolean; restants: number; onOuvrir?: () => void }) {
   const corps = (
@@ -114,7 +117,7 @@ function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, ap
       </section>
 
       {envs.filter((e) => e.budget > 0 || e.depense > 0).map((e) => (
-        <CarteEnveloppe key={e.cat} e={e} nom={cats.get(e.cat) ?? e.nom} enCours={enCours} restants={restants} onOuvrir={() => onEnveloppe(e.cat)} />
+        <CarteEnveloppe key={e.cat} e={e} nom={nomEnveloppe(e, cats)} enCours={enCours} restants={restants} onOuvrir={() => onEnveloppe(e.cat)} />
       ))}
 
       {dus.length > 0 && (
@@ -163,8 +166,8 @@ function DetailEnveloppe({ postes, mois, noms, proprio, ouvrir, cat, depenses, c
   cat: string; depenses: Depense[]; categories: Categorie[]; today: string; onRetour: () => void; onDepense: (f: FeuilleDep) => void; onNouveau: (n: Nouveau) => void;
 }) {
   const cats = new Map(toutesCategories(categories).map((c) => [c.id, c.nom]));
-  const nom = cats.get(cat) ?? cat;
-  const e = enveloppes(postes, depenses, mois, categories).find((x) => x.cat === cat) ?? { cat, nom, budget: 0, depense: 0, reste: 0, sansBudget: true as const };
+  const e = enveloppes(postes, depenses, mois, categories).find((x) => x.cat === cat) ?? { cat, nom: cats.get(cat) ?? cat, budget: 0, depense: 0, reste: 0, sansBudget: true as const };
+  const nom = nomEnveloppe(e, cats);
   const ds = duMois(depenses, mois).filter((d) => d.cat === cat);
   const { restants } = avancee(mois, today);
   // Le budget de l'enveloppe : sa ligne du foyer, ou (pour le Plaisir sans ligne) la part du reste du commun.
@@ -222,7 +225,7 @@ function PointDuMois({ postes, mois, noms, proprio, depenses, categories, apayer
       {p.enveloppes.length > 0 && (
         <section className="g liste-stock budget-liste"><span className="lab">Les enveloppes</span>
           <ul>{p.enveloppes.map((e) => (
-            <li key={e.cat}><button type="button" className="stock-ligne" onClick={() => onCategorie(e.cat)}><b>{cats.get(e.cat) ?? e.nom}<small>{e.sansBudget ? "pas de budget" : `${chf(e.depense)} sur ${chf(e.budget)}`}</small></b>
+            <li key={e.cat}><button type="button" className="stock-ligne" onClick={() => onCategorie(e.cat)}><b>{nomEnveloppe(e, cats)}<small>{e.sansBudget ? "pas de budget" : `${chf(e.depense)} sur ${chf(e.budget)}`}</small></b>
               <span className={`compte${!e.sansBudget && e.reste < 0 ? " attend" : ""}`}>{e.sansBudget ? chf(e.depense) : e.reste < 0 ? `dépassé de ${chf(-e.reste)}` : `reste ${chf(e.reste)}`}</span></button></li>
           ))}</ul>
         </section>
@@ -464,9 +467,9 @@ export function PageBudget({ noms, proprio, now }: ContexteModule) {
     </>
   );
 
-  if (point) return <><PointDuMois postes={postes} mois={mois} noms={noms} proprio={proprio} depenses={depenses} categories={categories} apayer={apayer} today={today} onRetour={() => setPoint(false)} onCategorie={(c) => { setPoint(false); setEnveloppe(c); }} />{feuilles}</>;
-  if (entreNous) return <><EntreNous depenses={depenses} categories={categories} noms={noms} proprio={proprio} onRetour={() => setEntreNous(false)} onDepense={(d) => setFeuilleDep({ depense: d })} />{feuilles}</>;
   if (enveloppe) return <><DetailEnveloppe {...vue} cat={enveloppe} depenses={depenses} categories={categories} today={today} onRetour={() => setEnveloppe(null)} onDepense={setFeuilleDep} onNouveau={setNouveau} />{feuilles}</>;
+  if (point) return <><PointDuMois postes={postes} mois={mois} noms={noms} proprio={proprio} depenses={depenses} categories={categories} apayer={apayer} today={today} onRetour={() => setPoint(false)} onCategorie={setEnveloppe} />{feuilles}</>;
+  if (entreNous) return <><EntreNous depenses={depenses} categories={categories} noms={noms} proprio={proprio} onRetour={() => setEntreNous(false)} onDepense={(d) => setFeuilleDep({ depense: d })} />{feuilles}</>;
   if (chacun) return <><Chacun {...vue} qui={chacun} onRetour={() => setChacun(null)} onNouveau={setNouveau} />{feuilles}</>;
   if (groupe) return (
     <>

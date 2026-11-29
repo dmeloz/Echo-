@@ -29,7 +29,7 @@ function prenoms(ctx: ContexteEcho): Record<Personne, string> {
   return { moi: dit("moi"), elle: dit("elle") };
 }
 // Une enveloppe pour Echo. Une catégorie sans budget n'est pas « dépassée » : on dit seulement ce qui y a été dépensé.
-const enveloppePourEcho = (e: Enveloppe) => e.sansBudget ? { nom: e.nom, depense: fr(e.depense), sansBudget: true }
+const enveloppePourEcho = (e: Enveloppe) => e.sansBudget ? { nom: e.nom, depense: fr(e.depense), note: "catégorie sans budget : rien n'est dépassé, c'est seulement ce qui y a été dépensé" }
   : { nom: e.nom, budget: fr(e.budget), depense: fr(e.depense), ...(e.reste < 0 ? { depasseDe: fr(-e.reste) } : { reste: fr(e.reste) }) };
 const parPersonne = (ctx: ContexteEcho, x: Record<Personne, number>, seulementDu = false) => Object.fromEntries(DEUX.filter((q) => !seulementDu || x[q] > 0).map((q) => [prenoms(ctx)[q], fr(x[q])]));
 
@@ -66,7 +66,7 @@ async function point(e: Record<string, unknown>, ctx: ContexteEcho) {
     mois: `${nomMois(mois)} (${periode(mois)})`, ...(p.fini ? { termine: true } : { joursQuiRestent: p.restants }),
     [p.fini ? "depenseEnTout" : "depenseJusquIci"]: fr(p.depense), ...(p.avant !== null ? { [avant]: fr(p.avant) } : {}),
     parCategorie: p.cats.map((c) => ({ categorie: cats.get(c.cat) ?? c.cat, depense: fr(c.c), ...(p.avant !== null ? { [avant]: fr(c.avant) } : {}) })),
-    enveloppes: p.enveloppes.map((x) => enveloppePourEcho({ ...x, nom: cats.get(x.cat) ?? x.nom })),
+    enveloppes: p.enveloppes.map((x) => enveloppePourEcho(x.sansBudget ? { ...x, nom: cats.get(x.cat) ?? x.nom } : x)),
     resteAChacun: parPersonne(ctx, p.reste),
     resteDuCommun: fr(p.resteCommun), pourLEpargne: fr(p.epargne), pourLePlaisir: fr(p.plaisir),
     facturesEncoreAPayer: p.aPayer.nombre ? { nombre: p.aPayer.nombre, total: fr(p.aPayer.c), ...(p.aPayer.retard ? { enRetard: p.aPayer.retard } : {}) } : "aucune",
