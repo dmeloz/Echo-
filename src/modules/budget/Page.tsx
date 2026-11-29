@@ -97,7 +97,7 @@ function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, ap
   const suivant = plusMoisB(mois, 1);
   const demarrer = enCours && today >= plusJours(bornes(mois).au, -(JOURS_DEMARRER - 1)) && !debutDuMois(suivant).change && debutAccepte(suivant, today);
   // Janvier ouvre l'année : la clôture de l'année d'avant est à côté, s'il y a eu un budget cette année-là.
-  const anneeFinie = mois.endsWith("-01") ? String(Number(mois.slice(0, 4)) - 1) : null;
+  const anneeFinie = mois.endsWith("-01") && bornes(mois).du <= today ? String(Number(mois.slice(0, 4)) - 1) : null;
   const cloture = useMemo(() => anneeFinie ? clotureAnnee(postes, depenses, anneeFinie, today, categories) : null, [anneeFinie, postes, depenses, today, categories]);
   return (
     <>
@@ -618,9 +618,10 @@ export function PageBudget({ noms, proprio, now }: ContexteModule) {
   // Le geste « retour » de l'app (glisser vers la droite) ferme le détail de chacun.
   useEffect(() => { const retour = () => { setChacun(null); setGroupe(null); setEntreNous(false); setPoint(false); setCloture(null); setEnveloppe(null); setRecherche(false); }; window.addEventListener("echo-retour", retour); return () => window.removeEventListener("echo-retour", retour); }, []);
 
+  // Le même tableau tant que la base n'a pas changé (les calculs gardés en mémoire, comme la clôture, en dépendent).
+  const depenses = useMemo(() => donnees ? avecTickets(donnees.depenses, donnees.tickets, debutBudget(donnees.postes)) : [], [donnees]);
   if (!donnees) return null;
   const { postes, categories, soldes, apayer } = donnees;
-  const depenses = avecTickets(donnees.depenses, donnees.tickets, debutBudget(postes));
   const du = duA(depenses), aRendre = du.moi + du.elle;
   if (!postes.length) return <Depart />;
 

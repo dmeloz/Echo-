@@ -947,6 +947,11 @@ describe("la clôture : corrections de la revue", () => {
     const b = bilan(FOYER, M);
     expect(c.plaisir).toBe(2 * b.plaisir - 10_000);
     expect(c.epargne).toBe(2 * b.epargne + 10_000 + 30_000);
-    expect(clotureAnnee(postes, ds, "2026", "2026-12-10")!.plusCher).toBeNull(); // un seul mois fini : rien à comparer
+    expect(clotureAnnee(postes, ds, "2026", "2026-12-10")!.plusCher).toBeNull();
+    // Sous zéro par un report et rien dépensé ce mois-là : n'a pas tenu non plus.
+    expect(clotureAnnee(postes, [D("a", "2026-11-01", 110_000)], "2026", "2026-12-27")!.enveloppes.find((e) => e.cat === "courses")).toMatchObject({ tenus: 0, mois: 2 });
+    // Un dépassement du plaisir pris sur l'épargne ne gonfle pas le plaisir.
+    const pris = FOYER.map((p) => p.id === PART_PLAISIR ? { ...p, fins: { "2026-11": { choix: "epargne" as const, c: -5_000, quand: 1 } } } : p);
+    expect(clotureAnnee(pris, ds, "2026", "2026-12-27")!.plaisir).toBe(2 * b.plaisir); // un seul mois fini : rien à comparer
   });
 });

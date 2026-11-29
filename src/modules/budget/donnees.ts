@@ -509,9 +509,9 @@ export function clotureAnnee(postes: Poste[], depenses: Depense[], annee: string
     for (const p of postes) if (estTreizieme(p) && p.sorte === "perso") epargne += parMois(p, m) ?? 0;
     if (fini) finis++;
     if (fini && (!plusCher || c > plusCher.c)) plusCher = { mois: m, c };
-    // Un mois sans budget ni dépense ne compte pas ; un budget passé sous zéro par un dépassement reporté, si (et il n'a pas tenu).
+    // Un mois à zéro (budget et dépense) ne compte pas ; un budget passé sous zéro par un dépassement reporté, si (et il n'a pas tenu).
     if (fini) for (const e of enveloppes(postes, depenses, m, categories)) {
-      if (e.sansBudget || (e.budget <= 0 && e.depense <= 0)) continue;
+      if (e.sansBudget || (e.budget === 0 && e.depense === 0)) continue;
       const x = env.get(e.cat) ?? { nom: e.nom, tenus: 0, mois: 0 };
       x.mois++; if (e.reste >= 0) x.tenus++;
       env.set(e.cat, x);
@@ -522,7 +522,7 @@ export function clotureAnnee(postes: Poste[], depenses: Depense[], annee: string
   for (const p of postes) for (const [m, f] of Object.entries(p.fins ?? {})) {
     if (f.choix !== "epargne" || !mois.includes(m)) continue;
     epargne += f.c;
-    if (p.id === PART_PLAISIR || p.cat === "plaisir") plaisir -= f.c;
+    if (f.c > 0 && (p.id === PART_PLAISIR || p.cat === "plaisir")) plaisir -= f.c; // un dépassement pris sur l'épargne ne gonfle pas le plaisir
   }
   const au = bornes(mois[mois.length - 1]).au;
   return {
