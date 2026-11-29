@@ -8,10 +8,10 @@ import { auJour } from "../../lib/dates";
 import { vibrer } from "../../lib/gestes";
 import { autre, type Noms, type Personne } from "../../lib/types";
 import type { ContexteModule } from "../contrat";
-import { changerCompteAPayer, changerValeur, commencer, payer, rembourser } from "./actions";
+import { changerCompteAPayer, changerValeur, choisirFin, cocherCharge, commencer, payer, rembourser } from "./actions";
 import { FeuilleChanger, FeuilleDepense, FeuillePoste, FeuilleSolde, type Nouveau } from "./Feuilles";
 import {
-  PART_PLAISIR, aRemplir, avances, avancee, avecTickets, bilan, bornes, chf, debutBudget, duA, estTicket, dernierSolde, duMois, enveloppes, jourLong, moisDe, nomMois, parMois, periode, plusMoisB, pointDuMois, resteAPayer, toutesCategories, tropVite, enveloppesTropPetites, valeurDe, vivants,
+  PART_PLAISIR, aRemplir, avances, avancee, avecTickets, bilan, bornes, chf, debutBudget, duA, estTicket, dernierSolde, duMois, enveloppes, jourLong, moisDe, nomMois, parMois, periode, plusMoisB, pointDuMois, resteAPayer, chargesFixes, finsAChoisir, soldeEstime, estPayee, toutesCategories, tropVite, enveloppesTropPetites, valeurDe, vivants,
   type APayer, type Bilan, type Categorie, type CompteSolde, type Depense, type Enveloppe, type Poste, type Solde,
 } from "./donnees";
 
@@ -20,6 +20,10 @@ const PARTIES: Partie[] = ["mois", "charges", "comptes"];
 const NOM_PARTIE: Record<Partie, string> = { mois: "Mois", charges: "Charges", comptes: "Comptes" };
 const NOM_COMPTE: Record<string, string> = { commun: "compte commun", facture: "compte facture" };
 const Chf = ({ c, grand }: { c: number; grand?: boolean }) => <span className={`budget-chiffre${grand ? " grand" : ""}${c < 0 ? " negatif" : ""}`}>{chf(c)}</span>;
+// Une entrée d'un seul mois (13e salaire) : elle commence et s'arrête ce mois-là.
+const unSeulMois = (p: Poste, mois: string) => p.fin === plusMoisB(mois, 1) && p.valeurs.every((v) => v.des === mois);
+// La coche qui se dessine (gardée à la main, comme dans Cuisine : les modules ne s'importent pas entre eux).
+const Coche = () => <svg className="coche-trait" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>;
 const part = (a: number, total: number) => (total > 0 ? Math.min(100, Math.max(0, Math.round((a / total) * 100))) : 0);
 
 interface Vue { postes: Poste[]; b: Bilan; mois: string; noms: Noms; proprio: Personne; ouvrir: (id: string) => void }
@@ -82,8 +86,26 @@ function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, ap
   const vides = vivants(postes, mois).filter((p) => aRemplir(p, mois)).length;
   const dus = resteAPayer(apayer);
   const cats = new Map(toutesCategories(categories).map((c) => [c.id, c.nom]));
+  // Le reste des enveloppes du mois fini attend votre choix (montré seulement sur le mois en cours).
+  const aChoisir = enCours ? finsAChoisir(postes, depenses, mois, categories) : [];
+  const fini = plusMoisB(mois, -1);
   return (
     <>
+      {aChoisir.length > 0 && (
+        <section className="g liste-stock budget-liste budget-fin">
+          <span className="lab">{nomMois(fini)} est fini</span>
+          <p className="aide-champ">Que faire de ce qui reste dans les enveloppes ? Vous choisissez pour chacune.</p>
+          <ul>{aChoisir.map((x) => (
+            <li key={x.cat}><div className="budget-fin-ligne">
+              <b>{nomEnveloppe({ cat: x.cat, nom: x.nom, budget: 1, depense: 0, reste: 0 }, cats)}<small>{x.reste > 0 ? `reste ${chf(x.reste)}` : `dépassé de ${chf(-x.reste)}`}</small></b>
+              <div className="puces" role="group" aria-label={`Le reste de ${x.nom}`}>
+                <button type="button" className="puce" onClick={() => { vibrer(6); choisirFin(x.poste, fini, "epargne", x.reste, proprio); }}>{x.reste > 0 ? "À l'épargne" : "Pris sur l'épargne"}</button>
+                <button type="button" className="puce" onClick={() => { vibrer(6); choisirFin(x.poste, fini, "report", x.reste, proprio); }}>{x.reste > 0 ? "Au mois suivant" : "Repris ce mois"}</button>
+              </div>
+            </div></li>
+          ))}</ul>
+        </section>
+      )}
       {vides > 0 && (
         <button type="button" className="budget-a-remplir" onClick={() => onPartie("charges")}>
           <b>{vides > 1 ? `${vides} montants à remplir` : "1 montant à remplir"}</b><span>Touche les lignes à zéro pour mettre vos vrais chiffres.</span>
@@ -287,8 +309,11 @@ function bulles(postes: Poste[], mois: string): Bulle[] {
   return liste.sort((a, b) => b.c - a.c || a.nom.localeCompare(b.nom));
 }
 
-function Charges({ postes, b, mois, noms, proprio, ouvrir, onChacun, onNouveau, onGroupe }: Vue & { onChacun: (p: Personne) => void; onNouveau: (n: Nouveau) => void; onGroupe: (g: string) => void }) {
+function Charges({ postes, b, mois, noms, proprio, ouvrir, onChacun, onNouveau, onGroupe, today }: Vue & { onChacun: (p: Personne) => void; onNouveau: (n: Nouveau) => void; onGroupe: (g: string) => void; today: string }) {
   const liste = bulles(postes, mois);
+  // Les charges fixes du mois en cours, à cocher quand elles sont payées (le solde estimé des comptes en tient compte).
+  const fixes = mois === moisDe(today) ? [...chargesFixes(postes, mois, "commun"), ...chargesFixes(postes, mois, "facture")] : [];
+  const payees = fixes.filter((p) => estPayee(p, mois)).length;
   return (
     <>
       <section className="g budget-commun">
@@ -323,6 +348,21 @@ function Charges({ postes, b, mois, noms, proprio, ouvrir, onChacun, onNouveau, 
         <button type="button" className="budget-bulle ajouter petite" onClick={() => onNouveau({ sorte: "foyer" })}><Plus size={18} strokeWidth={2.4} animated={false} /><span>Ajouter</span></button>
       </div>
 
+      {fixes.length > 0 && (
+        <section className="g liste-stock budget-liste">
+          <div className="budget-tete"><span className="lab">Payé ce mois</span><small>{payees} sur {fixes.length}</small></div>
+          <ul className="corvees">{fixes.map((p) => {
+            const ok = estPayee(p, mois);
+            return (
+              <li key={p.id} className={ok ? "fait" : ""}><div className="corvee">
+                <button type="button" className="coche" aria-pressed={ok} aria-label={`${p.nom} : ${ok ? "payé, toucher pour décocher" : "c'est payé"}`} onClick={() => { vibrer(ok ? 4 : 12); cocherCharge(p.id, mois, !ok); }}>{ok && <Coche />}</button>
+                <button type="button" className="stock-ligne" onClick={() => ouvrir(p.id)}><b>{p.nom}<small>{NOM_COMPTE[p.compte ?? "commun"]}</small></b><span className="compte">{chf(parMois(p, mois) ?? 0)}</span></button>
+              </div></li>
+            );
+          })}</ul>
+        </section>
+      )}
+
       <span className="lab budget-sous-titre">Chacun de son côté</span>
       <div className="budget-duo">
         {([proprio, autre(proprio)] as const).map((q) => (
@@ -343,7 +383,7 @@ function Chacun({ postes, b, mois, noms, proprio, ouvrir, qui, onRetour, onNouve
   const siens = vivants(postes, mois).filter((p) => p.qui === qui);
   const ligne = (p: Poste, signe: string) => (
     <li key={p.id}><button type="button" className="stock-ligne" onClick={() => ouvrir(p.id)}>
-      <b>{p.nom}{p.note && <small>{p.note}</small>}</b><span className="compte">{aRemplir(p, mois) ? "À remplir" : `${signe}${chf(parMois(p, mois) ?? 0)}`}</span>
+      <b>{p.nom}{(p.note || unSeulMois(p, mois)) && <small>{p.note || "ce mois seulement"}</small>}</b><span className="compte">{aRemplir(p, mois) ? "À remplir" : `${signe}${chf(parMois(p, mois) ?? 0)}`}</span>
     </button></li>
   );
   return (
@@ -354,7 +394,9 @@ function Chacun({ postes, b, mois, noms, proprio, ouvrir, qui, onRetour, onNouve
         <Chf c={b.reste[qui]} grand />
         <small>salaire − charges perso − virement au commun</small>
       </section>
-      <section className="g liste-stock budget-liste"><span className="lab">Ce qui entre</span><ul>{siens.filter((p) => p.sorte === "revenu").map((p) => ligne(p, ""))}</ul></section>
+      <section className="g liste-stock budget-liste"><span className="lab">Ce qui entre</span><ul>{siens.filter((p) => p.sorte === "revenu").map((p) => ligne(p, ""))}</ul>
+        <button type="button" className="bouton-texte gauche" onClick={() => onNouveau({ sorte: "revenu", qui, une: true })}>Ajouter une entrée ce mois-ci (13e salaire, extra…)</button>
+      </section>
       <section className="g liste-stock budget-liste"><span className="lab">{qui === proprio ? "Tes" : "Ses"} charges perso · {chf(b.perso[qui])}</span>
         <ul>{siens.filter((p) => p.sorte === "perso").sort((x, y) => (parMois(y, mois) ?? 0) - (parMois(x, mois) ?? 0)).map((p) => ligne(p, "− "))}</ul>
         <button type="button" className="bouton-texte gauche" onClick={() => onNouveau({ sorte: "perso", qui })}>Ajouter une charge perso</button>
@@ -388,16 +430,19 @@ function EntreNous({ depenses, categories, noms, proprio, onRetour, onDepense }:
 
 /* ---------- Comptes : les vrais soldes, et ce qui est mis de côté ---------- */
 
-function Comptes({ postes, b, mois, ouvrir, soldes, onSolde, onNouveau, onGroupe }: Vue & { soldes: Solde[]; onSolde: (c: CompteSolde) => void; onNouveau: (n: Nouveau) => void; onGroupe: (g: string) => void }) {
+function Comptes({ postes, mois, ouvrir, soldes, depenses, apayer, today, onSolde, onNouveau, onGroupe }: Vue & {
+  soldes: Solde[]; depenses: Depense[]; apayer: APayer[]; today: string; onSolde: (c: CompteSolde) => void; onNouveau: (n: Nouveau) => void; onGroupe: (g: string) => void;
+}) {
   const annuels = vivants(postes, mois).filter((p) => p.sorte === "foyer" && p.rythme === "an");
   const groupes = [...new Set(annuels.map((p) => p.groupe ?? ""))].sort();
-  const carte = (compte: CompteSolde, nom: string, plus: number) => {
-    const s = dernierSolde(soldes, compte);
+  // Chaque compte : le solde estimé aujourd'hui (depuis le dernier solde noté), puis le vrai chiffre noté.
+  const carte = (compte: CompteSolde, nom: string) => {
+    const s = dernierSolde(soldes, compte), e = soldeEstime(compte, soldes, postes, depenses, apayer, today);
+    const ecart = e && s ? e.c - s.c : 0;
     return (
       <section className="g budget-compte">
-        <div className="budget-tete"><b>{nom}</b>{s ? <Chf c={s.c} /> : <span className="budget-vide">Pas encore noté</span>}</div>
-        {plus > 0 && <span className="budget-plus">+ {chf(plus)} ce mois</span>}
-        {s && <small>Noté le {jourLong(s.jour)}{plus > 0 ? ` · après ${nomMois(mois).toLowerCase()} : environ ${chf(s.c + plus)}` : ""}</small>}
+        <div className="budget-tete"><b>{nom}</b>{e ? <span className="budget-estime"><small>environ</small> <Chf c={e.c} /></span> : <span className="budget-vide">Pas encore noté</span>}</div>
+        {s && <small>Noté {chf(s.c)} le {jourLong(s.jour)}{ecart !== 0 ? ` · ${ecart > 0 ? "+" : "−"} ${chf(Math.abs(ecart))} depuis, d'après ce qui est noté dans Budget` : ""}</small>}
         {compte === "facture" && bulles(postes, mois).some((x) => x.compte === "facture") && <div className="budget-puces">{bulles(postes, mois).filter((x) => x.compte === "facture").map((x) => {
           const seul = x.postes.length === 1 && !x.postes[0].groupe ? x.postes[0] : null;
           return <button key={x.cle} type="button" onClick={() => { vibrer(4); if (seul) ouvrir(seul.id); else onGroupe(x.nom); }}>{x.nom} {chf(x.c)}</button>;
@@ -408,9 +453,10 @@ function Comptes({ postes, b, mois, ouvrir, soldes, onSolde, onNouveau, onGroupe
   };
   return (
     <>
-      <p className="phrase">Les vrais soldes, notés par vous. Echo ajoute ce que le mois met de côté.</p>
-      {carte("epargne", "Épargne", b.epargne)}
-      {carte("facture", "Compte facture", b.parCompte.facture)}
+      <p className="phrase">Echo estime chaque solde à partir du dernier chiffre noté : les virements et les charges fixes passent le 25, puis les dépenses, les factures payées et les charges à l'année à leur date. Notez le vrai solde de temps en temps pour le recaler.</p>
+      {carte("commun", "Compte commun")}
+      {carte("epargne", "Épargne")}
+      {carte("facture", "Compte facture")}
       {groupes.map((g) => {
         const lignes = annuels.filter((p) => (p.groupe ?? "") === g);
         const an = lignes.reduce((s, p) => s + (valeurDe(p, mois) ?? 0), 0), parM = lignes.reduce((s, p) => s + (parMois(p, mois) ?? 0), 0);
@@ -519,8 +565,8 @@ export function PageBudget({ noms, proprio, now }: ContexteModule) {
       {/* key : la partie se redessine au changement de mois (le lot « Mouvement » la fait alors glisser du bon côté).
           Un Fragment, pour que ses blocs restent des enfants directs de la page (l'arrivée en cascade). Les feuilles restent en dehors. */}
       <Fragment key={mois}>
-      {partie === "charges" ? <Charges {...vue} onChacun={setChacun} onNouveau={setNouveau} onGroupe={setGroupe} />
-        : partie === "comptes" ? <Comptes {...vue} soldes={soldes} onSolde={setSolde} onNouveau={setNouveau} onGroupe={setGroupe} />
+      {partie === "charges" ? <Charges {...vue} today={today} onChacun={setChacun} onNouveau={setNouveau} onGroupe={setGroupe} />
+        : partie === "comptes" ? <Comptes {...vue} soldes={soldes} depenses={depenses} apayer={apayer} today={today} onSolde={setSolde} onNouveau={setNouveau} onGroupe={setGroupe} />
         : <Mois {...vue} depenses={depenses} categories={categories} apayer={apayer} today={today} onChacun={setChacun} onPartie={(p) => poserReglage("budgetPartie", p)} onPoint={() => setPoint(true)} onEnveloppe={setEnveloppe} onDepense={setFeuilleDep} />}
       </Fragment>
       {feuilles}

@@ -54,10 +54,17 @@ export interface Valeur { des: string; c: number; une?: boolean; quand: number; 
 // rythme « an » : le montant est celui de l'année, le mois en met un douzième de côté. groupe : plusieurs postes montrés ensemble (« Véhicules »).
 // cat : la catégorie de dépenses que ce poste finance (une enveloppe : « Courses »). fin : le poste s'arrête à partir de ce mois.
 // echeance : pour un poste à l'année, quand la facture tombe (MM-JJ), si on le sait.
+// fins : pour une enveloppe (ou la part du plaisir), ce qui a été choisi à la fin d'un mois pour son reste (clé : le mois fini).
+// payes : pour une charge du foyer, le jour où elle a été cochée « payée », par mois.
 export interface Poste {
   id: string; nom: string; sorte: Sorte; qui?: Personne; compte?: Compte; rythme: Rythme;
   groupe?: string; cat?: string; note?: string; echeance?: string; valeurs: Valeur[]; fin?: string; cree: number;
+  fins?: Record<string, Fin>; payes?: Record<string, string>;
 }
+// Le reste d'une enveloppe à la fin du mois, choisi par vous deux : à l'épargne, ou reporté sur le mois suivant.
+// c : le montant (négatif pour un dépassement : pris sur l'épargne, ou sur le budget du mois suivant).
+export type ChoixFin = "epargne" | "report";
+export interface Fin { choix: ChoixFin; c: number; quand: number; par?: Personne }
 export const PART_PLAISIR = "part-plaisir";
 
 // La valeur d'un poste pour un mois : la dernière qui vaut à partir d'un mois passé ou de celui-ci ; une valeur « une seule fois » pour ce mois
@@ -179,12 +186,42 @@ export function enveloppes(postes: Poste[], depenses: Depense[], mois: string, c
   for (const p of postes) {
     const c = p.sorte === "foyer" && p.cat ? parMois(p, mois) : null;
     if (c === null || liste.some((e) => e.cat === p.cat)) continue;
-    liste.push({ cat: p.cat!, nom: p.nom, budget: c, depense: par(p.cat!), reste: c - par(p.cat!) });
+    const budget = c + reportVers(postes, p.cat!, mois); // un dépassement repris peut passer sous zéro : il n'est pas oublié
+    liste.push({ cat: p.cat!, nom: p.nom, budget, depense: par(p.cat!), reste: budget - par(p.cat!) });
   }
-  if (!liste.some((e) => e.cat === "plaisir")) liste.push({ cat: "plaisir", nom: "Plaisir", budget: b.plaisir, depense: par("plaisir"), reste: b.plaisir - par("plaisir") });
+  if (!liste.some((e) => e.cat === "plaisir")) {
+    const budget = b.plaisir + reportVers(postes, "plaisir", mois);
+    liste.push({ cat: "plaisir", nom: "Plaisir", budget, depense: par("plaisir"), reste: budget - par("plaisir") });
+  }
   const noms = new Map(toutesCategories(categories).map((k) => [k.id, k.nom]));
   for (const cat of new Set(ds.map((d) => d.cat))) {
     if (!liste.some((e) => e.cat === cat)) liste.push({ cat, nom: noms.get(cat) ?? cat, budget: 0, depense: par(cat), reste: -par(cat), sansBudget: true });
+  }
+  return liste;
+}
+
+/* ---------- La fin du mois : le reste des enveloppes, choisi par vous deux ---------- */
+
+// La ligne qui porte le choix d'une enveloppe : sa charge du foyer, ou la part du plaisir pour le Plaisir sans charge.
+export function porteur(postes: Poste[], cat: string, mois: string): Poste | undefined {
+  return postes.find((p) => p.sorte === "foyer" && p.cat === cat && parMois(p, mois) !== null)
+    ?? (cat === "plaisir" ? postes.find((p) => p.id === PART_PLAISIR) : undefined);
+}
+// Ce que le mois d'avant a reporté sur ce mois pour cette enveloppe (positif : en plus ; négatif : le dépassement à rattraper).
+export function reportVers(postes: Poste[], cat: string, mois: string): number {
+  const fini = plusMoisB(mois, -1), f = porteur(postes, cat, fini)?.fins?.[fini];
+  return f?.choix === "report" ? f.c : 0;
+}
+// Les enveloppes du mois d'avant dont le reste attend votre choix (rien le premier mois du budget ni pour une catégorie sans budget).
+export interface AChoisir { cat: string; nom: string; poste: string; reste: number }
+export function finsAChoisir(postes: Poste[], depenses: Depense[], mois: string, categories: Categorie[] = []): AChoisir[] {
+  const fini = plusMoisB(mois, -1), debut = debutBudget(postes);
+  if (!debut || bornes(fini).du < debut) return [];
+  const liste: AChoisir[] = [];
+  for (const e of enveloppes(postes, depenses, fini, categories)) {
+    const p = porteur(postes, e.cat, fini);
+    if (e.sansBudget || e.reste === 0 || (e.budget <= 0 && e.depense <= 0) || !p || p.fins?.[fini]) continue;
+    liste.push({ cat: e.cat, nom: e.nom, poste: p.id, reste: e.reste });
   }
   return liste;
 }
@@ -264,10 +301,68 @@ export function matinBudget(apayer: APayer[], postes: Poste[], jour: string, dem
 
 /* ---------- Les comptes : les vrais soldes, notés à la main ---------- */
 
-export type CompteSolde = "epargne" | "facture";
+export type CompteSolde = "epargne" | "facture" | "commun";
+export const COMPTES_SOLDE: CompteSolde[] = ["commun", "facture", "epargne"];
 export interface Solde { id: string; compte: CompteSolde; c: number; jour: string; cree: number }
 export function dernierSolde(soldes: Solde[], compte: CompteSolde): Solde | null {
   return soldes.filter((s) => s.compte === compte).sort((a, b) => b.jour.localeCompare(a.jour) || b.cree - a.cree)[0] ?? null;
+}
+
+// Les charges fixes du foyer d'un mois (pas les enveloppes, qui restent sur le compte jusqu'à la dépense), payées par un compte.
+// Une charge est comptée comme sortie quand elle est cochée « payée », ou de toute façon une fois son mois passé.
+export const chargesFixes = (postes: Poste[], mois: string, compte: Compte) =>
+  postes.filter((p) => p.sorte === "foyer" && !p.cat && p.rythme === "mois" && (p.compte ?? "commun") === compte && (parMois(p, mois) ?? 0) > 0);
+export const estPayee = (p: Poste, mois: string) => !!p.payes?.[mois];
+
+// Le solde d'un compte aujourd'hui, estimé à partir du dernier solde noté et de ce qu'Echo sait depuis :
+// au début de chaque mois (le 25), les virements vers le commun, puis vers le compte facture et l'épargne ; les charges fixes ;
+// les dépenses du compte commun ; les factures payées par ce compte ; une charge à l'année du compte facture le jour où elle tombe.
+// null : aucun solde noté pour ce compte.
+export interface Estime { c: number; note: Solde }
+export function soldeEstime(compte: CompteSolde, soldes: Solde[], postes: Poste[], depenses: Depense[], apayer: APayer[], today: string): Estime | null {
+  const note = dernierSolde(soldes, compte);
+  if (!note) return null;
+  let c = note.c;
+  const apres = (j: string) => j > note.jour && j <= today, courant = moisDe(today);
+  // Le jour où une charge fixe sort : celui où elle a été cochée, sinon le début de son mois une fois le mois passé.
+  const sortie = (p: Poste, m: string) => p.payes?.[m] ?? (m < courant ? bornes(m).du : null);
+  // Les mois commencés après le solde noté (le mois du solde : ses virements sont déjà dans le chiffre noté).
+  for (let m = plusMoisB(moisDe(note.jour), 1); bornes(m).du <= today; m = plusMoisB(m, 1)) {
+    const b = bilan(postes, m);
+    if (compte === "commun") c += b.entree - b.parCompte.facture - b.epargne;
+    else if (compte === "facture") c += b.parCompte.facture;
+    else c += b.epargne;
+  }
+  // Les restes d'enveloppes envoyés à l'épargne (ou un dépassement pris dessus), le jour du choix.
+  if (compte !== "facture") {
+    for (const p of postes) for (const f of Object.values(p.fins ?? {})) {
+      if (f.choix === "epargne" && apres(iso(new Date(f.quand)))) c += compte === "epargne" ? f.c : -f.c;
+    }
+  }
+  // Les charges fixes sorties après le solde noté (une charge du mois du solde, pas cochée, est supposée déjà dans le chiffre noté).
+  if (compte !== "epargne") {
+    for (let m = moisDe(note.jour); bornes(m).du <= today; m = plusMoisB(m, 1)) {
+      for (const p of chargesFixes(postes, m, compte)) { const j = sortie(p, m); if (j && apres(j)) c -= parMois(p, m) ?? 0; }
+    }
+  }
+  if (compte === "commun") {
+    c -= somme(depenses.filter((d) => d.qui === "commun" && apres(d.jour)));
+    // « C'est rendu » dans Entre nous : le commun a remboursé ce que l'un de vous avait avancé.
+    c -= somme(depenses.filter((d) => d.qui !== "commun" && d.rembourse && apres(d.rembourse)));
+  }
+  // Les factures de « À payer » payées depuis, par ce compte (une facture sans compte choisi n'est comptée nulle part).
+  c -= apayer.filter((l) => l.paye && apres(l.paye) && l.compte === compte).reduce((x, l) => x + l.c, 0);
+  // Les charges à l'année de ce compte, le jour où elles tombent (sauf si la même facture, même jour et même montant, est déjà dans À payer).
+  // Une charge à l'année sans date n'est pas retirée : sa date se note dans la charge.
+  if (compte !== "epargne") {
+    for (const p of postes.filter((x) => x.sorte === "foyer" && x.rythme === "an" && (x.compte ?? "commun") === compte && x.echeance)) {
+      for (let an = Number(note.jour.slice(0, 4)); an <= Number(today.slice(0, 4)); an++) {
+        const jour = `${an}-${p.echeance}`, montant = valeurDe(p, moisDe(jour)) ?? 0;
+        if (apres(jour) && !apayer.some((l) => l.echeance === jour && l.c === montant)) c -= montant;
+      }
+    }
+  }
+  return { c, note };
 }
 
 /* ---------- À payer : les factures que le module Maison (Papiers) passe au Budget ---------- */
@@ -381,7 +476,8 @@ export function alertesBudget(postes: Poste[], depenses: Depense[], categories: 
       const envs = enveloppes(postes, ds, fini, categories).filter((e) => !e.sansBudget && (e.budget > 0 || e.depense > 0));
       const depassees = envs.filter((e) => e.reste < 0);
       const total = somme(duMois(ds, fini));
-      alertes.push({ cle: `point:${fini}`, texte: `${nomMois(fini)} est fini : ${chf(total)} dépensés, ${!envs.length ? "le point est dans Budget" : !depassees.length ? "toutes les enveloppes ont tenu" : depassees.map((e) => `${e.nom} dépassé de ${chf(-e.reste)}`).join(", ")}.` });
+      const choix = finsAChoisir(postes, ds, mois, categories).length ? " Le reste des enveloppes attend votre choix dans Budget." : "";
+      alertes.push({ cle: `point:${fini}`, texte: `${nomMois(fini)} est fini : ${chf(total)} dépensés, ${!envs.length ? "le point est dans Budget" : !depassees.length ? "toutes les enveloppes ont tenu" : depassees.map((e) => `${e.nom} dépassé de ${chf(-e.reste)}`).join(", ")}.${choix}` });
     }
     for (const c of enveloppesTropPetites(postes, ds, mois, categories).slice(0, 1)) {
       alertes.push({ cle: `conseil:${mois}:${c.cat}`, texte: `${c.nom} dépassé 3 mois de suite (${chf(c.moyenne)} de plus en moyenne) : passer son budget à ${chf(c.propose)} ? C'est dans Budget, en touchant l'enveloppe.` });
@@ -467,7 +563,21 @@ export function nettoyerPoste(x: unknown): Poste | null {
     rythme: o.rythme === "an" ? "an" : "mois", ...(txt(o.groupe, 40).trim() ? { groupe: txt(o.groupe, 40).trim() } : {}), ...(txt(o.cat, 40) ? { cat: txt(o.cat, 40) } : {}),
     ...(txt(o.note, 200) ? { note: txt(o.note, 200) } : {}), ...(/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(echeance) ? { echeance } : {}),
     valeurs, ...(MOIS_ISO.test(fin) ? { fin } : {}), cree: nb(o.cree) ?? Date.now(),
+    ...nettoyerFins(o.fins), ...nettoyerPayes(o.payes),
   };
+}
+function nettoyerPayes(x: unknown): { payes?: Record<string, string> } {
+  const payes = Object.fromEntries(Object.entries(obj(x)).filter(([m, j]) => MOIS_ISO.test(m) && typeof j === "string" && JOUR_ISO.test(j)).slice(-36)) as Record<string, string>;
+  return Object.keys(payes).length ? { payes } : {};
+}
+function nettoyerFins(x: unknown): { fins?: Record<string, Fin> } {
+  const fins: Record<string, Fin> = {};
+  for (const [mois, brut] of Object.entries(obj(x)).slice(-36)) {
+    const f = obj(brut), c = nb(f.c);
+    if (!MOIS_ISO.test(mois) || (f.choix !== "epargne" && f.choix !== "report") || c === null || !Number.isInteger(c) || Math.abs(c) > MAX) continue;
+    fins[mois] = { choix: f.choix, c, quand: nb(f.quand) ?? 0, ...(personne(f.par) ? { par: f.par } : {}) };
+  }
+  return Object.keys(fins).length ? { fins } : {};
 }
 export function nettoyerDepense(x: unknown): Depense | null {
   const o = obj(x), id = txt(o.id, 80), jour = txt(o.jour, 10), c = centimes(o.c);
@@ -482,8 +592,9 @@ export function nettoyerCategorie(x: unknown): Categorie | null {
 }
 export function nettoyerSolde(x: unknown): Solde | null {
   const o = obj(x), id = txt(o.id, 80), jour = txt(o.jour, 10), c = centimes(o.c);
-  if (!id || !JOUR_ISO.test(jour) || c === null || (o.compte !== "epargne" && o.compte !== "facture")) return null;
-  return { id, compte: o.compte, c, jour, cree: nb(o.cree) ?? Date.now() };
+  const compte = COMPTES_SOLDE.find((k) => k === o.compte);
+  if (!id || !JOUR_ISO.test(jour) || c === null || !compte) return null;
+  return { id, compte, c, jour, cree: nb(o.cree) ?? Date.now() };
 }
 export function nettoyerAPayer(x: unknown): APayer | null {
   const o = obj(x), id = txt(o.id, 80), titre = txt(o.titre, 80).trim(), echeance = txt(o.echeance, 10), c = centimes(o.c), paye = txt(o.paye, 10);

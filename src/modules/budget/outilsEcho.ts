@@ -5,7 +5,7 @@ import type { Personne } from "../../lib/types";
 import { ajouterDepense } from "./actions";
 import {
   avecTickets, avancee, bilan, chf, cleCategorie, debutBudget, dernierSolde, duA, duMois, enveloppes, jourLong, moisDe, nomMois, periode, plusMoisB, pointDuMois, posteRempli, resteAPayer, toutesCategories,
-  type Categorie, type Enveloppe, type Payeur,
+  soldeEstime, type Categorie, type CompteSolde, type Enveloppe, type Payeur,
 } from "./donnees";
 
 // Ce que l'assistant Echo peut faire dans le Budget (décrit dans supabase/functions/_shared/echo-outils.ts).
@@ -38,7 +38,11 @@ async function voirBudget(_e: Record<string, unknown>, ctx: ContexteEcho) {
   if (!postes.some(posteRempli)) return { erreur: PAS_COMMENCE };
   const today = auJour(0, ctx.now), mois = moisDe(today), b = bilan(postes, mois), du = duA(depenses);
   const cats = new Map(categories.map((c) => [c.id, c.nom]));
-  const solde = (compte: "epargne" | "facture") => { const s = dernierSolde(soldes, compte); return s ? `${fr(s.c)} (noté le ${jourLong(s.jour)})` : "pas noté"; };
+  // Le solde estimé aujourd'hui (depuis le dernier noté), et le dernier chiffre noté.
+  const solde = (compte: CompteSolde) => {
+    const s = dernierSolde(soldes, compte), e = soldeEstime(compte, soldes, postes, depenses, apayer, today);
+    return s && e ? `environ ${fr(e.c)} aujourd'hui (estimé ; ${fr(s.c)} noté le ${jourLong(s.jour)})` : "pas noté";
+  };
   return {
     mois: `${nomMois(mois)} (${periode(mois)})`, joursQuiRestent: avancee(mois, today).restants,
     resteAChacun: parPersonne(ctx, b.reste),
@@ -46,7 +50,7 @@ async function voirBudget(_e: Record<string, unknown>, ctx: ContexteEcho) {
     enveloppes: enveloppes(postes, depenses, mois, categories).filter((e) => e.budget > 0 || e.depense > 0).map(enveloppePourEcho),
     aPayer: resteAPayer(apayer).slice(0, 30).map((l) => ({ titre: l.titre, montant: fr(l.c), pourLe: l.echeance, ...(l.echeance < today ? { enRetard: true } : {}) })),
     ...(du.moi + du.elle > 0 ? { leCompteCommunDoit: parPersonne(ctx, du, true) } : {}),
-    comptes: { epargne: solde("epargne"), facture: solde("facture") },
+    comptes: { commun: solde("commun"), epargne: solde("epargne"), facture: solde("facture") },
     categories: categories.map((c) => c.nom),
     dernieresDepenses: duMois(depenses, mois).slice(0, 12).map((d) => ({ jour: d.jour, quoi: d.quoi || cats.get(d.cat) || "Dépense", montant: fr(d.c), categorie: cats.get(d.cat) ?? d.cat, payePar: d.qui === "commun" ? "compte commun" : prenoms(ctx)[d.qui] })),
   };

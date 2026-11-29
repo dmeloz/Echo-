@@ -138,7 +138,8 @@ export function FeuilleChanger({ poste, postes, mois, noms, proprio, onFermer }:
 /* ---------- Une nouvelle charge ---------- */
 
 // cat : une enveloppe (une catégorie de dépenses qui reçoit un budget) ; nom : le nom proposé.
-export interface Nouveau { sorte: Sorte; qui?: Personne; groupe?: string; cat?: string; nom?: string }
+// une : une entrée de ce mois seulement (13e salaire, extra), qui s'arrête le mois suivant.
+export interface Nouveau { sorte: Sorte; qui?: Personne; groupe?: string; cat?: string; nom?: string; une?: boolean }
 export function FeuillePoste({ nouveau, mois, proprio, onFermer }: { nouveau: Nouveau; mois: string; proprio: Personne; onFermer: () => void }) {
   const [nom, setNom] = useState(nouveau.nom ?? "");
   const [texte, setTexte] = useState("");
@@ -146,18 +147,20 @@ export function FeuillePoste({ nouveau, mois, proprio, onFermer }: { nouveau: No
   const [compte, setCompte] = useState<Compte>(nouveau.groupe ? "facture" : "commun");
   const c = lireMontant(texte);
   const pret = !!nom.trim() && c !== null;
-  const titre = nouveau.cat ? `Un budget pour ${nouveau.nom ?? "cette catégorie"}` : nouveau.sorte === "foyer" ? "Nouvelle charge du foyer" : nouveau.sorte === "perso" ? "Nouvelle charge perso" : "Nouvelle ligne";
+  const titre = nouveau.une ? "Une entrée ce mois-ci" : nouveau.cat ? `Un budget pour ${nouveau.nom ?? "cette catégorie"}` : nouveau.sorte === "foyer" ? "Nouvelle charge du foyer" : nouveau.sorte === "perso" ? "Nouvelle charge perso" : "Nouvelle ligne";
   return (
-    <Feuille titre={titre} onFermer={onFermer} onValider={async () => { if (!pret) return; if (await ajouterPoste({ ...nouveau, nom, c: c!, des: mois, rythme, compte, par: proprio })) onFermer(); }}>
-      <ChampMontant id="b-nv-montant" valeur={texte} onChange={setTexte} unite={rythme === "an" ? "CHF par an" : "CHF par mois"} />
+    <Feuille titre={titre} onFermer={onFermer} onValider={async () => { if (!pret) return; if (await ajouterPoste({ ...nouveau, nom, c: c!, des: mois, rythme: nouveau.une ? "mois" : rythme, compte, par: proprio, ...(nouveau.une ? { fin: plusMoisB(mois, 1) } : {}) })) onFermer(); }}>
+      <ChampMontant id="b-nv-montant" valeur={texte} onChange={setTexte} unite={nouveau.une ? "CHF" : rythme === "an" ? "CHF par an" : "CHF par mois"} />
       <div className="champ"><label htmlFor="b-nv-nom">C'est quoi</label>
         <input id="b-nv-nom" className="saisie" maxLength={60} enterKeyHint="done" value={nom} onChange={(e) => setNom(e.target.value)} autoFocus /></div>
-      <div className="champ"><span className="lab">Ça revient</span>
-        <div className="puces" role="group" aria-label="Le rythme">
-          {([["mois", "Chaque mois"], ["an", "Une fois par an"]] as const).map(([id, n]) => <button key={id} type="button" className="puce" aria-pressed={rythme === id} onClick={() => setRythme(id)}>{n}</button>)}
+      {nouveau.une ? <p className="aide-champ">Compté seulement en {nomMois(mois).toLowerCase()} : ce qui te reste ce mois-ci monte d'autant.</p> : (
+        <div className="champ"><span className="lab">Ça revient</span>
+          <div className="puces" role="group" aria-label="Le rythme">
+            {([["mois", "Chaque mois"], ["an", "Une fois par an"]] as const).map(([id, n]) => <button key={id} type="button" className="puce" aria-pressed={rythme === id} onClick={() => setRythme(id)}>{n}</button>)}
+          </div>
+          {rythme === "an" && <p className="aide-champ">Echo met un douzième de côté chaque mois.</p>}
         </div>
-        {rythme === "an" && <p className="aide-champ">Echo met un douzième de côté chaque mois.</p>}
-      </div>
+      )}
       {nouveau.sorte === "foyer" && (
         <div className="champ"><span className="lab">Payé par</span>
           <div className="puces" role="group" aria-label="Le compte qui paie">
@@ -250,7 +253,7 @@ export function FeuilleSolde({ compte, onFermer }: { compte: CompteSolde; onFerm
   const [texte, setTexte] = useState("");
   const c = lireMontant(texte);
   return (
-    <Feuille titre={compte === "epargne" ? "Le solde de l'épargne" : "Le solde du compte facture"} onFermer={onFermer} onValider={async () => { if (c === null) return; await noterSolde(compte, c); onFermer(); }}>
+    <Feuille titre={compte === "epargne" ? "Le solde de l'épargne" : compte === "commun" ? "Le solde du compte commun" : "Le solde du compte facture"} onFermer={onFermer} onValider={async () => { if (c === null) return; await noterSolde(compte, c); onFermer(); }}>
       <ChampMontant id="b-solde" valeur={texte} onChange={setTexte} focus />
       <p className="aide-champ centre">Le chiffre que tu vois dans ta banque aujourd'hui.</p>
       <Pied onFermer={onFermer} libelle="Noter" pret={c !== null} />

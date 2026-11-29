@@ -4,7 +4,7 @@ import { auJour, nouvelId, sansAccents } from "../../lib/dates";
 import type { Personne } from "../../lib/types";
 import {
   CATS_BASE, DEPART, avances, changer, chf, cleCategorie, ecrire, estTicket, somme, moisDe, nettoyerAPayer, proposerVirements, valeurDe,
-  type APayer, type Categorie, type Changement, type Compte, type CompteSolde, type Depense, type Payeur, type Poste, type Rythme, type Solde, type Sorte,
+  type APayer, type Categorie, type Changement, type ChoixFin, type Compte, type CompteSolde, type Depense, type Payeur, type Poste, type Rythme, type Solde, type Sorte,
 } from "./donnees";
 
 // Les gestes du module Budget sur ses propres tables. Tout ce qui change montre « Annuler ».
@@ -31,7 +31,7 @@ export async function commencer(now = new Date()): Promise<number> {
 
 /* ---------- Les postes ---------- */
 
-export interface NouveauPoste { nom: string; sorte: Sorte; qui?: Personne; compte?: Compte; rythme?: Rythme; groupe?: string; cat?: string; c: number; des: string; par?: Personne }
+export interface NouveauPoste { nom: string; sorte: Sorte; qui?: Personne; compte?: Compte; rythme?: Rythme; groupe?: string; cat?: string; c: number; des: string; par?: Personne; fin?: string }
 // Ajouter une charge (ou un revenu). Le même nom, au même endroit, n'est pas doublé. Rend le poste, ou null.
 export async function ajouterPoste(n: NouveauPoste): Promise<Poste | null> {
   const nom = propre(n.nom, 60);
@@ -44,11 +44,11 @@ export async function ajouterPoste(n: NouveauPoste): Promise<Poste | null> {
     toast(`${deja.nom} : sert maintenant de budget à cette catégorie`, annuler(() => db.budget_postes.update(deja.id, { cat: undefined })));
     return { ...deja, cat: n.cat };
   }
-  if (deja) { toast("C'est déjà dans la liste"); return null; }
+  if (deja && !n.fin) { toast("C'est déjà dans la liste"); return null; } // une entrée d'un seul mois peut porter le nom d'une autre
   const quand = Date.now();
   const p: Poste = {
     id: nouvelId(), nom: nom[0].toUpperCase() + nom.slice(1), sorte: n.sorte, ...(n.qui && n.sorte !== "foyer" ? { qui: n.qui } : {}), ...(n.sorte === "foyer" ? { compte: n.compte ?? "commun" } : {}),
-    rythme: n.rythme ?? "mois", ...(n.groupe ? { groupe: propre(n.groupe, 40) } : {}), ...(n.cat && n.sorte === "foyer" ? { cat: n.cat } : {}), valeurs: [{ des: n.des, c: n.c, quand, ...(n.par ? { par: n.par } : {}) }], cree: quand,
+    rythme: n.rythme ?? "mois", ...(n.groupe ? { groupe: propre(n.groupe, 40) } : {}), ...(n.cat && n.sorte === "foyer" ? { cat: n.cat } : {}), ...(n.fin && n.fin > n.des ? { fin: n.fin } : {}), valeurs: [{ des: n.des, c: n.c, quand, ...(n.par ? { par: n.par } : {}) }], cree: quand,
   };
   await db.budget_postes.add(p);
   toast(`${p.nom} : ajouté`, annuler(() => db.budget_postes.delete(p.id)));
@@ -189,6 +189,40 @@ export async function ajouterCategorie(nom: string): Promise<Categorie | null> {
 }
 
 /* ---------- Les soldes notés ---------- */
+
+/* ---------- La fin du mois et les charges cochées ---------- */
+
+// Le reste d'une enveloppe du mois fini : à l'épargne, ou reporté sur le mois suivant. Rechoisir remplace ; « Annuler » remet l'état d'avant
+// si personne n'a rechoisi entre-temps.
+export async function choisirFin(posteId: string, fini: string, choix: ChoixFin, c: number, par?: Personne): Promise<boolean> {
+  const avant = await db.budget_postes.get(posteId);
+  if (!avant || !Number.isInteger(c)) return false;
+  const f = { choix, c, quand: Date.now(), ...(par ? { par } : {}) };
+  await db.budget_postes.update(posteId, { fins: { ...avant.fins, [fini]: f } });
+  toast(choix === "epargne" ? `${avant.nom} : ${c >= 0 ? "le reste va à l'épargne" : "le dépassement est pris sur l'épargne"}` : `${avant.nom} : ${c >= 0 ? "le reste passe au mois suivant" : "le dépassement est repris le mois suivant"}`, annuler(async () => {
+    const la = await db.budget_postes.get(posteId);
+    if (la?.fins?.[fini]?.quand !== f.quand) return;
+    const { [fini]: _parti, ...reste } = la.fins;
+    await db.budget_postes.update(posteId, { fins: Object.keys(reste).length ? reste : undefined });
+  }));
+  return true;
+}
+// Cocher (ou décocher) une charge fixe du foyer comme payée ce mois-ci.
+export async function cocherCharge(posteId: string, mois: string, payee: boolean, now = new Date()): Promise<void> {
+  const avant = await db.budget_postes.get(posteId);
+  if (!avant || !!avant.payes?.[mois] === payee) return;
+  const { [mois]: _ancien, ...autres } = avant.payes ?? {};
+  const payes = payee ? { ...autres, [mois]: auJour(0, now) } : autres;
+  await db.budget_postes.update(posteId, { payes: Object.keys(payes).length ? payes : undefined });
+  if (payee) toast(`${avant.nom} : payé`, annuler(async () => {
+    const la = await db.budget_postes.get(posteId);
+    if (!la || la.payes?.[mois] !== payes[mois]) return;
+    const { [mois]: _coche, ...reste } = la.payes ?? {}; // seulement ce mois : une coche d'un autre mois arrivée entre-temps reste
+    await db.budget_postes.update(posteId, { payes: Object.keys(reste).length ? reste : undefined });
+  }));
+}
+
+/* ---------- Les soldes ---------- */
 
 export async function noterSolde(compte: CompteSolde, c: number, now = new Date()): Promise<Solde> {
   const s: Solde = { id: nouvelId(), compte, c, jour: auJour(0, now), cree: Date.now() };
