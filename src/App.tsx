@@ -17,6 +17,8 @@ import { premierLancement, viderVieilleCorbeille, viderVieuxJournal } from "./da
 import { baseOuverte, db, garderLesDonnees } from "./data/db";
 import { initialeDe, poserReglage, useMaintenant, useNoms, useProfil, useReglage, useTaches } from "./data/hooks";
 import { Bienvenue } from "./components/Bienvenue";
+import { NouveauDepart } from "./components/NouveauDepart";
+import { departAFaire } from "./lib/depart";
 import { Connexion, InvitationSafari } from "./components/Connexion";
 import { codeDuLien, dansSafariIos, oublierInvitation, useInvitation } from "./lib/invitation";
 import { confirmer } from "./lib/messages";
@@ -55,6 +57,8 @@ export default function App() {
   // Dans un foyer, le rond de l'autre n'apparaît qu'une fois qu'il a rejoint.
   const autreLa = !etatFoyer?.foyer || etatFoyer.membres.some((m) => m.place === autre(proprio));
   const aProposer = !!etatFoyer && !etatFoyer.foyer && !etatFoyer.proposee;
+  // Le « Nouveau départ » : une fois par téléphone, après le premier lancement (src/lib/depart.ts).
+  const depart = departAFaire(useLiveQuery(async () => (await db.reglages.get("depart"))?.valeur ?? null, []));
   const [relier, setRelier] = useState(false);
   // Ouvert par un lien d'invitation : on vérifie une fois que ce téléphone n'est pas déjà dans le foyer.
   const invitation = useInvitation();
@@ -201,6 +205,9 @@ export default function App() {
       <FeuilleTache {...feuille} noms={noms} proprio={proprio} onFermer={() => setFeuille((f) => ({ ...f, ouverte: false }))} />
       <MiseAJour />
       {!accueilSafari && bienvenue && <Bienvenue noms={noms} proprio={proprioBrut} codeRecu={codeRecu} onFini={() => setGuideFerme(true)} />}
+      {!accueilSafari && !bienvenue && proprioBrut && baseOk && depart && !(relier || (guideVu && aProposer) || codeRecu) && (
+        <NouveauDepart noms={noms} proprio={proprioBrut} actifs={actifs} now={now} onRelier={() => setRelier(true)} onFini={() => aller("aujourdhui")} />
+      )}
       {!accueilSafari && !bienvenue && proprioBrut && (relier || (guideVu && aProposer) || codeRecu) && (
         <Connexion key={codeRecu ?? ""} prenom={noms[proprioBrut]} proprio={proprioBrut} rejoindreSeulement={!!etatFoyer?.foyer} demanderPrenom codeRecu={codeRecu} onFini={() => { setRelier(false); poserReglage("connexionProposee", true); }}
           onPlusTard={() => { setRelier(false); poserReglage("connexionProposee", true); }} />
