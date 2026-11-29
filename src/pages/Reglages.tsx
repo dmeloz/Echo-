@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { confirmer, echecEcriture, quandFait } from "../lib/messages";
-import { Bell, Calendar, CalendarDays, ChevronLeft, ChevronRight, HardDrive, House, LayoutGrid, ShoppingBasket, SlidersHorizontal, Sparkles, Users, Wallet } from "pulsoicon-react";
+import { Bell, Calendar, CalendarDays, ChevronLeft, ChevronRight, HardDrive, House, LayoutGrid, RefreshCw, ShoppingBasket, SlidersHorizontal, Sparkles, Users, Wallet } from "pulsoicon-react";
 import { toast } from "sonner";
 import { autre, type Noms, type Personne, type Tache } from "../lib/types";
 import { effacerExemples, remettre, remettreExemples, toutEffacer } from "../data/actions";
@@ -16,7 +16,7 @@ import { estConnecte, inviter, type Foyer, type Membre } from "../sync/moteur";
 import { MODULES, basculerModule } from "../modules/registre";
 import { exporter, importer } from "../data/sauvegarde";
 import { RAPPELS_DEFAUT, reglerRappels, type Rappels } from "../data/rappels";
-import { VERSION, chercher, installer, useMiseAJour } from "../data/miseAJour";
+import { VERSION, mettreAJour, useMiseAJour } from "../data/miseAJour";
 import type { Manque } from "../lib/echo/outils";
 import { oublier, retenir, type Refus } from "../lib/echo/memoire";
 import { MAX_SOUVENIR, MAX_SOUVENIRS } from "../../supabase/functions/_shared/echo-outils";
@@ -60,6 +60,38 @@ export function Reglages(props: { taches: Tache[]; noms: Noms; masques: string[]
   );
 }
 
+// « Mettre à jour Echo » : un toucher va chercher la nouvelle version, l'installe et recharge l'app.
+// Juste sous les thèmes du sommaire, pour ne plus avoir à fermer et rouvrir Echo quand une version vient d'être mise en ligne.
+function LigneMiseAJour() {
+  const maj = useMiseAJour();
+  const [recherche, setRecherche] = useState(false);
+  const occupe = recherche || maj.enCours;
+  const lancer = async () => {
+    if (occupe) return;
+    setRecherche(true);
+    let r: Awaited<ReturnType<typeof mettreAJour>> = "erreur";
+    try { r = await mettreAJour(); } catch { /* on le dit plus bas */ }
+    if (r === "recharge") return; // la page se recharge : la ligne reste sur « Un instant… »
+    setRecherche(false);
+    if (r === "a-jour") toast("Echo est à jour", { description: `Version du ${VERSION}` });
+    else if (r === "telecharge") toast("La nouvelle version se télécharge", { description: "Un bandeau apparaîtra en haut quand elle sera prête." });
+    else if (r === "hors-ligne") toast("Pas de réseau. Réessaie quand le téléphone est connecté.");
+    else toast("La mise à jour n'a pas abouti. Réessaie dans un instant.");
+  };
+  return (
+    <nav className="g sommaire" aria-label="Mise à jour">
+      <button type="button" className="sommaire-ligne" onClick={lancer} aria-busy={occupe} aria-disabled={occupe}>
+        <span className="sommaire-ico"><RefreshCw size={19} strokeWidth={2} play={occupe} /></span>
+        <span className="sommaire-txt">
+          <b>{occupe ? "Un instant…" : "Mettre à jour Echo"}</b>
+          <small>{maj.enCours ? "Installation de la nouvelle version" : recherche ? "Recherche d'une nouvelle version" : maj.disponible ? "Une nouvelle version est prête" : `Version du ${VERSION}`}</small>
+        </span>
+        {maj.disponible && !occupe && <span className="pastille-maj" aria-hidden="true" />}
+      </button>
+    </nav>
+  );
+}
+
 // L'icône d'un module dans le sommaire : la même que sa tuile de l'accueil (les curseurs pour un module sans icône connue).
 const ICONE_MODULE: Record<string, typeof Users> = { planning: CalendarDays, cuisine: ShoppingBasket, maison: House, budget: Wallet };
 
@@ -72,7 +104,6 @@ function Sommaire({ taches, noms, masques, proprio, onOuvrir }: { taches: Tache[
   const icloud = useReglage("icloud", false);
   const assistant = useReglage("assistantEcho", true);
   const codeEcho = useReglage<string>("codeEcho", "").trim();
-  const maj = useMiseAJour();
   const lautre = noms[proprio === "moi" ? "elle" : "moi"];
   const affiches = MODULES.filter((m) => !masques.includes(m.id)).length;
   const nb = taches.length;
@@ -83,7 +114,7 @@ function Sommaire({ taches, noms, masques, proprio, onOuvrir }: { taches: Tache[
     { id: "notifications", Icone: Bell, etat: !foyer || !r.actif ? "Éteintes sur ce téléphone" : r.matin ? `Allumées · résumé à ${r.matin.replace(":", " h ")}` : "Allumées" },
     { id: "agenda", Icone: Calendar, turquoise: true, etat: icloud ? "Relié à iCloud" : "iCloud pas relié" },
     { id: "modules", Icone: LayoutGrid, etat: `${affiches} affiché${affiches > 1 ? "s" : ""} sur ${MODULES.length}` },
-    { id: "app", Icone: HardDrive, turquoise: true, etat: maj.disponible ? "Une mise à jour est prête" : `${nb} tâche${nb > 1 ? "s" : ""} · sauvegarde, guide, version` },
+    { id: "app", Icone: HardDrive, turquoise: true, etat: `${nb} tâche${nb > 1 ? "s" : ""} · sauvegarde, guide, version` },
   ];
   return (
     <>
@@ -96,6 +127,7 @@ function Sommaire({ taches, noms, masques, proprio, onOuvrir }: { taches: Tache[
           </button>
         ))}
       </nav>
+      <LigneMiseAJour />
       {avecReglages(masques).length > 0 && <>
         <span className="lab sommaire-groupe" id="lab-reglages-modules">Modules</span>
         <nav className="g sommaire" aria-labelledby="lab-reglages-modules">
@@ -189,8 +221,6 @@ function Corbeille({ toi }: { toi: string }) {
 function SectionApp({ taches, onGuide, toi }: { taches: Tache[]; onGuide: () => void; toi: string }) {
   const [sur, setSur] = useState(false);
   const [occupe, setOccupe] = useState(false); // les exemples s'écrivent : pas de deuxième toucher
-  const [recherche, setRecherche] = useState(false);
-  const maj = useMiseAJour();
   const nb = taches.length;
   const relie = !!useReglage<Foyer | null>("foyer", null);
   return (
@@ -221,18 +251,8 @@ function SectionApp({ taches, onGuide, toi }: { taches: Tache[]; onGuide: () => 
       </section>
       <section className="g reglages">
         <span className="lab">Mises à jour</span>
-        <p>Echo se met à jour toute seule : quand une nouvelle version est prête, un bandeau apparaît en haut avec un bouton « Mettre à jour ».</p>
+        <p>Echo cherche les nouvelles versions toute seule et affiche un bandeau en haut quand une est prête. Pour la prendre tout de suite, touche « Mettre à jour Echo » en haut des Réglages.</p>
         <p className="version">Version installée : {VERSION}</p>
-        <div className="rangee">
-          {maj.disponible
-            ? <button className="bouton" onClick={() => installer()}>Mettre à jour maintenant</button>
-            : <button className="bouton second" disabled={recherche} onClick={async () => {
-                setRecherche(true);
-                const nouvelle = await chercher();
-                setRecherche(false);
-                if (!nouvelle) toast(maj.reg ? "Echo est à jour" : "Ouvre Echo depuis l'écran d'accueil pour les mises à jour");
-              }}>{recherche ? "Recherche…" : "Chercher une mise à jour"}</button>}
-        </div>
       </section>
     </>
   );
