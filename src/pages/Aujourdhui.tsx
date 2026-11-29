@@ -12,6 +12,7 @@ import { triJour } from "../lib/ordre";
 import { momentDe, phraseDuJour } from "../lib/moment";
 import { meteo, phraseMeteo, type Meteo } from "../lib/meteo";
 import { LigneDuTemps } from "../components/LigneDuTemps";
+import { Chiffre } from "../components/Chiffre";
 import { plusJours } from "../lib/dates";
 import { poserReglage, useAvecPhoto, useHoraires, useReglage } from "../data/hooks";
 import { ligneAccueil, prochainDebut } from "../lib/horaires";
@@ -106,7 +107,7 @@ export function Aujourdhui({ taches, noms, proprio, now, modules, onOuvrir, onAl
       <p className="phrase">{phrase}</p>
       {ciel && <p className="ciel">{ciel}</p>}
       {parLautre.length > 0 && (
-        <p className="autre-fait">{noms[lautre]} a fait « {parLautre[0].titre} »{parLautre.length > 1 ? ` et ${parLautre.length - 1} autre${parLautre.length > 2 ? "s" : ""} chose${parLautre.length > 2 ? "s" : ""}` : ""}.</p>
+        <p className="autre-fait" key={parLautre[0].id + parLautre.length}>{noms[lautre]} a fait « {parLautre[0].titre} »{parLautre.length > 1 ? ` et ${parLautre.length - 1} autre${parLautre.length > 2 ? "s" : ""} chose${parLautre.length > 2 ? "s" : ""}` : ""}.</p>
       )}
       {travail && codeDuJour && <p className={`travail-accueil code-${codeDuJour.toLowerCase()}`}>{travail}{pars ? ` · ${pars}` : ""}</p>}
       <LigneDuTemps aHeure={aHeure} travail={codeDuJour} nowMin={nowMin} onOuvrir={onOuvrir} />
@@ -137,7 +138,7 @@ export function Aujourdhui({ taches, noms, proprio, now, modules, onOuvrir, onAl
 
       {(resteTout.length > 0 || faites.length > 0) && (
         <section className="g journee" aria-labelledby="lab-journee">
-          <div className="taches-tete"><span className="lab" id="lab-journee">Ensuite</span>{faites.length > 0 && <span className="compte">{faites.length} sur {total} faites</span>}</div>
+          <div className="taches-tete"><span className="lab" id="lab-journee">Ensuite</span>{faites.length > 0 && <span className="compte"><Chiffre valeur={faites.length} /> sur <Chiffre valeur={total} /> faites</span>}</div>
           {/* La barre n'arrive qu'avec la première chose faite : au réveil, pas de « 0 sur 6 » qui pèse. */}
           {faites.length > 0 && <div className="barre" aria-hidden="true"><i style={{ width: pct + "%" }} /></div>}
           {resteTout.length > 0 && (

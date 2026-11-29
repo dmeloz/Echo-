@@ -1,6 +1,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { Wallet } from "pulsoicon-react";
 import { CarteVivante } from "../../components/CarteVivante";
+import { Chiffre } from "../../components/Chiffre";
 import { db } from "../../data/db";
 import { auJour } from "../../lib/dates";
 import type { ContexteModule } from "../contrat";
@@ -20,7 +21,7 @@ export function CarteBudget({ proprio, now, aller }: ContexteModule) {
   return (
     <CarteVivante id="budget" titre="Budget" Icone={Wallet} urgent={dues.length > 0} aller={aller}>
       {pret ? <>
-        <p className="cv-grand cv-chiffre">Il te reste {chf(b.reste[proprio])}</p>
+        <p className="cv-grand cv-chiffre">Il te reste <Chiffre valeur={b.reste[proprio]} format={chf} /></p>
         <div className="cv-barre" role="img" aria-label={`${Math.round(part * 100)} % de ton revenu reste ce mois-ci`}><i style={{ width: `${part * 100}%` }} /></div>
         <p className="cv-petit">Commun : {chf(b.resteCommun)}</p>
       </> : <p className="cv-grand">Des montants à remplir</p>}
