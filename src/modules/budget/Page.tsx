@@ -175,7 +175,8 @@ function DetailEnveloppe({ postes, mois, noms, proprio, ouvrir, cat, depenses, c
   // Le budget de l'enveloppe : sa ligne du foyer, ou (pour le Plaisir sans ligne) la part du reste du commun.
   const ligne = vivants(postes, mois).find((p) => p.sorte === "foyer" && p.cat === cat);
   const parPart = !ligne && cat === "plaisir" && postes.some((p) => p.id === PART_PLAISIR);
-  const conseil = enveloppesTropPetites(postes, depenses, mois, categories).find((x) => x.cat === cat);
+  // Le conseil ne vaut que pour le mois en cours : « Passer à … » écrit à partir de ce mois, jamais sur un mois passé.
+  const conseil = mois === moisDe(today) ? enveloppesTropPetites(postes, depenses, mois, categories).find((x) => x.cat === cat) : undefined;
   return (
     <>
       <button type="button" className="retour-agenda" onClick={onRetour}><ChevronLeft size={18} strokeWidth={2} animated={false} /> Budget</button>

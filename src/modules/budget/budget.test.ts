@@ -628,30 +628,53 @@ describe("lot A : Echo prévient avant", () => {
     expect(tropVite(e, M, "2026-11-30")).toBe(100_000);
     expect(tropVite({ ...e, depense: 5_000, reste: 45_000 }, M, "2026-11-30")).toBeNull(); // dans le rythme
   });
-  it("dit une seule fois qu'une enveloppe a passé 80 %, puis 100 %", () => {
-    const ds = [D("a", "2026-11-26", 30_000), D("b", "2026-12-01", 11_000)]; // 410 sur 500 le 1er décembre
-    expect(alertesBudget(FOYER, ds, [], "2026-12-02", F)).toEqual(["courses : 82 % du budget est parti, il reste 90.00 pour 23 jours.".replace("90.00", chf(9_000))]);
-    expect(alertesBudget(FOYER, ds, [], "2026-12-03", F)).toEqual([]); // le lendemain : rien de nouveau
+  it("une enveloppe à 80 %, puis dépassée : une clé par seuil et par mois", () => {
+    const ds = [D("a", "2026-11-26", 30_000), D("b", "2026-12-01", 11_000)]; // 410 sur 500
+    expect(alertesBudget(FOYER, ds, [], "2026-12-02", F)).toEqual([{ cle: `80:${M}:courses`, texte: `courses : 82 % du budget est parti, il reste ${chf(9_000)} pour 23 jours.` }]);
+    expect(alertesBudget(FOYER, ds, [], "2026-11-30", F).map((a) => a.cle)).toEqual(["point:2026-11", `vite:${M}:courses`]); // pas encore 80 % : la dépense du 1er n'est pas là
     const plus = [...ds, D("c", "2026-12-03", 10_000)];
-    expect(alertesBudget(FOYER, plus, [], "2026-12-04", F)[0]).toContain("budget dépassé de");
+    expect(alertesBudget(FOYER, plus, [], "2026-12-04", F)[0].cle).toBe(`100:${M}:courses`);
+  });
+  it("une enveloppe trop petite à 0 n'est pas « dépassée »", () => {
+    const zero = FOYER.map((p) => (p.id === "courses" ? { ...p, valeurs: [{ des: "2026-08", c: 0, quand: 1 }] } : { ...p, valeurs: p.valeurs.map((v) => ({ ...v, des: "2026-08" })) }));
+    const ds = ["2026-09-20", "2026-10-10", "2026-11-20"].map((j, i) => D("z" + i, j, 3_000));
+    expect(enveloppesTropPetites(zero, ds, "2026-12")).toEqual([]);
   });
   it("le 25 : le point du mois fini et l'enveloppe dépassée 3 mois de suite", () => {
     const ds = ["2026-09-30", "2026-10-30", "2026-11-30"].map((j, i) => D("x" + i, j, 56_000));
     const postes = FOYER.map((p) => ({ ...p, valeurs: p.valeurs.map((v) => ({ ...v, des: "2026-08" })) }));
     const conseils = enveloppesTropPetites(postes, ds, "2027-01");
     expect(conseils).toEqual([{ cat: "courses", nom: "courses", poste: "courses", budget: 50_000, moyenne: 6_000, propose: 56_000 }]);
-    const p = alertesBudget(postes, ds, [], "2026-12-25", F);
+    const p = alertesBudget(postes, ds, [], "2026-12-25", F).map((a) => a.texte);
     expect(p[0]).toContain("Décembre est fini");
     expect(p[0]).toContain("courses dépassé de");
     expect(p[1]).toContain("dépassé 3 mois de suite");
+    expect(alertesBudget(postes, ds, [], "2026-12-31", F)[0].cle).toBe("point:2026-12"); // encore la première semaine : un 25 sans résumé n'est pas perdu
+    expect(alertesBudget(postes, ds, [], "2027-01-01", F).some((a) => a.cle.startsWith("point"))).toBe(false);
     expect(enveloppesTropPetites(FOYER, ds, "2027-01")).toEqual([]); // le budget n'existait pas encore 3 mois avant
     const montee = postes.map((p) => (p.id === "courses" ? { ...p, valeurs: [...p.valeurs, { des: "2027-01", c: 56_000, quand: 2 }] } : p));
     expect(enveloppesTropPetites(montee, ds, "2027-01")).toEqual([]); // le budget est passé à 560 : plus rien à proposer
   });
-  it("Entre nous : une avance qui attend 2 semaines, puis chaque semaine", () => {
+  it("Entre nous : une avance qui attend 2 semaines, puis chaque semaine, même le 25", () => {
     const ds = [D("e", "2026-11-26", 24_000, "plaisir", "elle")];
-    expect(alertesBudget(FOYER, ds, [], "2026-12-10", F)).toContain(`Entre nous : le compte commun doit à Sarah ${chf(24_000)} depuis 2 semaines.`);
-    expect(alertesBudget(FOYER, ds, [], "2026-12-11", F).some((x) => x.startsWith("Entre nous"))).toBe(false);
-    expect(alertesBudget(FOYER, ds, [], "2026-12-17", F).some((x) => x.includes("depuis 3 semaines"))).toBe(true);
+    const nous = (j: string) => alertesBudget(FOYER, ds, [], j, F).filter((a) => a.cle.startsWith("nous"));
+    expect(nous("2026-12-09")).toEqual([]);
+    expect(nous("2026-12-10")).toEqual([{ cle: "nous:elle:e:2", texte: `Entre nous : le compte commun doit à Sarah ${chf(24_000)} depuis 2 semaines.` }]);
+    expect(nous("2026-12-16")[0].cle).toBe("nous:elle:e:2"); // la même semaine : la même clé, pas redite
+    expect(nous("2026-12-17")[0].cle).toBe("nous:elle:e:3");
+    expect(nous("2026-12-25")).toHaveLength(1);
+  });
+
+});
+
+describe("lot A : le résumé du matin ne redit pas une alerte", () => {
+  it("dit l'alerte, la garde le même jour, ne la redit pas le lendemain ; le soir, seulement les factures", async () => {
+    await db.budget_postes.bulkAdd(FOYER);
+    await db.budget_depenses.bulkAdd([{ id: "a", jour: "2026-12-01", c: 42_000, quoi: "", cat: "courses", qui: "commun", cree: 1 }]);
+    const dit = (jour: string, demain = false) => budget.matin!({ jour, demain });
+    expect(await dit("2026-12-03", true)).toEqual([]);
+    expect((await dit("2026-12-03"))[0]).toContain("84 %");
+    expect((await dit("2026-12-03"))[0]).toContain("84 %"); // rouvert le même jour : toujours là
+    expect(await dit("2026-12-04")).toEqual([]);
   });
 });

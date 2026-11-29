@@ -349,7 +349,7 @@ export function enveloppesTropPetites(postes: Poste[], depenses: Depense[], mois
     const ligne = vivants(postes, mois).find((p) => p.sorte === "foyer" && p.cat === e.cat);
     if (e.sansBudget || !ligne || ligne.rythme === "an") continue;
     const ces = passes.map((liste) => liste.find((y) => y.cat === e.cat));
-    if (!ces.every((x) => x && !x.sansBudget && x.reste < 0)) continue;
+    if (!ces.every((x) => x && !x.sansBudget && x.budget > 0 && x.reste < 0)) continue; // une ligne restée à zéro n'est pas « dépassée »
     // Proposé : ce qui a vraiment été dépensé en moyenne. Une fois le budget monté à ce niveau, le conseil se tait.
     const propose = Math.ceil(ces.reduce((s, x) => s + x!.depense, 0) / n / 1000) * 1000;
     if (propose <= e.budget) continue;
@@ -364,48 +364,44 @@ export function attenteEntreNous(depenses: Depense[], qui: Personne, jour: strin
   return liste.length ? ecartJours(liste[liste.length - 1].jour, jour) : null;
 }
 
-// Ce que le Budget ajoute au résumé du matin, après les factures : au plus une phrase par sujet, chacune dite une seule fois.
-// - le 25 (premier jour du mois de budget) : le point du mois qui vient de finir, et les enveloppes trop petites ;
-// - une enveloppe qui a passé 80 % ou 100 % hier, ou qui va trop vite (dit le jour où elle commence à aller trop vite) ;
+// Ce que le Budget ajoute au résumé du matin, après les factures. Chaque alerte a une clé : le résumé ne la redit pas un autre jour
+// (voir ditsBudget dans index.ts), et une alerte manquée un jour sans résumé est dite au prochain.
+// - la première semaine du mois de budget : le point du mois qui vient de finir, puis une enveloppe trop petite ;
+// - une enveloppe qui a passé 80 % ou 100 %, ou qui va trop vite (une fois par mois) ;
 // - Entre nous : une avance qui attend depuis 2 semaines, puis chaque semaine.
 export interface Foyer { noms: Record<Personne, string>; proprio: Personne }
-export function alertesBudget(postes: Poste[], depenses: Depense[], categories: Categorie[], jour: string, f: Foyer): string[] {
+export interface Alerte { cle: string; texte: string }
+export function alertesBudget(postes: Poste[], depenses: Depense[], categories: Categorie[], jour: string, f: Foyer): Alerte[] {
   if (!postes.length) return [];
-  const mois = moisDe(jour), phrases: string[] = [];
-  if (jour === bornes(mois).du) {
-    const fini = plusMoisB(mois, -1), debut = debutBudget(postes);
+  const mois = moisDe(jour), alertes: Alerte[] = [], debut = debutBudget(postes);
+  const ds = depenses.filter((d) => d.jour <= jour);
+  if (jour <= plusJours(bornes(mois).du, 6)) {
+    const fini = plusMoisB(mois, -1);
     if (debut && bornes(fini).du >= debut) {
-      const envs = enveloppes(postes, depenses, fini, categories).filter((e) => !e.sansBudget && (e.budget > 0 || e.depense > 0));
+      const envs = enveloppes(postes, ds, fini, categories).filter((e) => !e.sansBudget && (e.budget > 0 || e.depense > 0));
       const depassees = envs.filter((e) => e.reste < 0);
-      const total = somme(duMois(depenses, fini));
-      phrases.push(`${nomMois(fini)} est fini : ${chf(total)} dépensés, ${!envs.length ? "le point est dans Budget" : !depassees.length ? "toutes les enveloppes ont tenu" : depassees.map((e) => `${e.nom} dépassé de ${chf(-e.reste)}`).join(", ")}.`);
+      const total = somme(duMois(ds, fini));
+      alertes.push({ cle: `point:${fini}`, texte: `${nomMois(fini)} est fini : ${chf(total)} dépensés, ${!envs.length ? "le point est dans Budget" : !depassees.length ? "toutes les enveloppes ont tenu" : depassees.map((e) => `${e.nom} dépassé de ${chf(-e.reste)}`).join(", ")}.` });
     }
-    const conseil = enveloppesTropPetites(postes, depenses, mois, categories)[0];
-    if (conseil) phrases.push(`${conseil.nom} dépassé 3 mois de suite (${chf(conseil.moyenne)} de plus en moyenne) : passer son budget à ${chf(conseil.propose)} ? C'est dans Budget, en touchant l'enveloppe.`);
-    return phrases;
+    for (const c of enveloppesTropPetites(postes, ds, mois, categories).slice(0, 1)) {
+      alertes.push({ cle: `conseil:${mois}:${c.cat}`, texte: `${c.nom} dépassé 3 mois de suite (${chf(c.moyenne)} de plus en moyenne) : passer son budget à ${chf(c.propose)} ? C'est dans Budget, en touchant l'enveloppe.` });
+    }
   }
-  // Hier contre avant-hier : ce qui a changé hier, pour ne le dire qu'une fois.
-  const hier = plusJours(jour, -1), avantHier = plusJours(jour, -2);
-  const jusqua = (j: string) => depenses.filter((d) => d.jour <= j);
-  const maintenant = enveloppes(postes, jusqua(hier), mois, categories), avant = enveloppes(postes, jusqua(avantHier), mois, categories);
-  for (const e of maintenant) {
+  const { restants } = avancee(mois, jour);
+  for (const e of enveloppes(postes, ds, mois, categories)) {
     if (e.sansBudget || e.budget <= 0) continue;
-    const a = avant.find((x) => x.cat === e.cat), part = e.depense / e.budget, partAvant = a ? a.depense / e.budget : 0;
-    const { restants } = avancee(mois, jour);
-    if (part > 1 && partAvant <= 1) phrases.push(`${e.nom} : budget dépassé de ${chf(-e.reste)}, avec encore ${restants} jours dans le mois.`);
-    else if (part >= 0.8 && partAvant < 0.8 && part <= 1) phrases.push(`${e.nom} : ${Math.floor(part * 100)} % du budget est parti, il reste ${chf(e.reste)} pour ${restants} jours.`);
-    else {
-      const vite = tropVite(e, mois, hier), viteAvant = a ? tropVite(a, mois, avantHier) : null;
-      if (vite !== null && viteAvant === null) phrases.push(`${e.nom} : à ce rythme, environ ${chf(vite)} à la fin du mois, pour un budget de ${chf(e.budget)}.`);
-    }
+    const part = e.depense / e.budget, vite = tropVite(e, mois, jour);
+    if (part > 1) alertes.push({ cle: `100:${mois}:${e.cat}`, texte: `${e.nom} : budget dépassé de ${chf(-e.reste)}, avec encore ${restants} jours dans le mois.` });
+    else if (part >= 0.8) alertes.push({ cle: `80:${mois}:${e.cat}`, texte: `${e.nom} : ${Math.floor(part * 100)} % du budget est parti, il reste ${chf(e.reste)} pour ${restants} jours.` });
+    else if (vite !== null) alertes.push({ cle: `vite:${mois}:${e.cat}`, texte: `${e.nom} : à ce rythme, environ ${chf(vite)} à la fin du mois, pour un budget de ${chf(e.budget)}.` });
   }
   for (const q of [f.proprio, f.proprio === "moi" ? "elle" : "moi"] as Personne[]) {
-    const jours = attenteEntreNous(depenses, q, jour);
-    if (jours === null || jours < 14 || (jours - 14) % 7 !== 0) continue;
-    const du = duA(depenses)[q];
-    phrases.push(`Entre nous : le compte commun ${q === f.proprio ? "te doit" : `doit à ${f.noms[q]}`} ${chf(du)} depuis ${Math.floor(jours / 7)} semaines.`);
+    const jours = attenteEntreNous(ds, q, jour);
+    if (jours === null || jours < 14) continue;
+    const semaines = Math.floor(jours / 7);
+    alertes.push({ cle: `nous:${q}:${avances(ds, q).at(-1)!.id}:${semaines}`, texte: `Entre nous : le compte commun ${q === f.proprio ? "te doit" : `doit à ${f.noms[q]}`} ${chf(duA(ds)[q])} depuis ${semaines} semaines.` });
   }
-  return phrases;
+  return alertes;
 }
 
 /* ---------- Écrire et lire un montant ---------- */
