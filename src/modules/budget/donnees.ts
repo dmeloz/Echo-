@@ -168,9 +168,11 @@ export function duMois(depenses: Depense[], mois: string): Depense[] {
 export const somme = (ds: Depense[]) => ds.reduce((s, d) => s + d.c, 0);
 
 // Une enveloppe : un budget du mois pour une catégorie, et ce qui en a été dépensé.
-export interface Enveloppe { cat: string; nom: string; budget: number; depense: number; reste: number }
+// sansBudget : une catégorie où l'on a dépensé ce mois mais qu'aucune charge ne finance (une catégorie créée à l'usage, « Vacances »).
+export interface Enveloppe { cat: string; nom: string; budget: number; depense: number; reste: number; sansBudget?: true }
 // Les enveloppes du mois : chaque charge du foyer liée à une catégorie (Courses, Frais divers), et le plaisir (sa part du reste commun).
-export function enveloppes(postes: Poste[], depenses: Depense[], mois: string): Enveloppe[] {
+// Les catégories dépensées sans budget viennent à la fin : rien de ce qui est dépensé n'échappe à une enveloppe.
+export function enveloppes(postes: Poste[], depenses: Depense[], mois: string, categories: Categorie[] = []): Enveloppe[] {
   const ds = duMois(depenses, mois), b = bilan(postes, mois);
   const par = (cat: string) => somme(ds.filter((d) => d.cat === cat));
   const liste: Enveloppe[] = [];
@@ -180,6 +182,10 @@ export function enveloppes(postes: Poste[], depenses: Depense[], mois: string): 
     liste.push({ cat: p.cat!, nom: p.nom, budget: c, depense: par(p.cat!), reste: c - par(p.cat!) });
   }
   if (!liste.some((e) => e.cat === "plaisir")) liste.push({ cat: "plaisir", nom: "Plaisir", budget: b.plaisir, depense: par("plaisir"), reste: b.plaisir - par("plaisir") });
+  const noms = new Map(toutesCategories(categories).map((k) => [k.id, k.nom]));
+  for (const cat of new Set(ds.map((d) => d.cat))) {
+    if (!liste.some((e) => e.cat === cat)) liste.push({ cat, nom: noms.get(cat) ?? cat, budget: 0, depense: par(cat), reste: -par(cat), sansBudget: true });
+  }
   return liste;
 }
 
@@ -291,7 +297,7 @@ export interface Point {
   changements: Array<{ id: string; nom: string; sorte: Sorte; qui?: Personne; avant: number | null; apres: number | null }>;
   aRendre: Deux;
 }
-export function pointDuMois(postes: Poste[], depenses: Depense[], apayer: APayer[], mois: string, today: string): Point {
+export function pointDuMois(postes: Poste[], depenses: Depense[], apayer: APayer[], mois: string, today: string, categories: Categorie[] = []): Point {
   const { du, au } = bornes(mois), b = bilan(postes, mois), precedent = plusMoisB(mois, -1);
   const debut = debutBudget(postes), existait = !!debut && debut <= bornes(precedent).du;
   const ds = duMois(depenses, mois), dsAvant = existait ? duMois(depenses, precedent) : [];
@@ -309,7 +315,7 @@ export function pointDuMois(postes: Poste[], depenses: Depense[], apayer: APayer
     mois, fini: today > au, restants: avancee(mois, today).restants,
     depense: somme(ds), avant: existait ? somme(dsAvant) : null,
     cats: [...new Set([...ici.keys(), ...la.keys()])].map((cat) => ({ cat, c: ici.get(cat) ?? 0, avant: la.get(cat) ?? 0 })).sort((x, y) => y.c - x.c || y.avant - x.avant),
-    enveloppes: enveloppes(postes, depenses, mois).filter((e) => e.budget > 0 || e.depense > 0),
+    enveloppes: enveloppes(postes, depenses, mois, categories).filter((e) => e.budget > 0 || e.depense > 0),
     reste: b.reste, resteCommun: b.resteCommun, epargne: b.epargne, plaisir: b.plaisir,
     aPayer: { nombre: dus.length, c: dus.reduce((s, l) => s + l.c, 0), retard: dus.filter((l) => l.echeance < today).length },
     payees: apayer.filter((l) => l.paye && l.paye >= du && l.paye <= au).length,

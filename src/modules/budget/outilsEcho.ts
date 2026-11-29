@@ -5,7 +5,7 @@ import type { Personne } from "../../lib/types";
 import { ajouterDepense } from "./actions";
 import {
   avecTickets, avancee, bilan, chf, cleCategorie, debutBudget, dernierSolde, duA, duMois, enveloppes, jourLong, moisDe, nomMois, periode, plusMoisB, pointDuMois, posteRempli, resteAPayer, toutesCategories,
-  type Categorie, type Payeur,
+  type Categorie, type Enveloppe, type Payeur,
 } from "./donnees";
 
 // Ce que l'assistant Echo peut faire dans le Budget (décrit dans supabase/functions/_shared/echo-outils.ts).
@@ -28,6 +28,9 @@ function prenoms(ctx: ContexteEcho): Record<Personne, string> {
   const dit = (q: Personne) => `${n[q] || "Personne"} (${q === ctx.proprio ? "qui écrit" : "l'autre"})`;
   return { moi: dit("moi"), elle: dit("elle") };
 }
+// Une enveloppe pour Echo. Une catégorie sans budget n'est pas « dépassée » : on dit seulement ce qui y a été dépensé.
+const enveloppePourEcho = (e: Enveloppe) => e.sansBudget ? { nom: e.nom, depense: fr(e.depense), note: "catégorie sans budget : rien n'est dépassé, c'est seulement ce qui y a été dépensé" }
+  : { nom: e.nom, budget: fr(e.budget), depense: fr(e.depense), ...(e.reste < 0 ? { depasseDe: fr(-e.reste) } : { reste: fr(e.reste) }) };
 const parPersonne = (ctx: ContexteEcho, x: Record<Personne, number>, seulementDu = false) => Object.fromEntries(DEUX.filter((q) => !seulementDu || x[q] > 0).map((q) => [prenoms(ctx)[q], fr(x[q])]));
 
 async function voirBudget(_e: Record<string, unknown>, ctx: ContexteEcho) {
@@ -40,7 +43,7 @@ async function voirBudget(_e: Record<string, unknown>, ctx: ContexteEcho) {
     mois: `${nomMois(mois)} (${periode(mois)})`, joursQuiRestent: avancee(mois, today).restants,
     resteAChacun: parPersonne(ctx, b.reste),
     compteCommun: { verse: fr(b.entree), chargesDuFoyer: fr(b.foyer), reste: fr(b.resteCommun), pourLEpargne: fr(b.epargne), pourLePlaisir: fr(b.plaisir) },
-    enveloppes: enveloppes(postes, depenses, mois).filter((e) => e.budget > 0 || e.depense > 0).map((e) => ({ nom: e.nom, budget: fr(e.budget), depense: fr(e.depense), ...(e.reste < 0 ? { depasseDe: fr(-e.reste) } : { reste: fr(e.reste) }) })),
+    enveloppes: enveloppes(postes, depenses, mois, categories).filter((e) => e.budget > 0 || e.depense > 0).map(enveloppePourEcho),
     aPayer: resteAPayer(apayer).slice(0, 30).map((l) => ({ titre: l.titre, montant: fr(l.c), pourLe: l.echeance, ...(l.echeance < today ? { enRetard: true } : {}) })),
     ...(du.moi + du.elle > 0 ? { leCompteCommunDoit: parPersonne(ctx, du, true) } : {}),
     comptes: { epargne: solde("epargne"), facture: solde("facture") },
@@ -55,7 +58,7 @@ async function point(e: Record<string, unknown>, ctx: ContexteEcho) {
   const today = auJour(0, ctx.now), mois = plusMoisB(moisDe(today), e.mois === "mois_precedent" ? -1 : 0);
   const debut = debutBudget(postes);
   if (debut && moisDe(debut) > mois) return { erreur: `Le budget du foyer commence en ${nomMois(moisDe(debut)).toLowerCase()} : il n'y a rien avant.` };
-  const p = pointDuMois(postes, depenses, apayer, mois, today), cats = new Map(categories.map((c) => [c.id, c.nom]));
+  const p = pointDuMois(postes, depenses, apayer, mois, today, categories), cats = new Map(categories.map((c) => [c.id, c.nom]));
   const unite = (sorte: string, c: number | null) => (c === null ? "rien" : sorte === "part" ? `${c} %` : fr(c));
   // Tant que le mois n'est pas fini, le mois d'avant est un mois entier : on le dit, pour qu'Echo ne compare pas l'un à l'autre.
   const avant = p.fini ? "leMoisDAvant" : "leMoisDAvantEnEntier";
@@ -63,7 +66,7 @@ async function point(e: Record<string, unknown>, ctx: ContexteEcho) {
     mois: `${nomMois(mois)} (${periode(mois)})`, ...(p.fini ? { termine: true } : { joursQuiRestent: p.restants }),
     [p.fini ? "depenseEnTout" : "depenseJusquIci"]: fr(p.depense), ...(p.avant !== null ? { [avant]: fr(p.avant) } : {}),
     parCategorie: p.cats.map((c) => ({ categorie: cats.get(c.cat) ?? c.cat, depense: fr(c.c), ...(p.avant !== null ? { [avant]: fr(c.avant) } : {}) })),
-    enveloppes: p.enveloppes.map((x) => ({ nom: x.nom, budget: fr(x.budget), depense: fr(x.depense), ...(x.reste < 0 ? { depasseDe: fr(-x.reste) } : { reste: fr(x.reste) }) })),
+    enveloppes: p.enveloppes.map((x) => enveloppePourEcho(x.sansBudget ? { ...x, nom: cats.get(x.cat) ?? x.nom } : x)),
     resteAChacun: parPersonne(ctx, p.reste),
     resteDuCommun: fr(p.resteCommun), pourLEpargne: fr(p.epargne), pourLePlaisir: fr(p.plaisir),
     facturesEncoreAPayer: p.aPayer.nombre ? { nombre: p.aPayer.nombre, total: fr(p.aPayer.c), ...(p.aPayer.retard ? { enRetard: p.aPayer.retard } : {}) } : "aucune",

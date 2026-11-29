@@ -196,3 +196,12 @@ Deux règles tiennent le module (`donnees.ts`) :
 - Avant la mise en ligne d'un changement de ces outils : redéployer la fonction `echo` depuis `base-app-aujourdhui` (voir la partie Echo).
 - **Résumé du matin** (`matinBudget`, champ `matin` du contrat) : au plus deux phrases, ce qui est à payer le jour raconté (factures de « À payer », charges à l'année dont la date est notée), puis ce qui est en retard. Les lignes `papier:…` ne sont pas redites (la Maison les dit déjà), sauf si la Maison est masquée ; une charge à l'année déjà suivie par une facture des Papiers n'est pas dite en plus.
 - **Synchro à deux** : les tables du Budget qui ont une personne (postes : `qui` et `valeurs[].par` ; dépenses : `qui`, donc « Entre nous » ; à payer : `compte` quand c'est une personne) sont dans l'échange des places d'`entrer()`. Catégories et soldes ne sont à personne. Aucun genre du Budget n'a `fusion` : un montant daté ou une dépense n'a de sens qu'en entier.
+
+## Budget · tout se touche (2026-11-29)
+
+Demande de Dany après l'essai de Sarah : tout ce qui se modifie se touche, sans Echo, et une modification à un endroit change tous les chiffres.
+
+- **Règle** : rien n'est gardé en total. Enveloppes, Entre nous, reste du commun, point du mois sont recalculés depuis les mêmes lignes (`budget_postes`, `budget_depenses`, `budget_apayer`). Un geste écrit donc toujours dans ces lignes, jamais dans un chiffre.
+- **Une dépense déjà notée** : la toucher (liste du mois, enveloppe, Entre nous) ouvre `FeuilleDepense` en modification (`modifierDepense` : montant, nom, catégorie, qui a payé, jour avec « Aujourd'hui », « Hier » ou une date ; « Retirer cette dépense »). Un ticket de Cuisine ne change que de catégorie et de payeur. Changer le payeur efface un « rendu » déjà noté.
+- **Une enveloppe** (Courses, Plaisir, Frais divers, ou une catégorie dépensée sans budget, `sansBudget`) ouvre `DetailEnveloppe` : ses dépenses du mois, « Ajouter une dépense » (catégorie déjà choisie), « Changer le budget » (sa ligne du foyer), « Changer la part du plaisir » (Plaisir sans ligne) ou « Lui donner un budget » (une ligne du foyer avec `cat`, comptée dans les charges).
+- **Autres entrées** : la part du plaisir (poste `part-plaisir`) depuis la carte du commun ; Épargne mène à Comptes ; la phrase des charges mène à Charges ; une facture de « À payer » dit qui la paie (`changerCompteAPayer`) ; les puces du compte facture et les lignes du point du mois s'ouvrent.

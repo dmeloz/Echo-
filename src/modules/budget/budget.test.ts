@@ -9,7 +9,7 @@ vi.stubGlobal("localStorage", { getItem: (k: string) => stock.get(k) ?? null, se
 
 import { db } from "../../data/db";
 import { GENRES } from "../../sync/genres";
-import { ajouterAPayer, ajouterCategorie, ajouterDepense, ajouterPoste, arreterPoste, changerValeur, commencer, estPaye, marquerPaye, noterSolde, payer, payeurDuTicket, recalculerVirements, rembourser, retirerDerniereValeur } from "./actions";
+import { ajouterAPayer, ajouterCategorie, ajouterDepense, ajouterPoste, arreterPoste, changerCompteAPayer, changerValeur, modifierDepense, commencer, estPaye, marquerPaye, noterSolde, payer, recalculerVirements, rembourser, retirerDerniereValeur } from "./actions";
 import {
   DEPART, aRemplir, avancee, avances, avecTickets, bilan, debutBudget, depenseDuTicket, duA, echeancesDu, bornes, changer, chf, cleCategorie, dernierSolde, duMois, effets, enveloppes, historique, lireMontant, moisDe, nettoyerAPayer, nettoyerCategorie, nettoyerDepense, nettoyerPoste,
   nettoyerSolde, nomMois, parMois, periode, plusMoisB, posteRempli, proposerVirements, toutesCategories, valeurDe, type Depense, type Poste,
@@ -297,14 +297,14 @@ describe("lot 2 : les tickets de Cuisine, Entre nous, les échéances du jour", 
   });
   it("un ticket retouché n'est compté qu'une fois ; retiré de Cuisine, il ne compte plus", async () => {
     const [d] = avecTickets([], [ticket()]);
-    await payeurDuTicket(d, "elle");
+    await modifierDepense(d, { qui: "elle" });
     let stockees = await db.budget_depenses.toArray();
     expect(avecTickets(stockees, [ticket()])).toEqual([{ ...d, qui: "elle" }]);
     expect(avecTickets(stockees, [])).toEqual([]);
     await annuler();
     stockees = await db.budget_depenses.toArray();
     expect(avecTickets(stockees, [ticket()])).toEqual([d]);
-    await payeurDuTicket(dep({}), "elle"); // une dépense à la main n'est pas un ticket : rien
+    await modifierDepense(dep({}), { qui: "elle" }); // une dépense à la main n'est pas un ticket : rien
     expect(await db.budget_depenses.count()).toBe(0);
   });
   it("un ticket d'avant le budget, ou déjà noté à la main, n'est pas compté", () => {
@@ -317,11 +317,11 @@ describe("lot 2 : les tickets de Cuisine, Entre nous, les échéances du jour", 
   });
   it("toucher le payeur déjà choisi ne rouvre pas une dette rendue ; Annuler respecte un changement fait depuis", async () => {
     const [d] = avecTickets([], [ticket()]);
-    await payeurDuTicket(d, "elle");
+    await modifierDepense(d, { qui: "elle" });
     const premier = toast.mock.calls.at(-1)![1] as { action: { onClick: () => Promise<unknown> } };
     await rembourser("elle", await db.budget_depenses.toArray(), new Date("2026-11-28T12:00:00"));
     const rendue = (await db.budget_depenses.get(d.id))!;
-    await payeurDuTicket(rendue, "elle");
+    await modifierDepense(rendue, { qui: "elle" });
     expect((await db.budget_depenses.get(d.id))!.rembourse).toBe("2026-11-28");
     await premier.action.onClick(); // l'Annuler du premier geste arrive trop tard : la ligne a changé depuis
     expect((await db.budget_depenses.get(d.id))!.rembourse).toBe("2026-11-28");
@@ -533,5 +533,87 @@ describe("le module", () => {
     expect(budget).toMatchObject({ id: "budget", etat: "construit" });
     expect(budget.Page).toBeDefined();
     expect(budget.Tuile).toBeDefined();
+  });
+});
+
+describe("tout se touche : une modification met à jour tous les chiffres", () => {
+  const now = new Date("2026-11-27T12:00:00");
+  it("changer une dépense déplace son montant d'une enveloppe à l'autre, et dans Entre nous", async () => {
+    await db.budget_postes.bulkAdd(FOYER);
+    const d = (await ajouterDepense({ c: 8_000, quoi: "Restaurant", cat: "courses", qui: "commun" }, now))!;
+    let e = enveloppes(FOYER, await db.budget_depenses.toArray(), M);
+    expect(e.find((x) => x.cat === "courses")!.depense).toBe(8_000);
+    // Sarah : c'était hier, au restaurant, payé avec sa carte, dans le Plaisir.
+    expect(await modifierDepense(d, { c: 9_500, cat: "plaisir", qui: "elle", jour: "2026-11-26" })).toBe(true);
+    const ds = await db.budget_depenses.toArray();
+    e = enveloppes(FOYER, ds, M);
+    expect(e.find((x) => x.cat === "courses")!.depense).toBe(0);
+    expect(e.find((x) => x.cat === "plaisir")).toMatchObject({ depense: 9_500, reste: 32_500 - 9_500 });
+    expect(duA(ds)).toEqual({ moi: 0, elle: 9_500 });
+    expect(pointDuMois(FOYER, ds, [], M, "2026-11-27").depense).toBe(9_500);
+    await annuler(); // tout revient comme avant
+    expect(duA(await db.budget_depenses.toArray())).toEqual({ moi: 0, elle: 0 });
+    expect(enveloppes(FOYER, await db.budget_depenses.toArray(), M).find((x) => x.cat === "courses")!.depense).toBe(8_000);
+  });
+  it("refuse un montant nul ou une date mal faite ; un changement de payeur efface le « rendu »", async () => {
+    const d = (await ajouterDepense({ c: 2_000, quoi: "", cat: "divers", qui: "moi" }, now))!;
+    expect(await modifierDepense(d, { c: 0 })).toBe(false);
+    expect(await modifierDepense(d, { jour: "hier" })).toBe(false);
+    await db.budget_depenses.update(d.id, { rembourse: "2026-11-27" });
+    await modifierDepense((await db.budget_depenses.get(d.id))!, { qui: "elle" });
+    expect((await db.budget_depenses.get(d.id))!.rembourse).toBeUndefined(); // c'est maintenant à Sarah qu'on doit
+  });
+  it("un ticket de Cuisine garde son montant et son jour : seuls la catégorie et le payeur changent", async () => {
+    const t = depenseDuTicket({ id: "t1", magasin: "Migros", date: "2026-11-26", total: 54.2, monnaie: "CHF", cree: 1 })!;
+    await modifierDepense(t, { c: 1, jour: "2026-11-01", quoi: "autre", cat: "plaisir", qui: "moi" });
+    expect(await db.budget_depenses.get(t.id)).toMatchObject({ c: 5_420, jour: "2026-11-26", quoi: "Migros", cat: "plaisir", qui: "moi" });
+    // Laissé tel quel : pas de ligne en plus.
+    const t2 = depenseDuTicket({ id: "t2", magasin: "Coop", date: "2026-11-26", total: 10, monnaie: "CHF", cree: 1 })!;
+    await modifierDepense(t2, { cat: "courses", qui: "commun" });
+    expect(await db.budget_depenses.get(t2.id)).toBeUndefined();
+  });
+  it("une catégorie dépensée sans budget apparaît, sans être « dépassée »", () => {
+    const ds: Depense[] = [{ id: "x", jour: "2026-11-27", c: 4_000, quoi: "", cat: "cadeaux", qui: "commun", cree: 1 }];
+    const e = enveloppes(FOYER, ds, M, [{ id: "cadeaux", nom: "Cadeaux", cree: 1 }]);
+    expect(e.at(-1)).toEqual({ cat: "cadeaux", nom: "Cadeaux", budget: 0, depense: 4_000, reste: -4_000, sansBudget: true });
+  });
+  it("donner un budget à une catégorie en fait une enveloppe, comptée dans les charges du foyer", async () => {
+    await db.budget_postes.bulkAdd(FOYER);
+    const avant = bilan(FOYER, M);
+    await ajouterPoste({ nom: "Cadeaux", sorte: "foyer", cat: "cadeaux", c: 10_000, des: M });
+    const postes = await db.budget_postes.toArray();
+    expect(enveloppes(postes, [], M).find((x) => x.cat === "cadeaux")).toMatchObject({ budget: 10_000, reste: 10_000 });
+    expect(bilan(postes, M).foyer).toBe(avant.foyer + 10_000);
+    expect(bilan(postes, M).plaisir).toBeLessThan(avant.plaisir); // le reste du commun baisse, le plaisir aussi
+  });
+  it("change le compte qui paie une facture, avec « Annuler »", async () => {
+    await ajouterAPayer({ id: "f1", titre: "Électricité", c: 9_000, echeance: "2026-12-10" } as never);
+    await changerCompteAPayer("f1", "facture");
+    expect((await db.budget_apayer.get("f1"))!.compte).toBe("facture");
+    await annuler();
+    expect((await db.budget_apayer.get("f1"))!.compte).toBeUndefined();
+  });
+});
+
+describe("tout se touche : les cas à deux téléphones", () => {
+  const now = new Date("2026-11-27T12:00:00");
+  it("une dépense retirée par l'autre n'est pas recréée ; un « rendu » noté entre-temps est gardé", async () => {
+    const d = (await ajouterDepense({ c: 5_000, quoi: "Fleurs", cat: "divers", qui: "elle" }, now))!;
+    await db.budget_depenses.update(d.id, { rembourse: "2026-11-27" }); // l'autre téléphone : « C'est rendu »
+    await modifierDepense(d, { quoi: "Fleurs pour maman" });
+    expect(await db.budget_depenses.get(d.id)).toMatchObject({ quoi: "Fleurs pour maman", rembourse: "2026-11-27" });
+    await modifierDepense((await db.budget_depenses.get(d.id))!, { c: 8_000 }); // un autre montant : la différence est de nouveau due
+    expect((await db.budget_depenses.get(d.id))!.rembourse).toBeUndefined();
+    await db.budget_depenses.delete(d.id);
+    expect(await modifierDepense(d, { quoi: "x" })).toBe(false);
+    expect(await db.budget_depenses.count()).toBe(0);
+  });
+  it("donner un budget à une catégorie qui a déjà une charge du même nom relie cette charge", async () => {
+    await db.budget_postes.bulkAdd([poste({ id: "vacances", nom: "Vacances", sorte: "foyer", compte: "commun" }, 30_000)]);
+    const p = await ajouterPoste({ nom: "Vacances", sorte: "foyer", cat: "vacances", c: 1, des: M });
+    expect(p).toMatchObject({ id: "vacances", cat: "vacances" });
+    expect(enveloppes(await db.budget_postes.toArray(), [], M)[0]).toMatchObject({ cat: "vacances", budget: 30_000 });
+    await annuler();
+    expect((await db.budget_postes.get("vacances"))!.cat).toBeUndefined();
   });
 });
