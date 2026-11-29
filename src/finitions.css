@@ -13,7 +13,7 @@
 .duo::after { content: ""; position: absolute; inset: -4px; }
 
 /* 1 bis. Passage de mesure sur les écrans remplis (27 nov.) : ce qui restait sous 44 px. */
-.matin-bouton, .budget-mois > button:not(.bouton-texte) { width: 44px; height: 44px; }
+.matin-bouton, .budget-mois > button:not(.bouton-texte):not(.budget-mois-titre) { width: 44px; height: 44px; }
 .capsule .bascule { position: relative; }
 .capsule .bascule::after { content: ""; position: absolute; inset: -2px; }
 .puce:has(input) { min-height: 44px; }
