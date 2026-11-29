@@ -103,7 +103,7 @@ export function Aujourdhui({ taches, noms, proprio, now, modules, onOuvrir, onAl
 
   return (
     <>
-      <p className="phrase" aria-live="polite">{phrase}</p>
+      <p className="phrase">{phrase}</p>
       {ciel && <p className="ciel">{ciel}</p>}
       {parLautre.length > 0 && (
         <p className="autre-fait">{noms[lautre]} a fait « {parLautre[0].titre} »{parLautre.length > 1 ? ` et ${parLautre.length - 1} autre${parLautre.length > 2 ? "s" : ""} chose${parLautre.length > 2 ? "s" : ""}` : ""}.</p>
