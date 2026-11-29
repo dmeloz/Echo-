@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fauxServeur } from "../sync/faux-serveur";
 
 const { etat, supa } = fauxServeur();
-vi.mock("../sync/client", () => ({ get supa() { return supa; } }));
+vi.mock("../sync/client", () => ({ serveur: async () => supa }));
 // Ce téléphone a déjà un abonnement aux notifications (fait avec son ancien compte).
 const abonnement = { endpoint: "https://web.push.apple.com/abc", keys: { p256dh: "cle-publique", auth: "secret" } };
 vi.stubGlobal("window", { PushManager: {}, Notification: {} });

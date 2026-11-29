@@ -138,3 +138,9 @@ html[data-sens="droite"] .arrivee > .agenda-barre, html[data-sens="gauche"] .arr
 /* Réglages : « Mettre à jour Echo ». Le point bleu dit qu'une version attend ; pendant la recherche, la ligne ne se grise pas. */
 .sommaire-ligne[aria-busy="true"] { cursor: progress; }
 .pastille-maj { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent); margin-right: 4px; }
+
+/* 11. Clavier physique (iPad avec clavier ou pavé, ordinateur) : les champs « sans bord » montrent où l'on écrit.
+   Sur iPhone (pas de survol possible) rien ne change : le curseur et le clavier suffisent. Règle Vercel « focus visible ». */
+@media (any-hover: hover) {
+  .ajout:focus-within, .loupe:focus-within, .ajout-courses:focus-within, .budget-montant:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+}
