@@ -9,6 +9,9 @@ import { autre, type Noms, type Personne, type Tache } from "../lib/types";
 import { changerNiveau, cocher, effacerExemples, ranger } from "../data/actions";
 import { quandFait } from "../lib/messages";
 import { triJour } from "../lib/ordre";
+import { momentDe, phraseDuJour } from "../lib/moment";
+import { meteo, phraseMeteo, type Meteo } from "../lib/meteo";
+import { LigneDuTemps } from "../components/LigneDuTemps";
 import { plusJours } from "../lib/dates";
 import { poserReglage, useAvecPhoto, useHoraires, useReglage } from "../data/hooks";
 import { ligneAccueil, prochainDebut } from "../lib/horaires";
@@ -36,19 +39,20 @@ export function Aujourdhui({ taches, noms, proprio, now, modules, onOuvrir, onAl
   const cetteSemaine = taches.filter((t) => !t.fait && t.jour > demain && t.jour <= finSemaine)
     .sort((a, b) => a.jour.localeCompare(b.jour) || (a.heure ? minutes(a.heure) : 9999) - (b.heure ? minutes(b.heure) : 9999) || a.cree - b.cree);
   const nomJour = (j: string) => new Date(j + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long" });
-  const prochaine = ouvertes.filter((t) => t.heure && t.jour === today && minutes(t.heure) >= nowMin - 15).sort((a, b) => minutes(a.heure) - minutes(b.heure))[0];
   const total = ouvertes.length + faites.length;
   const pct = total ? Math.round((faites.length / total) * 100) : 0;
   const [toutVoir, setToutVoir] = useState(false);
-  // Le prochain événement du jour, dit dans la phrase (les événements n'ont pas de case à cocher).
-  const evenement = taches.filter((t) => t.evt && t.jour === today && t.heure && minutes(t.fin || t.heure) >= nowMin).sort((a, b) => minutes(a.heure) - minutes(b.heure))[0];
   const [respire, setRespire] = useState<string | null>(null);
 
-  let phrase: string;
-  if (!ouvertes.length) phrase = faites.length ? `Tu as fait ${faites.length} chose${faites.length > 1 ? "s" : ""} aujourd'hui.` : "Rien de prévu, rien ne presse.";
-  else phrase = `${ouvertes.length} chose${ouvertes.length > 1 ? "s" : ""} à faire${prochaine ? `, la prochaine à ${heureFr(prochaine.heure)}` : ""}.`;
-
-  if (evenement) phrase += ` ${evenement.titre} à ${heureFr(evenement.heure)}.`;
+  // La page suit l'heure (lib/moment) : la phrase compte quand une chose approche, et le soir elle fait le bilan et regarde demain.
+  const moment = momentDe(now.getHours());
+  const aHeure = taches.filter((t) => t.jour === today && t.heure && !t.fait).sort((a, b) => minutes(a.heure) - minutes(b.heure));
+  const premiereDemain = [...pourDemain].sort((a, b) => (a.heure ? minutes(a.heure) : 9999) - (b.heure ? minutes(b.heure) : 9999))[0];
+  const phrase = phraseDuJour({ ouvertes: ouvertes.length, faites: faites.length, aHeure, demain: premiereDemain, nowMin }, moment);
+  // La météo déjà lue pour le résumé du matin (gardée 3 h) : aujourd'hui, et le soir celle de demain.
+  const [meteoDuJour, setMeteoDuJour] = useState<Meteo | null>(null);
+  useEffect(() => { let vivant = true; meteo().then((m) => { if (vivant) setMeteoDuJour(m); }); return () => { vivant = false; }; }, [today]);
+  const ciel = moment === "soir" ? (phraseMeteo(meteoDuJour, demain, 0) && `Demain : ${phraseMeteo(meteoDuJour, demain, 0)}`) : phraseMeteo(meteoDuJour, today, now.getHours());
   const premiere = liste[0];
   // « Ensuite » peut montrer tout, seulement ce qui est pour soi, ou ce qui est pour l'autre (gardé sur le téléphone).
   const filtre = useReglage<Filtre>("filtreQui", "tout");
@@ -100,10 +104,12 @@ export function Aujourdhui({ taches, noms, proprio, now, modules, onOuvrir, onAl
   return (
     <>
       <p className="phrase">{phrase}</p>
+      {ciel && <p className="ciel">{ciel}</p>}
       {parLautre.length > 0 && (
         <p className="autre-fait">{noms[lautre]} a fait « {parLautre[0].titre} »{parLautre.length > 1 ? ` et ${parLautre.length - 1} autre${parLautre.length > 2 ? "s" : ""} chose${parLautre.length > 2 ? "s" : ""}` : ""}.</p>
       )}
       {travail && codeDuJour && <p className={`travail-accueil code-${codeDuJour.toLowerCase()}`}>{travail}{pars ? ` · ${pars}` : ""}</p>}
+      <LigneDuTemps aHeure={aHeure} travail={codeDuJour} nowMin={nowMin} onOuvrir={onOuvrir} />
       {taches.some((t) => t.ex) && (
         <div className="exemples">
           <span>Exemples pour essayer. Glisse une tâche vers la droite pour la monter, vers la gauche pour la descendre.</span>
