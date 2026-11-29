@@ -9,14 +9,15 @@ vi.stubGlobal("localStorage", { getItem: (k: string) => stock.get(k) ?? null, se
 
 import { db } from "../../data/db";
 import { GENRES } from "../../sync/genres";
-import { ajouterAPayer, ajouterCategorie, ajouterDepense, ajouterPoste, arreterPoste, changerCompteAPayer, choisirFin, cocherCharge, renommerCategorie, retirerCategorie, changerValeur, modifierDepense, commencer, estPaye, marquerPaye, noterSolde, payer, recalculerVirements, rembourser, retirerDerniereValeur } from "./actions";
+import { ajouterAPayer, ajouterCategorie, ajouterTreizieme, demarrerMois, ajouterDepense, ajouterPoste, arreterPoste, changerCompteAPayer, choisirFin, cocherCharge, renommerCategorie, retirerCategorie, changerValeur, modifierDepense, commencer, estPaye, marquerPaye, noterSolde, payer, recalculerVirements, rembourser, retirerDerniereValeur } from "./actions";
 import {
   DEPART, aRemplir, avancee, avances, avecTickets, bilan, debutBudget, depenseDuTicket, duA, echeancesDu, bornes, changer, chf, cleCategorie, dernierSolde, duMois, effets, enveloppes, historique, lireMontant, moisDe, nettoyerAPayer, nettoyerCategorie, nettoyerDepense, nettoyerPoste,
   nettoyerSolde, nomMois, parMois, periode, plusMoisB, posteRempli, proposerVirements, toutesCategories, valeurDe, type Depense, type Poste,
 } from "./donnees";
 import { budget } from "./index";
 import { OUTILS_BUDGET } from "./outilsEcho";
-import { PART_PLAISIR, alertesBudget, chercher, frequentes, enveloppesTropPetites, finsAChoisir, matinBudget, pointDuMois, projection, soldeEstime, tropVite } from "./donnees";
+import { lirePostes } from "./calendrier";
+import { PART_PLAISIR, poserDebuts, alertesBudget, chercher, frequentes, enveloppesTropPetites, finsAChoisir, matinBudget, pointDuMois, projection, soldeEstime, tropVite } from "./donnees";
 import type { Action, ContexteEcho } from "../../lib/echo/outils";
 
 // Un foyer d'essai (des chiffres ronds, pas ceux d'un vrai foyer).
@@ -814,5 +815,102 @@ describe("lot C : corrections de la revue", () => {
   it("« Souvent » ne mélange pas deux noms différents", () => {
     const D = (id: string, quoi: string): Depense => ({ id, jour: "2026-11-20", c: 500, quoi, cat: "plaisir", qui: "commun", cree: 1 });
     expect(frequentes([D("a", "☕"), D("b", "🍕")], "2026-11-27")).toEqual([]);
+  });
+});
+
+describe("démarrer un mois un autre jour", () => {
+  beforeEach(() => poserDebuts([]));
+  it("le mois démarre le jour choisi, le mois d'avant finit la veille ; tous les calculs suivent ; Annuler remet le 25", async () => {
+    await db.budget_postes.bulkAdd(FOYER);
+    expect(moisDe("2026-12-20")).toBe("2026-12");
+    expect(await demarrerMois("2027-01", "2026-12-20")).toBe(true);
+    expect(bornes("2026-12")).toEqual({ du: "2026-11-25", au: "2026-12-19" });
+    expect(bornes("2027-01")).toEqual({ du: "2026-12-20", au: "2027-01-24" });
+    expect(moisDe("2026-12-19")).toBe("2026-12");
+    expect(moisDe("2026-12-20")).toBe("2027-01");
+    expect(moisDe("2026-12-26")).toBe("2027-01");
+    expect(periode("2027-01")).toContain("20 déc");
+    expect(avancee("2027-01", "2026-12-20")).toMatchObject({ passes: 1, total: 36 });
+    // Une dépense du 21 décembre compte dans janvier.
+    expect(duMois([{ id: "d", jour: "2026-12-21", c: 100, quoi: "", cat: "courses", qui: "commun", cree: 1 }], "2027-01")).toHaveLength(1);
+    // Partagé : gardé sur la Part du plaisir, et repris tel quel du foyer.
+    const porteur = (await db.budget_postes.get(PART_PLAISIR))!;
+    expect(porteur.debuts).toEqual({ "2027-01": "2026-12-20" });
+    expect(nettoyerPoste(porteur)!.debuts).toEqual({ "2027-01": "2026-12-20" });
+    expect(nettoyerPoste({ ...porteur, debuts: { "2027-01": "2026-10-01" } })!.debuts).toBeUndefined(); // trop loin du 25
+    expect(nettoyerPoste({ ...porteur, id: "loyer" })!.debuts).toBeUndefined(); // seulement sur la Part du plaisir
+    await annuler();
+    expect((await db.budget_postes.get(PART_PLAISIR))!.debuts).toBeUndefined();
+    expect(moisDe("2026-12-20")).toBe("2026-12");
+  });
+  it("refuse un jour trop loin du 25 ou un mois trop court ; null remet le 25", async () => {
+    await db.budget_postes.bulkAdd(FOYER);
+    expect(await demarrerMois("2027-01", "2026-11-30")).toBe(false); // plus de 20 jours avant
+    expect(await demarrerMois("2027-01", "2027-01-10")).toBe(false); // plus de 10 jours après
+    expect(await demarrerMois("2026-12", "2026-12-04")).toBe(true);
+    expect(await demarrerMois("2027-01", "2026-12-10")).toBe(false); // décembre n'aurait que 6 jours
+    expect(await demarrerMois("2026-12", null)).toBe(true);
+    expect((await db.budget_postes.get(PART_PLAISIR))!.debuts).toBeUndefined();
+    await db.budget_postes.delete(PART_PLAISIR);
+    expect(await demarrerMois("2027-01", "2026-12-20")).toBe(false); // pas de budget commencé
+  });
+  it("le calendrier se pose à chaque lecture des postes (l'autre téléphone)", async () => {
+    await db.budget_postes.bulkAdd(FOYER.map((p) => p.id === PART_PLAISIR ? { ...p, debuts: { "2027-01": "2026-12-18" } } : p));
+    poserDebuts([]);
+    expect(moisDe("2026-12-18")).toBe("2026-12");
+    await lirePostes();
+    expect(moisDe("2026-12-18")).toBe("2027-01");
+  });
+});
+
+describe("le demi 13e salaire", () => {
+  it("rien avant le choix ; dans le mois, à l'épargne, ou moitié au commun ; seulement ce mois-là", async () => {
+    await db.budget_postes.bulkAdd(FOYER);
+    const avant = bilan(FOYER, M);
+    expect(await ajouterTreizieme("moi", 0, M, "mois")).toBe(false);
+    expect(await ajouterTreizieme("moi", 100_000, M, "mois")).toBe(true);
+    let b = bilan(await db.budget_postes.toArray(), M);
+    expect(b.reste.moi).toBe(avant.reste.moi + 100_000);
+    expect(bilan(await db.budget_postes.toArray(), plusMoisB(M, 1)).reste.moi).toBe(avant.reste.moi); // le mois suivant ne bouge pas
+    await annuler();
+    expect(await db.budget_postes.count()).toBe(FOYER.length);
+
+    await ajouterTreizieme("elle", 100_000, M, "epargne");
+    b = bilan(await db.budget_postes.toArray(), M);
+    expect(b.revenu.elle).toBe(avant.revenu.elle + 100_000);
+    expect(b.reste.elle).toBe(avant.reste.elle);
+    await annuler();
+
+    await ajouterTreizieme("moi", 100_001, M, "partage");
+    b = bilan(await db.budget_postes.toArray(), M);
+    expect(b.reste.moi).toBe(avant.reste.moi + 100_001 - 50_001);
+    expect(b.entree).toBe(avant.entree + 50_001);
+    // « Recalculer les virements » ne touche pas la part du 13e.
+    await recalculerVirements(M);
+    const treizieme = (await db.budget_postes.toArray()).find((p) => p.id.endsWith("-commun"))!;
+    expect(valeurDe(treizieme, M)).toBe(50_001);
+    expect(nettoyerPoste(treizieme)).toMatchObject({ fin: plusMoisB(M, 1), sorte: "virement", qui: "moi" });
+  });
+});
+
+describe("début d'un mois et 13e : corrections de la revue", () => {
+  beforeEach(() => poserDebuts([]));
+  it("revenir au 25 ne laisse pas un mois trop court ; des débuts qui se chevauchent arrivent nettoyés", async () => {
+    await db.budget_postes.bulkAdd(FOYER);
+    expect(await demarrerMois("2027-01", "2026-12-05")).toBe(false); // décembre n'aurait que 10 jours
+    expect(await demarrerMois("2027-01", "2026-12-12")).toBe(true);
+    expect(await demarrerMois("2027-02", "2027-01-05")).toBe(true);
+    expect(await demarrerMois("2027-01", null)).toBe(false); // janvier n'aurait que 11 jours
+    const porteur = (await db.budget_postes.get(PART_PLAISIR))!;
+    expect(nettoyerPoste({ ...porteur, debuts: { "2027-01": "2027-01-04", "2027-02": "2027-01-05" } })!.debuts).toEqual({ "2027-01": "2027-01-04" });
+  });
+  it("« Recalculer les virements » ne compte pas le 13e (rien ne gonfle les mois suivants)", async () => {
+    await db.budget_postes.bulkAdd(FOYER);
+    const entree = bilan(FOYER, M).entree;
+    await ajouterTreizieme("moi", 100_000, M, "partage");
+    await recalculerVirements(M);
+    const postes = await db.budget_postes.toArray();
+    expect(bilan(postes, M).entree).toBe(entree + 50_000);
+    expect(bilan(postes, plusMoisB(M, 1)).entree).toBe(entree);
   });
 });

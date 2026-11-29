@@ -3,6 +3,7 @@ import { CarteBudget } from "./Carte";
 import type { Module } from "../contrat";
 import { JourneeBudget } from "./Journee";
 import { NOMS_DEFAUT, db } from "../../data/db";
+import { lirePostes, suivreCalendrier } from "./calendrier";
 import { nettoyerNoms } from "../../lib/valider";
 import type { Personne } from "../../lib/types";
 import { plusJours } from "../../lib/dates";
@@ -25,6 +26,8 @@ function ditsBudget(alertes: Alerte[], jour: string, places: number): string[] {
   return montrees.map((a) => a.texte);
 }
 
+suivreCalendrier(); // les débuts de mois choisis à la main suivent partout, même Budget fermé
+
 export const budget: Module = {
   id: "budget",
   libelle: "Budget",
@@ -41,7 +44,7 @@ export const budget: Module = {
   // Puis, le matin seulement, ce qu'Echo voit venir (alertesBudget) : le point du 25, une enveloppe qui va trop vite, Entre nous qui traîne.
   matin: async ({ jour, demain }) => {
     const masques = ((await db.reglages.get("modulesMasques"))?.valeur as string[] | undefined) ?? [];
-    const postes = await db.budget_postes.toArray();
+    const postes = await lirePostes();
     const factures = matinBudget(await db.budget_apayer.toArray(), postes, jour, demain, masques.includes("maison"));
     if (demain) return factures;
     const depenses = avecTickets(await db.budget_depenses.toArray(), await db.cuisine_tickets.toArray(), debutBudget(postes));

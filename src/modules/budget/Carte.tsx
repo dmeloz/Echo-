@@ -3,6 +3,7 @@ import { Wallet } from "pulsoicon-react";
 import { CarteVivante } from "../../components/CarteVivante";
 import { Chiffre } from "../../components/Chiffre";
 import { db } from "../../data/db";
+import { lirePostes } from "./calendrier";
 import { auJour } from "../../lib/dates";
 import type { ContexteModule } from "../contrat";
 import { aRemplir, bilan, chf, echeancesDu, moisDe } from "./donnees";
@@ -10,7 +11,7 @@ import { aRemplir, bilan, chf, echeancesDu, moisDe } from "./donnees";
 // La carte vivante du Budget : ce qui te reste ce mois-ci (une barre qui se vide doucement), et ce qui est à payer aujourd'hui.
 // Pas de bouton « payer » ici : ce qui coûte de l'argent se fait dans le Budget.
 export function CarteBudget({ proprio, now, aller }: ContexteModule) {
-  const d = useLiveQuery(async () => ({ postes: await db.budget_postes.toArray(), apayer: await db.budget_apayer.toArray() }), [], undefined);
+  const d = useLiveQuery(async () => ({ postes: await lirePostes(), apayer: await db.budget_apayer.toArray() }), [], undefined);
   if (!d?.postes.length) return null;
   const today = auJour(0, now), mois = moisDe(today), b = bilan(d.postes, mois);
   const dues = echeancesDu(today, today, d.apayer, d.postes);

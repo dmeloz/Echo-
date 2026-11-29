@@ -1167,10 +1167,12 @@ button.ligne-journee.budget-noter { width: 100%; font: inherit; text-align: left
 /* ===== Budget ===== */
 /* Le mois regardé : deux flèches autour de son nom. */
 .budget-mois { display: flex; align-items: center; gap: var(--e2); margin: -4px 0 -2px -8px; }
-.budget-mois > button:not(.bouton-texte) { width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: var(--discret); display: grid; place-items: center; }
+.budget-mois > button:not(.bouton-texte):not(.budget-mois-titre) { width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: var(--discret); display: grid; place-items: center; }
 .budget-mois > button:disabled { opacity: .3; }
 .budget-mois > button:active { scale: .9; }
-.budget-mois > div { display: flex; flex-direction: column; line-height: 1.1; min-width: 96px; }
+.budget-mois > div, .budget-mois > .budget-mois-titre { display: flex; flex-direction: column; line-height: 1.1; min-width: 96px; }
+.budget-mois > .budget-mois-titre { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: left; align-items: flex-start; }
+.budget-mois > .budget-mois-titre:active { scale: .97; }
 .budget-mois b { font-size: var(--t-carte); font-weight: 800; letter-spacing: -.02em; }
 .budget-mois small { font-size: var(--t-petit); font-weight: 600; color: var(--discret); }
 .budget-mois .bouton-texte { margin-left: auto; }
