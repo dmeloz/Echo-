@@ -1122,6 +1122,13 @@ button.jour-repas:active { background: rgb(255 255 255 / .55); }
 .ligne-journee svg:last-child { color: var(--discret); }
 .ligne-journee:active { scale: .98; }
 .planning-jour .ligne-journee { margin: var(--e4) 0; }
+/* Budget sur l'accueil : noter une dépense en un geste (la ligne seule, ou un rond à côté de la ligne des factures). */
+button.ligne-journee.budget-noter { width: 100%; font: inherit; text-align: left; cursor: pointer; }
+.budget-noter svg:last-child { color: var(--bleu); }
+.budget-journee { display: flex; align-items: stretch; gap: var(--e3); }
+.budget-journee .ligne-journee { flex: 1; min-width: 0; }
+.budget-journee-plus { flex: none; width: 48px; border-radius: var(--r3); border: 1px solid var(--bord); background: rgb(255 255 255 / .55); color: var(--bleu); display: grid; place-items: center; }
+.budget-journee-plus:active { scale: .94; }
 /* Un trou de la journée : une ligne en pointillés, calme, qui ouvre l'ajout réglé sur cette heure. */
 .lt-libre button { display: flex; align-items: center; justify-content: space-between; gap: var(--e4); min-height: 44px; width: 100%; padding: 8px 14px; border-radius: 16px; border: 1.5px dashed rgb(18 40 58 / .16); background: none; font-size: 14px; color: var(--discret); text-align: left; }
 .lt-libre button b { color: var(--accent-texte); font-weight: 700; }
@@ -1197,6 +1204,9 @@ button.budget-enveloppe { width: 100%; text-align: left; font: inherit; color: i
 .budget-fin-ligne b small { font-weight: 600; color: var(--discret); font-size: var(--t-petit); }
 .budget-estime { display: inline-flex; align-items: baseline; gap: 4px; }
 .budget-estime small { font-size: var(--t-petit); color: var(--discret); }
+.budget-chercher { display: flex; flex-direction: column; gap: var(--e3); }
+.budget-categories { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--e4); }
+.budget-categories-boutons { display: flex; align-items: center; gap: var(--e4); margin-top: var(--e2); }
 .budget-actions .bouton { display: inline-flex; align-items: center; gap: var(--e3); }
 .budget-enveloppe .barre i.depasse { background: var(--urgent); }
 .budget-a-remplir { display: flex; flex-direction: column; gap: 2px; text-align: left; border: 0; border-radius: var(--r3); padding: 12px 16px; background: var(--bleu-pale); color: var(--encre); font: inherit; }

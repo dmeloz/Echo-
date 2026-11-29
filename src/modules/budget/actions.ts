@@ -3,7 +3,7 @@ import { db } from "../../data/db";
 import { auJour, nouvelId, sansAccents } from "../../lib/dates";
 import type { Personne } from "../../lib/types";
 import {
-  CATS_BASE, DEPART, avances, changer, chf, cleCategorie, ecrire, estTicket, somme, moisDe, nettoyerAPayer, proposerVirements, valeurDe,
+  CATS_BASE, DEPART, avances, toutesCategories, changer, chf, cleCategorie, ecrire, estTicket, somme, moisDe, nettoyerAPayer, proposerVirements, valeurDe,
   type APayer, type Categorie, type Changement, type ChoixFin, type Compte, type CompteSolde, type Depense, type Payeur, type Poste, type Rythme, type Solde, type Sorte,
 } from "./donnees";
 
@@ -179,7 +179,7 @@ export async function rembourser(qui: Personne, toutes: Depense[], now = new Dat
 export async function ajouterCategorie(nom: string): Promise<Categorie | null> {
   const n = propre(nom, 30), id = cleCategorie(n);
   if (!n || !id) return null;
-  const base = CATS_BASE.find((c) => c.id === id);
+  const base = CATS_BASE.find((c) => c.id === id || memeNom(c.nom, n)); // « Frais divers » est la catégorie de base « divers »
   if (base) return base;
   const la = await db.budget_categories.get(id);
   if (la) return la;
@@ -188,7 +188,66 @@ export async function ajouterCategorie(nom: string): Promise<Categorie | null> {
   return c;
 }
 
-/* ---------- Les soldes notés ---------- */
+// La catégorie qui porte déjà ce nom (« Frais divers » est la catégorie de base « divers », même si sa clé n'est pas celle du nom).
+async function categorieDuNom(n: string): Promise<Categorie | undefined> {
+  const toutes = toutesCategories(await db.budget_categories.toArray());
+  return toutes.find((k) => memeNom(k.nom, n)) ?? toutes.find((k) => k.id === cleCategorie(n));
+}
+const capitale = (n: string) => n[0].toUpperCase() + n.slice(1);
+
+// Renommer une catégorie créée. Un nom déjà pris par une autre catégorie les fond ensemble : ses dépenses (et son budget) passent à l'autre.
+// Les trois catégories de base ne se renomment pas. Tout se défait avec « Annuler ».
+export async function renommerCategorie(id: string, nom: string, now = new Date()): Promise<boolean> {
+  const n = propre(nom, 30);
+  if (!n || !cleCategorie(n) || CATS_BASE.some((b) => b.id === id)) return false;
+  const autreCat = await categorieDuNom(n);
+  if (autreCat && autreCat.id !== id) return fondre(id, autreCat.id, autreCat.nom, now);
+  const vers = cleCategorie(n);
+  if (vers === id) {
+    const la = await db.budget_categories.get(id), nouveau = capitale(n);
+    if (!la || la.nom === nouveau) return !!la;
+    await db.budget_categories.update(id, { nom: nouveau });
+    toast(`Catégorie renommée : ${nouveau}`, annuler(async () => {
+      if ((await db.budget_categories.get(id))?.nom === nouveau) await db.budget_categories.update(id, { nom: la.nom });
+    }));
+    return true;
+  }
+  return fondre(id, vers, capitale(n), now);
+}
+// Retirer une catégorie créée : ses dépenses vont dans Frais divers.
+export const retirerCategorie = (id: string, now = new Date()) => fondre(id, "divers", "Frais divers", now);
+
+async function fondre(de: string, vers: string, nom: string, now: Date): Promise<boolean> {
+  if (CATS_BASE.some((b) => b.id === de)) return false;
+  const mois = moisDe(auJour(0, now));
+  const fait = await db.transaction("rw", [db.budget_categories, db.budget_depenses, db.budget_postes], async () => {
+    const ancienne = await db.budget_categories.get(de);
+    if (!ancienne) return null;
+    // Deux budgets encore actifs ne se fondent pas (une charge arrêtée ne compte plus).
+    const actives = (await db.budget_postes.toArray()).filter((p) => valeurDe(p, mois) !== null);
+    if (actives.some((p) => p.cat === de) && actives.some((p) => p.cat === vers)) return "deux budgets" as const;
+    const existait = CATS_BASE.some((b) => b.id === vers) || !!(await db.budget_categories.get(vers));
+    if (!existait) await db.budget_categories.add({ id: vers, nom, cree: Date.now() });
+    const depenses = await db.budget_depenses.filter((d) => d.cat === de).primaryKeys();
+    const lignes = await db.budget_postes.filter((p) => p.cat === de).primaryKeys();
+    // Seulement le champ « cat » : le reste de chaque ligne (une valeur arrivée par la synchro) n'est pas réécrit.
+    await db.budget_depenses.where("id").anyOf(depenses).modify({ cat: vers });
+    await db.budget_postes.where("id").anyOf(lignes).modify({ cat: vers });
+    await db.budget_categories.delete(de);
+    return { ancienne, existait, depenses, lignes };
+  });
+  if (fait === "deux budgets") { toast("Les deux catégories ont un budget : arrête d'abord l'une des deux charges"); return false; }
+  if (!fait) return false;
+  const dit = vers === "divers" ? `${fait.ancienne.nom} : retirée, ses dépenses vont dans Frais divers` : `${fait.ancienne.nom} : maintenant « ${nom} »`;
+  toast(dit, annuler(() => db.transaction("rw", [db.budget_categories, db.budget_depenses, db.budget_postes], async () => {
+    // On ne remet que les lignes restées dans la catégorie d'arrivée (une ligne rechangée depuis garde son nouveau choix).
+    await db.budget_depenses.where("id").anyOf(fait.depenses).and((d) => d.cat === vers).modify({ cat: de });
+    await db.budget_postes.where("id").anyOf(fait.lignes).and((p) => p.cat === vers).modify({ cat: de });
+    await db.budget_categories.put(fait.ancienne);
+    if (!fait.existait && !(await db.budget_depenses.filter((d) => d.cat === vers).count())) await db.budget_categories.delete(vers);
+  })));
+  return true;
+}
 
 /* ---------- La fin du mois et les charges cochées ---------- */
 

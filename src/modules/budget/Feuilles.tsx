@@ -4,10 +4,10 @@ import { Drawer } from "vaul";
 import { auJour } from "../../lib/dates";
 import { vibrer } from "../../lib/gestes";
 import type { Noms, Personne } from "../../lib/types";
-import { ajouterCategorie, ajouterDepense, ajouterPoste, modifierDepense, retirerDepense, arreterPoste, changerPoste, changerValeur, noterSolde, recalculerVirements, retirerDerniereValeur } from "./actions";
+import { ajouterCategorie, ajouterDepense, renommerCategorie, retirerCategorie, ajouterPoste, modifierDepense, retirerDepense, arreterPoste, changerPoste, changerValeur, noterSolde, recalculerVirements, retirerDerniereValeur } from "./actions";
 import {
-  chf, ecrire, effets, estTicket, jourLong, historique, lireMontant, nomMois, plusMoisB, proposerVirements, toutesCategories, valeurDe,
-  type Categorie, type Compte, type CompteSolde, type Depense, type Effet, type Payeur, type Poste, type Rythme, type Sorte,
+  CATS_BASE, chf, ecrire, effets, estTicket, jourLong, historique, lireMontant, nomMois, plusMoisB, proposerVirements, toutesCategories, valeurDe,
+  type Categorie, type Compte, type Frequente, type CompteSolde, type Depense, type Effet, type Payeur, type Poste, type Rythme, type Sorte,
 } from "./donnees";
 
 // Les feuilles du Budget (elles montent du bas, comme la feuille d'une tâche).
@@ -177,8 +177,8 @@ export function FeuillePoste({ nouveau, mois, proprio, onFermer }: { nouveau: No
 
 // Une dépense : nouvelle (avec une catégorie de départ, quand on vient d'une enveloppe) ou déjà notée (depense), à modifier ou retirer.
 // Un ticket de Cuisine garde son montant, son nom et son jour : on change seulement sa catégorie et qui l'a payé.
-export function FeuilleDepense({ categories, noms, proprio, depense, cat: catDepart = "courses", onFermer }: {
-  categories: Categorie[]; noms: Noms; proprio: Personne; depense?: Depense; cat?: string; onFermer: () => void;
+export function FeuilleDepense({ categories, noms, proprio, depense, cat: catDepart = "courses", frequentes = [], onFermer }: {
+  categories: Categorie[]; noms: Noms; proprio: Personne; depense?: Depense; cat?: string; frequentes?: Frequente[]; onFermer: () => void;
 }) {
   const ticket = !!depense && estTicket(depense);
   const aujourdhui = auJour(0), hier = auJour(-1);
@@ -207,7 +207,15 @@ export function FeuilleDepense({ categories, noms, proprio, depense, cat: catDep
         <p className="aide-champ">Ticket de caisse du {jourLong(depense!.jour)}, {chf(depense!.c)} CHF. Il vient de Cuisine : son montant et son jour se changent là-bas.</p>
       ) : (
         <>
-          <ChampMontant id="b-dep-montant" valeur={texte} onChange={setTexte} focus={!depense} />
+          {/* Les dépenses qui reviennent : un geste remplit le nom, la catégorie et le montant de la dernière fois (le montant se change). */}
+          {!depense && frequentes.length > 0 && (
+            <div className="champ"><span className="lab">Souvent</span>
+              <div className="puces" role="group" aria-label="Les dépenses qui reviennent">
+                {frequentes.map((f) => <button key={`${f.quoi}|${f.cat}`} type="button" className="puce" aria-pressed={quoi === f.quoi && cat === f.cat} onClick={() => { vibrer(4); setQuoi(f.quoi); setCat(f.cat); setNouvelle(null); setTexte(chf(f.c).replace(/\s/g, "")); }}>{f.quoi} · {chf(f.c)}</button>)}
+              </div>
+            </div>
+          )}
+          <ChampMontant id="b-dep-montant" valeur={texte} onChange={setTexte} focus={!depense && !frequentes.length} />
           <div className="champ"><label htmlFor="b-dep-quoi">C'est quoi</label>
             <input id="b-dep-quoi" className="saisie" maxLength={80} enterKeyHint="done" value={quoi} onChange={(e) => setQuoi(e.target.value)} /></div>
           <div className="champ"><span className="lab">Quand</span>
@@ -257,6 +265,35 @@ export function FeuilleSolde({ compte, onFermer }: { compte: CompteSolde; onFerm
       <ChampMontant id="b-solde" valeur={texte} onChange={setTexte} focus />
       <p className="aide-champ centre">Le chiffre que tu vois dans ta banque aujourd'hui.</p>
       <Pied onFermer={onFermer} libelle="Noter" pret={c !== null} />
+    </Feuille>
+  );
+}
+
+/* ---------- Les catégories ---------- */
+
+// Les catégories créées : les renommer (le nom d'une autre catégorie les fond ensemble) ou les retirer (leurs dépenses vont dans Frais divers).
+export function FeuilleCategories({ categories, onFermer }: { categories: Categorie[]; onFermer: () => void }) {
+  const creees = categories.filter((k) => !CATS_BASE.some((b) => b.id === k.id)).sort((a, b) => a.cree - b.cree);
+  const [noms, setNoms] = useState<Record<string, string>>({});
+  return (
+    <Feuille titre="Les catégories" onFermer={onFermer}>
+      <p className="aide-champ">Courses, Plaisir et Frais divers restent toujours. Écris le nom d'une autre catégorie pour fondre les deux ensemble.</p>
+      {creees.length === 0 ? <p className="aide-champ">Pas encore de catégorie à vous. Elles se créent en notant une dépense, avec « Nouvelle ».</p> : (
+        <ul className="budget-categories">{creees.map((k) => {
+          const nom = noms[k.id] ?? k.nom, change = nom.trim() && nom.trim() !== k.nom;
+          return (
+            <li key={k.id}>
+              <label className="vh" htmlFor={`b-cat-${k.id}`}>Nom de {k.nom}</label>
+              <input id={`b-cat-${k.id}`} className="saisie" maxLength={30} enterKeyHint="done" value={nom} onChange={(e) => setNoms({ ...noms, [k.id]: e.target.value })} />
+              <div className="budget-categories-boutons">
+                {change && <button type="button" className="bouton petit" onClick={async () => { vibrer(8); if (await renommerCategorie(k.id, nom)) setNoms((x) => { const { [k.id]: _fait, ...reste } = x; return reste; }); }}>Renommer</button>}
+                <button type="button" className="bouton-texte danger" onClick={() => { vibrer(8); retirerCategorie(k.id); }}>Retirer</button>
+              </div>
+            </li>
+          );
+        })}</ul>
+      )}
+      <div className="actions"><div className="droite"><button type="button" className="bouton" onClick={onFermer}>Fermer</button></div></div>
     </Feuille>
   );
 }

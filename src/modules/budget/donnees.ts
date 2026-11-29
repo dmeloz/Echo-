@@ -66,6 +66,8 @@ export interface Poste {
 export type ChoixFin = "epargne" | "report";
 export interface Fin { choix: ChoixFin; c: number; quand: number; par?: Personne }
 export const PART_PLAISIR = "part-plaisir";
+// La tuile de l'accueil demande d'ouvrir la feuille d'une nouvelle dépense (clé de sessionStorage, lue une fois à l'arrivée dans Budget).
+export const OUVRIR_DEPENSE = "echo-budget-ouvrir-depense";
 
 // La valeur d'un poste pour un mois : la dernière qui vaut à partir d'un mois passé ou de celui-ci ; une valeur « une seule fois » pour ce mois
 // passe devant, sauf si on a reposé depuis une valeur durable pour ce même mois (la dernière décision gagne).
@@ -167,6 +169,29 @@ export interface Categorie { id: string; nom: string; cree: number }
 export const CATS_BASE: Categorie[] = [{ id: "courses", nom: "Courses", cree: 0 }, { id: "plaisir", nom: "Plaisir", cree: 0 }, { id: "divers", nom: "Frais divers", cree: 0 }];
 export const cleCategorie = (nom: string) => sansAccents(nom).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
 export const toutesCategories = (creees: Categorie[]) => [...CATS_BASE, ...creees.filter((c) => !CATS_BASE.some((b) => b.id === c.id)).sort((a, b) => a.cree - b.cree)];
+
+// Les dépenses qui reviennent (le même nom dans la même catégorie au moins deux fois en 90 jours) : notées en un geste.
+// Le montant proposé est celui de la dernière fois. Les tickets de Cuisine n'en font pas partie (ils arrivent tout seuls).
+export interface Frequente { quoi: string; cat: string; c: number; fois: number }
+export function frequentes(depenses: Depense[], today: string, n = 6): Frequente[] {
+  const depuis = iso(new Date(Date.parse(today + "T12:00:00") - 90 * 86_400_000));
+  const groupes = new Map<string, { d: Depense; fois: number }>();
+  for (const d of depenses) {
+    if (estTicket(d) || !d.quoi.trim() || d.jour < depuis || d.jour > today) continue;
+    const cle = `${sansAccents(d.quoi).replace(/\s+/g, " ").trim()}|${d.cat}`, la = groupes.get(cle);
+    if (!la) groupes.set(cle, { d, fois: 1 });
+    else { la.fois++; if (d.jour > la.d.jour || (d.jour === la.d.jour && d.cree > la.d.cree)) la.d = d; }
+  }
+  return [...groupes.values()].filter((g) => g.fois >= 2).sort((a, b) => b.fois - a.fois || b.d.jour.localeCompare(a.d.jour)).slice(0, n)
+    .map((g) => ({ quoi: g.d.quoi, cat: g.d.cat, c: g.d.c, fois: g.fois }));
+}
+// Chercher dans toutes les dépenses : un mot (dans le nom), une catégorie, qui a payé. Les plus récentes d'abord.
+export interface Filtre { mot?: string; cat?: string; qui?: Payeur }
+export function chercher(depenses: Depense[], f: Filtre): Depense[] {
+  const mot = f.mot ? sansAccents(f.mot).trim() : "";
+  return depenses.filter((d) => (!mot || sansAccents(d.quoi).includes(mot)) && (!f.cat || d.cat === f.cat) && (!f.qui || d.qui === f.qui))
+    .sort((a, b) => b.jour.localeCompare(a.jour) || b.cree - a.cree);
+}
 
 export function duMois(depenses: Depense[], mois: string): Depense[] {
   const { du, au } = bornes(mois);

@@ -9,9 +9,9 @@ import { vibrer } from "../../lib/gestes";
 import { autre, type Noms, type Personne } from "../../lib/types";
 import type { ContexteModule } from "../contrat";
 import { changerCompteAPayer, changerValeur, choisirFin, cocherCharge, commencer, payer, rembourser } from "./actions";
-import { FeuilleChanger, FeuilleDepense, FeuillePoste, FeuilleSolde, type Nouveau } from "./Feuilles";
+import { FeuilleCategories, FeuilleChanger, FeuilleDepense, FeuillePoste, FeuilleSolde, type Nouveau } from "./Feuilles";
 import {
-  PART_PLAISIR, aRemplir, avances, avancee, avecTickets, bilan, bornes, chf, debutBudget, duA, estTicket, dernierSolde, duMois, enveloppes, jourLong, moisDe, nomMois, parMois, periode, plusMoisB, pointDuMois, resteAPayer, chargesFixes, finsAChoisir, soldeEstime, estPayee, toutesCategories, tropVite, enveloppesTropPetites, valeurDe, vivants,
+  PART_PLAISIR, aRemplir, avances, avancee, avecTickets, bilan, bornes, chf, debutBudget, duA, estTicket, dernierSolde, duMois, enveloppes, jourLong, moisDe, nomMois, parMois, periode, plusMoisB, pointDuMois, resteAPayer, chargesFixes, chercher, frequentes, OUVRIR_DEPENSE, type Payeur, finsAChoisir, soldeEstime, estPayee, toutesCategories, tropVite, enveloppesTropPetites, valeurDe, vivants,
   type APayer, type Bilan, type Categorie, type CompteSolde, type Depense, type Enveloppe, type Poste, type Solde,
 } from "./donnees";
 
@@ -72,9 +72,9 @@ function Depart() {
 
 /* ---------- Mois : ce qui reste à chacun, puis le commun ---------- */
 
-function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, apayer, today, onChacun, onPartie, onPoint, onEnveloppe, onDepense }: Vue & {
+function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, apayer, today, onChacun, onPartie, onPoint, onEnveloppe, onDepense, onChercher }: Vue & {
   depenses: Depense[]; categories: Categorie[]; apayer: APayer[]; today: string; onChacun: (p: Personne) => void; onPartie: (p: Partie) => void; onPoint: () => void;
-  onEnveloppe: (cat: string) => void; onDepense: (f: FeuilleDep) => void;
+  onEnveloppe: (cat: string) => void; onDepense: (f: FeuilleDep) => void; onChercher: () => void;
 }) {
   const [facture, setFacture] = useState<string | null>(null);
   const [toutes, setToutes] = useState(false);
@@ -168,7 +168,8 @@ function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, ap
         </section>
       )}
 
-      <section className="g liste-stock budget-liste"><span className="lab">Dépenses de {nomMois(mois).toLowerCase()}</span>
+      <section className="g liste-stock budget-liste">
+        <div className="budget-tete"><span className="lab">Dépenses de {nomMois(mois).toLowerCase()}</span><button type="button" className="bouton-texte" aria-label="Chercher dans les dépenses" onClick={onChercher}>Chercher</button></div>
         {ds.length === 0 ? <p className="aide-champ">Aucune dépense notée. Le bouton « Dépense » est en haut de l'écran.</p> : (
           <>
             <ul>{(toutes ? ds : ds.slice(0, 30)).map((d) => <LigneDepense key={d.id} d={d} cats={cats} noms={noms} proprio={proprio} onOuvrir={(x) => onDepense({ depense: x })} />)}</ul>
@@ -219,6 +220,46 @@ function DetailEnveloppe({ postes, mois, noms, proprio, ouvrir, cat, depenses, c
       <section className="g liste-stock budget-liste"><span className="lab">Dépenses de {nomMois(mois).toLowerCase()}</span>
         {ds.length === 0 ? <p className="aide-champ">Rien de noté dans {nom.toLowerCase()} ce mois-ci.</p>
           : <ul>{ds.map((d) => <LigneDepense key={d.id} d={d} cats={cats} noms={noms} proprio={proprio} sansCat onOuvrir={(x) => onDepense({ depense: x })} />)}</ul>}
+      </section>
+    </>
+  );
+}
+
+/* ---------- Chercher dans toutes les dépenses ---------- */
+
+function Recherche({ depenses, categories, noms, proprio, onRetour, onDepense, onCategories }: {
+  depenses: Depense[]; categories: Categorie[]; noms: Noms; proprio: Personne; onRetour: () => void; onDepense: (d: Depense) => void; onCategories: () => void;
+}) {
+  const [mot, setMot] = useState("");
+  const [cat, setCat] = useState<string | undefined>();
+  const [qui, setQui] = useState<Payeur | undefined>();
+  const toutes = toutesCategories(categories), cats = new Map(toutes.map((c) => [c.id, c.nom]));
+  // Seulement les catégories où il y a des dépenses, pour des puces utiles.
+  const utilisees = toutes.filter((k) => depenses.some((d) => d.cat === k.id));
+  // Une catégorie retirée ou fondue depuis (feuille des catégories) ne filtre plus.
+  const catVue = cat && toutes.some((k) => k.id === cat) ? cat : undefined;
+  const trouvees = chercher(depenses, { mot, cat: catVue, qui }), total = trouvees.reduce((x, d) => x + d.c, 0);
+  const l_autre = autre(proprio);
+  return (
+    <>
+      <button type="button" className="retour-agenda" onClick={onRetour}><ChevronLeft size={18} strokeWidth={2} animated={false} /> Budget</button>
+      <section className="g budget-chercher">
+        <label className="vh" htmlFor="b-chercher">Chercher une dépense</label>
+        <input id="b-chercher" className="saisie" type="search" placeholder="Migros, essence, pizza…" enterKeyHint="search" value={mot} onChange={(e) => setMot(e.target.value)} />
+        <div className="puces" role="group" aria-label="Catégorie">
+          <button type="button" className="puce" aria-pressed={!catVue} onClick={() => setCat(undefined)}>Toutes</button>
+          {utilisees.map((k) => <button key={k.id} type="button" className="puce" aria-pressed={catVue === k.id} onClick={() => { vibrer(4); setCat(catVue === k.id ? undefined : k.id); }}>{k.nom}</button>)}
+        </div>
+        <div className="puces" role="group" aria-label="Qui a payé">
+          {([[undefined, "Tout le monde"], ["commun", "Compte commun"], [proprio, noms[proprio]], [l_autre, noms[l_autre]]] as Array<[Payeur | undefined, string]>).map(([q, n]) =>
+            <button key={q ?? "tous"} type="button" className="puce" aria-pressed={qui === q} onClick={() => { vibrer(4); setQui(q); }}>{n}</button>)}
+        </div>
+        <button type="button" className="bouton-texte gauche" onClick={onCategories}>Renommer ou retirer une catégorie</button>
+      </section>
+      <section className="g liste-stock budget-liste">
+        <div className="budget-tete"><span className="lab">{trouvees.length > 1 ? `${trouvees.length} dépenses` : trouvees.length ? "1 dépense" : "Rien trouvé"}</span>{trouvees.length > 0 && <small>{chf(total)} en tout</small>}</div>
+        {trouvees.length > 0 && <ul>{trouvees.slice(0, 100).map((d) => <LigneDepense key={d.id} d={d} cats={cats} noms={noms} proprio={proprio} onOuvrir={onDepense} />)}</ul>}
+        {trouvees.length > 100 && <p className="aide-champ">Les 100 plus récentes sont montrées : précise la recherche pour voir les autres.</p>}
       </section>
     </>
   );
@@ -494,13 +535,18 @@ export function PageBudget({ noms, proprio, now }: ContexteModule) {
   const [chacun, setChacun] = useState<Personne | null>(null);
   const [changer, setChanger] = useState<string | null>(null);
   const [nouveau, setNouveau] = useState<Nouveau | null>(null);
-  const [feuilleDep, setFeuilleDep] = useState<FeuilleDep | null>(null);
+  // Le rond « + » de la tuile de l'accueil ouvre la feuille d'une dépense dès l'arrivée ici.
+  const [feuilleDep, setFeuilleDep] = useState<FeuilleDep | null>(() => { try { return sessionStorage.getItem(OUVRIR_DEPENSE) ? {} : null; } catch { return null; } });
   const [enveloppe, setEnveloppe] = useState<string | null>(null);
+  const [recherche, setRecherche] = useState(false);
+  const [gererCats, setGererCats] = useState(false);
+  // La demande de la tuile est lue à l'arrivée (état de départ), puis effacée.
+  useEffect(() => { try { sessionStorage.removeItem(OUVRIR_DEPENSE); } catch { /* rien */ } }, []);
   const [solde, setSolde] = useState<CompteSolde | null>(null);
   const [groupe, setGroupe] = useState<string | null>(null);
-  useEffect(() => { document.querySelector(".defile")?.scrollTo(0, 0); }, [partie, chacun, entreNous, point, decalage, enveloppe]);
+  useEffect(() => { document.querySelector(".defile")?.scrollTo(0, 0); }, [partie, chacun, entreNous, point, decalage, enveloppe, recherche]);
   // Le geste « retour » de l'app (glisser vers la droite) ferme le détail de chacun.
-  useEffect(() => { const retour = () => { setChacun(null); setGroupe(null); setEntreNous(false); setPoint(false); setEnveloppe(null); }; window.addEventListener("echo-retour", retour); return () => window.removeEventListener("echo-retour", retour); }, []);
+  useEffect(() => { const retour = () => { setChacun(null); setGroupe(null); setEntreNous(false); setPoint(false); setEnveloppe(null); setRecherche(false); }; window.addEventListener("echo-retour", retour); return () => window.removeEventListener("echo-retour", retour); }, []);
 
   if (!donnees) return null;
   const { postes, categories, soldes, apayer } = donnees;
@@ -518,11 +564,13 @@ export function PageBudget({ noms, proprio, now }: ContexteModule) {
     <>
       {aChanger && <FeuilleChanger key={aChanger.id} poste={aChanger} postes={postes} mois={mois} noms={noms} proprio={proprio} onFermer={() => setChanger(null)} />}
       {nouveau && <FeuillePoste nouveau={nouveau} mois={mois} proprio={proprio} onFermer={() => setNouveau(null)} />}
-      {feuilleDep && <FeuilleDepense key={feuilleDep.depense?.id ?? feuilleDep.cat ?? "nouvelle"} categories={categories} noms={noms} proprio={proprio} depense={feuilleDep.depense} cat={feuilleDep.cat} onFermer={() => setFeuilleDep(null)} />}
+      {feuilleDep && <FeuilleDepense key={feuilleDep.depense?.id ?? feuilleDep.cat ?? "nouvelle"} categories={categories} noms={noms} proprio={proprio} depense={feuilleDep.depense} cat={feuilleDep.cat} frequentes={feuilleDep.depense ? [] : frequentes(depenses, today)} onFermer={() => setFeuilleDep(null)} />}
+      {gererCats && <FeuilleCategories categories={categories} onFermer={() => setGererCats(false)} />}
       {solde && <FeuilleSolde compte={solde} onFermer={() => setSolde(null)} />}
     </>
   );
 
+  if (recherche) return <><Recherche depenses={depenses} categories={categories} noms={noms} proprio={proprio} onRetour={() => setRecherche(false)} onDepense={(d) => setFeuilleDep({ depense: d })} onCategories={() => setGererCats(true)} />{feuilles}</>;
   if (enveloppe) return <><DetailEnveloppe {...vue} cat={enveloppe} depenses={depenses} categories={categories} today={today} onRetour={() => setEnveloppe(null)} onDepense={setFeuilleDep} onNouveau={setNouveau} />{feuilles}</>;
   if (point) return <><PointDuMois postes={postes} mois={mois} noms={noms} proprio={proprio} depenses={depenses} categories={categories} apayer={apayer} today={today} onRetour={() => setPoint(false)} onCategorie={setEnveloppe} />{feuilles}</>;
   if (entreNous) return <><EntreNous depenses={depenses} categories={categories} noms={noms} proprio={proprio} onRetour={() => setEntreNous(false)} onDepense={(d) => setFeuilleDep({ depense: d })} />{feuilles}</>;
@@ -567,7 +615,7 @@ export function PageBudget({ noms, proprio, now }: ContexteModule) {
       <Fragment key={mois}>
       {partie === "charges" ? <Charges {...vue} today={today} onChacun={setChacun} onNouveau={setNouveau} onGroupe={setGroupe} />
         : partie === "comptes" ? <Comptes {...vue} soldes={soldes} depenses={depenses} apayer={apayer} today={today} onSolde={setSolde} onNouveau={setNouveau} onGroupe={setGroupe} />
-        : <Mois {...vue} depenses={depenses} categories={categories} apayer={apayer} today={today} onChacun={setChacun} onPartie={(p) => poserReglage("budgetPartie", p)} onPoint={() => setPoint(true)} onEnveloppe={setEnveloppe} onDepense={setFeuilleDep} />}
+        : <Mois {...vue} depenses={depenses} categories={categories} apayer={apayer} today={today} onChacun={setChacun} onPartie={(p) => poserReglage("budgetPartie", p)} onPoint={() => setPoint(true)} onEnveloppe={setEnveloppe} onDepense={setFeuilleDep} onChercher={() => setRecherche(true)} />}
       </Fragment>
       {feuilles}
     </>

@@ -223,3 +223,10 @@ Demande de Dany après l'essai de Sarah : tout ce qui se modifie se touche, sans
 - **Payé ce mois** (Charges, mois en cours) : les charges fixes du foyer (pas les enveloppes, pas les charges à l'année) se cochent (`cocherCharge`, champ `payes` : mois → jour).
 - **Solde estimé** (`soldeEstime`, Comptes et Echo) : à partir du dernier solde noté (compte commun ajouté aux soldes) ; le 25, les virements entrent au commun, la part du compte facture et l'épargne en sortent ; les charges fixes sortent quand elles sont cochées (ou une fois leur mois passé) ; les dépenses du compte commun ; les remboursements d'Entre nous ; les factures « À payer » payées par ce compte ; une charge à l'année le jour de son échéance (sauf la même facture déjà dans À payer ; sans échéance, elle n'est pas retirée).
 - Synchro : `fins`, `payes` et le solde « commun » passent par `nettoyerPoste` / `nettoyerSolde` (pas de migration : la table `elements` garde la ligne entière).
+
+## Budget · lot C, ranger et noter vite (2026-11-29)
+
+- **Chercher** (bouton « Chercher » des dépenses du mois, vue `Recherche`, `chercher`) : un mot (sans accents), une catégorie, qui a payé, sur tous les mois ; total des trouvées ; 100 lignes au plus.
+- **Catégories** (`FeuilleCategories`, `renommerCategorie`, `retirerCategorie`) : renommer une catégorie créée ; le nom d'une autre catégorie les fond ensemble (dépenses et budget passent à l'autre) ; retirer = fondre dans Frais divers. Les trois de base restent. Refusé si les deux ont chacune un budget. « Annuler » remet seulement les lignes pas rechangées depuis.
+- **Souvent** (`frequentes`) : dans une nouvelle dépense, les dépenses au même nom et dans la même catégorie au moins deux fois en 90 jours (pas les tickets), avec le dernier montant.
+- **Accueil** (`JourneeBudget`, pas dans l'Agenda) : « noter une dépense » en un geste (ligne seule, ou rond « + » à côté de la ligne des factures) ; le Budget s'ouvre avec la feuille (`OUVRIR_DEPENSE` dans sessionStorage, lu comme état de départ).
