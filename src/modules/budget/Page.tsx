@@ -1,6 +1,6 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { ChevronLeft, ChevronRight, Plus, Users } from "pulsoicon-react";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { db } from "../../data/db";
 import { lirePostes } from "./calendrier";
@@ -98,11 +98,11 @@ function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, ap
   const demarrer = enCours && today >= plusJours(bornes(mois).au, -(JOURS_DEMARRER - 1)) && !debutDuMois(suivant).change && debutAccepte(suivant, today);
   // Janvier ouvre l'année : la clôture de l'année d'avant est à côté, s'il y a eu un budget cette année-là.
   const anneeFinie = mois.endsWith("-01") ? String(Number(mois.slice(0, 4)) - 1) : null;
-  const cloture = anneeFinie && clotureAnnee(postes, depenses, anneeFinie, today, categories);
+  const cloture = useMemo(() => anneeFinie ? clotureAnnee(postes, depenses, anneeFinie, today, categories) : null, [anneeFinie, postes, depenses, today, categories]);
   return (
     <>
       {cloture && (
-        <button type="button" className="budget-a-remplir budget-cloture" onClick={() => { vibrer(4); onCloture(cloture.annee); }}>
+        <button type="button" className="budget-a-remplir" onClick={() => { vibrer(4); onCloture(cloture.annee); }}>
           <b>{mois.slice(0, 4)} commence · Clôture {cloture.annee}</b><span>Ce que l'année a donné : dépensé, mis de côté, les enveloppes.</span>
         </button>
       )}
@@ -357,6 +357,8 @@ function PointDuMois({ postes, mois, noms, proprio, depenses, categories, apayer
 
 /* ---------- La clôture d'une année ---------- */
 
+const jourAn = (jour: string) => new Date(jour + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+
 function ClotureAnnee({ postes, depenses, categories, annee, today, onRetour }: { postes: Poste[]; depenses: Depense[]; categories: Categorie[]; annee: string; today: string; onRetour: () => void }) {
   const c = clotureAnnee(postes, depenses, annee, today, categories);
   const cats = new Map(toutesCategories(categories).map((k) => [k.id, k.nom]));
@@ -366,7 +368,7 @@ function ClotureAnnee({ postes, depenses, categories, annee, today, onRetour }: 
       {!c ? <p className="phrase">Pas de budget en {annee}.</p> : (
         <>
           <p className="phrase">
-            <b>Clôture {annee}.</b> {c.mois.length > 1 ? `${c.mois.length} mois de budget, de ${nomMois(c.mois[0]).toLowerCase()} à ${nomMois(c.mois[c.mois.length - 1]).toLowerCase()}` : `1 mois de budget, ${nomMois(c.mois[0]).toLowerCase()}`} ({jourLong(c.du)} – {jourLong(c.au)}){c.fini ? "." : ", pas encore fini."}
+            <b>Clôture {annee}.</b> {c.mois.length > 1 ? `${c.mois.length} mois de budget, de ${nomMois(c.mois[0]).toLowerCase()} à ${nomMois(c.mois[c.mois.length - 1]).toLowerCase()}` : `1 mois de budget, ${nomMois(c.mois[0]).toLowerCase()}`} ({jourAn(c.du)} – {jourAn(c.au)}){c.fini ? "." : ", pas encore fini."}
           </p>
           <section className="g liste-stock budget-liste">
             <div className="budget-tete colonne"><small>Dépensé sur l'année</small><Chf c={c.depense} grand />
@@ -667,7 +669,7 @@ export function PageBudget({ noms, proprio, now }: ContexteModule) {
       {entete && createPortal(<button type="button" className="pilule-entete" onClick={() => setFeuilleDep({})}><Plus size={17} strokeWidth={2.4} />Dépense</button>, entete)}
       <div className="budget-mois" role="group" aria-label="Choisir le mois">
         <button type="button" aria-label="Mois d'avant" data-va="avant" onClick={() => { vibrer(4); setDecalage(decalage - 1); }}><ChevronLeft size={18} strokeWidth={2.4} animated={false} /></button>
-        <button type="button" className="budget-mois-titre" aria-label={`${nomMois(mois)}, ${periode(mois)}${debutDuMois(mois).change ? ", début choisi à la main" : ""} : changer le premier jour`} onClick={() => { vibrer(4); setDebut(mois); }}>
+        <button type="button" className="budget-mois-titre" aria-label={`${nomMois(mois)}${mois.endsWith("-01") ? ` ${mois.slice(0, 4)}` : ""}, ${periode(mois)}${debutDuMois(mois).change ? ", début choisi à la main" : ""} : changer le premier jour`} onClick={() => { vibrer(4); setDebut(mois); }}>
           <b>{nomMois(mois)}{mois.endsWith("-01") ? ` ${mois.slice(0, 4)}` : ""}</b><small>{periode(mois)}{debutDuMois(mois).change ? " · début choisi" : ""}</small>
         </button>
         <button type="button" aria-label="Mois suivant" data-va="apres" disabled={decalage >= 1} onClick={() => { vibrer(4); setDecalage(decalage + 1); }}><ChevronRight size={18} strokeWidth={2.4} animated={false} /></button>

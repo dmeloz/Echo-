@@ -933,3 +933,20 @@ describe("la clôture d'une année", () => {
     expect(clotureAnnee([], ds, "2026", "2026-12-27")).toBeNull();
   });
 });
+
+describe("la clôture : corrections de la revue", () => {
+  beforeEach(() => poserDebuts([]));
+  it("un budget passé sous zéro par un report ne « tient » pas ; le plaisir envoyé à l'épargne ne compte qu'une fois ; le 13e mis de côté compte", () => {
+    const D = (id: string, jour: string, c: number, cat = "courses"): Depense => ({ id, jour, c, quoi: "", cat, qui: "commun", cree: 1 });
+    const postes = FOYER.map((p) => p.id === "courses" ? { ...p, fins: { "2026-11": { choix: "report" as const, c: -60_000, quand: 1 } } }
+      : p.id === PART_PLAISIR ? { ...p, fins: { "2026-11": { choix: "epargne" as const, c: 10_000, quand: 1 } } } : p);
+    postes.push({ id: "treizieme-x-epargne", nom: "13e mis de côté", sorte: "perso", qui: "moi", rythme: "mois", valeurs: [{ des: "2026-12", c: 30_000, quand: 1 }], fin: "2027-01", cree: 1 });
+    const ds = [D("a", "2026-11-01", 110_000), D("b", "2026-12-01", 20_000)];
+    const c = clotureAnnee(postes, ds, "2026", "2026-12-27")!;
+    expect(c.enveloppes.find((e) => e.cat === "courses")).toMatchObject({ tenus: 0, mois: 2 });
+    const b = bilan(FOYER, M);
+    expect(c.plaisir).toBe(2 * b.plaisir - 10_000);
+    expect(c.epargne).toBe(2 * b.epargne + 10_000 + 30_000);
+    expect(clotureAnnee(postes, ds, "2026", "2026-12-10")!.plusCher).toBeNull(); // un seul mois fini : rien à comparer
+  });
+});
