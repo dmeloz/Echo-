@@ -23,6 +23,8 @@ import { MAX_SOUVENIR, MAX_SOUVENIRS } from "../../supabase/functions/_shared/ec
 
 type Theme = "foyer" | "echo" | "notifications" | "agenda" | "modules" | "app";
 // Un module construit peut avoir sa propre sous-page : sa ligne arrive dans le sommaire, à son nom.
+// Avant « Tout effacer » : chaque module retire ce qu'il garde ailleurs (les photos des papiers sur le serveur). Une panne n'empêche pas d'effacer.
+const avantToutEffacer = () => Promise.all(MODULES.map((m) => m.avantToutEffacer?.().catch(() => {})));
 const avecReglages = (masques: string[]) => MODULES.filter((m) => m.etat === "construit" && m.Reglages && !masques.includes(m.id));
 
 // Réglages : un sommaire de 6 lignes qui disent leur état, et un toucher ouvre la page du thème.
@@ -240,7 +242,7 @@ function SectionApp({ taches, onGuide, toi }: { taches: Tache[]; onGuide: () => 
             : <button className="bouton second" disabled={occupe} onClick={() => { setOccupe(true); quandFait(remettreExemples(), "Exemples remis").finally(() => setOccupe(false)); }}>Remettre les exemples</button>}
           <button className={`bouton danger${sur ? " sur" : ""}`} onClick={() => {
             if (!sur) { setSur(true); setTimeout(() => setSur(false), 4000); return; }
-            setSur(false); quandFait(toutEffacer(), "Tout est effacé", "Pas effacé. Rien n'a changé. Réessaie.");
+            setSur(false); quandFait(avantToutEffacer().then(toutEffacer), "Tout est effacé", "Pas effacé. Rien n'a changé. Réessaie.");
           }}>{sur ? "Touche encore pour confirmer" : relie ? "Tout effacer, pour vous deux" : "Tout effacer"}</button>
         </div>
       </section>

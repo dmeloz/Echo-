@@ -29,6 +29,7 @@ export const maison: Module = {
   Journee: JourneeMaison,
   Reglages: ReglagesMaison,
   outils: OUTILS_MAISON,
+  avantToutEffacer: () => import("./photosPapiers").then((m) => m.oublierToutesLesPhotos()),
   matin: async ({ jour, demain }) => matinPapiers(await db.maison_papiers.toArray(), jour, demain),
   // « j'ai passé l'aspirateur » coche la corvée ; « corvée : litière tous les 2 jours » en ajoute une ; « à réparer : le robinet » note une réparation ; « facture : Swisscom 89.90 le 15.12 » range un papier.
   comprendre: (texte) => {

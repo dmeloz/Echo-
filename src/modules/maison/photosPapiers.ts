@@ -55,6 +55,26 @@ export async function oublierPhotos(noms: string[]) {
   if (f) await serveur().then((supa) => supa.storage.from(SEAU).remove(noms.map((n) => `${f.id}/${n}`))).catch(() => {});
 }
 
+// « Tout effacer » : les photos de tous les papiers, sur ce téléphone et dans le dossier du foyer sur le serveur
+// (aussi celles prises par l'autre téléphone et pas encore téléchargées ici).
+export async function oublierToutesLesPhotos() {
+  const noms = new Set((await db.maison_papiers.toArray()).flatMap((p) => p.photos));
+  for (const x of await db.photos.filter((x) => x.tacheId.startsWith("papier:")).toArray()) noms.add(x.id);
+  const f = await lireFoyer();
+  if (f) {
+    // Ce que le dossier du foyer contient vraiment : même une photo qu'aucun papier ne porte plus.
+    const supa = await serveur().catch(() => null);
+    for (let de = 0; supa; de += 100) {
+      const { data, error } = await supa.storage.from(SEAU).list(f.id, { limit: 100, offset: de });
+      if (error || !data?.length) break;
+      for (const o of data) if (o.name.endsWith(".jpg")) noms.add(o.name);
+      if (data.length < 100) break;
+    }
+  }
+  await oublierPhotos([...noms]);
+  await db.reglages.delete(ENVOYEES);
+}
+
 // À l'ouverture de Papiers : les photos prises sans internet partent, et celles qu'aucun papier ne porte plus
 // (papier ou photo retirés sur l'autre téléphone, message d'annulation balayé) quittent le téléphone et le serveur après un jour.
 export async function envoyerEnAttente(now = Date.now()) {
