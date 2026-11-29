@@ -96,6 +96,8 @@ export function bilanMois(horaires: Horaire[], mois: string) {
   const du = horaires.filter((h) => moisDe(h.jour) === mois);
   const travail = du.filter((h) => CODES[h.code].travail);
   return {
+    saisis: du.length,
+    conges: du.filter((h) => h.code === "CHR").length,
     travail: travail.length,
     vacances: du.filter((h) => h.code === "VAC").length,
     repos: du.filter((h) => h.code === "R").length,

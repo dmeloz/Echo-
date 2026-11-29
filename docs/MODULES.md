@@ -67,7 +67,7 @@ Depuis le 2026-11-29, « Mes horaires » (sous-page de l'Agenda) a deux écrans 
 - la feuille du mois (`Feuille.tsx`), figée, pour regarder : toucher un jour montre ses heures, rien ne change par erreur ;
 - la saisie d'un mois entier (`VueHoraires`, ouverte par « Entrer décembre » ou « Refaire tout décembre ») : pinceaux, mois d'un coup, photo.
 Un imprévu : « Mon horaire a changé » sur un jour de la feuille, ou en touchant le bandeau de travail de la vue Jour (`changerHoraire`).
-Le jour corrigé garde `change: true` (petit point sur la feuille) ; une nouvelle saisie du mois l'enlève.
+Le jour corrigé garde `change: true` (petit point sur la feuille) ; il le perd quand ce jour est saisi à nouveau (un tiret dans « le mois d'un coup » laisse le jour, et son point, tels quels).
 
 ### Lecture de la fiche par photo
 

@@ -694,8 +694,9 @@ details.faites summary { padding: 6px 4px; color: var(--discret); }
 .feuille-mois > .bouton, .fini-saisie { align-self: stretch; }
 .feuille-mois > .bouton-texte { align-self: center; }
 .jour-vu { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px; border-radius: 16px; background: rgb(255 255 255 / .7); }
-.jour-vu > b { font-weight: 800; }
-.jour-vu > span { color: var(--discret); font-size: 14.5px; }
+.jour-vu > p { display: flex; flex-direction: column; gap: 2px; }
+.jour-vu b { font-weight: 800; }
+.jour-vu span { color: var(--discret); font-size: 14.5px; }
 .jour-vu .bouton-texte { padding-left: 0; }
 .choix-code { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0 2px; }
 .choix-code button { border: 2px solid transparent; border-radius: 999px; min-height: 44px; min-width: 52px; padding: 6px 12px; font-size: 14px; font-weight: 800; background: var(--code); color: var(--code-t); }

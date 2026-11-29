@@ -14,7 +14,7 @@ interface Apercu { jours: Map<string, { code: Code; sur: boolean }>; remarque: s
 
 // Entrer mes horaires : l'écran de saisie d'un mois, ouvert depuis la feuille du mois.
 // Trois façons de remplir : prendre la fiche en photo (Echo la lit), toucher ou glisser sur les jours, ou écrire le mois d'un coup.
-export function VueHoraires({ proprio, now, moisDepart, onFini }: { proprio: Personne; now: Date; moisDepart?: string; onFini?: () => void }) {
+export function VueHoraires({ proprio, now, moisDepart, onFini }: { proprio: Personne; now: Date; moisDepart?: string; onFini?: (mois: string) => void }) {
   const today = auJour(0, now);
   const [mois, setMois] = useState(() => moisDepart ?? moisDe(today));
   const [pinceau, setPinceau] = useState<Code>("C5");
@@ -198,10 +198,8 @@ export function VueHoraires({ proprio, now, moisDepart, onFini }: { proprio: Per
           <div className="rangee"><button type="button" className="bouton petit" disabled={!suite.trim()} onClick={remplir}>Remplir {nomMois(mois).split(" ")[0].toLowerCase()}</button></div>
         </details>
       )}
-      <p className="aide-champ">
-        {!reglagesPhoto && <button type="button" className="bouton-texte lien-petit" onClick={() => setReglagesPhoto(true)}>Réglages de la photo</button>}
-      </p>
-      {onFini && !apercu && <button type="button" className="bouton fini-saisie" onClick={onFini}>Terminé</button>}
+      {!reglagesPhoto && <p className="aide-champ"><button type="button" className="bouton-texte lien-petit" onClick={() => setReglagesPhoto(true)}>Réglages de la photo</button></p>}
+      {onFini && !apercu && <button type="button" className="bouton fini-saisie" onClick={() => onFini(mois)}>Terminé</button>}
     </section>
   );
 }
