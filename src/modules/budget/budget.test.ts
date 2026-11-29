@@ -17,7 +17,7 @@ import {
 import { budget } from "./index";
 import { OUTILS_BUDGET } from "./outilsEcho";
 import { lirePostes } from "./calendrier";
-import { PART_PLAISIR, poserDebuts, alertesBudget, chercher, frequentes, enveloppesTropPetites, finsAChoisir, matinBudget, pointDuMois, projection, soldeEstime, tropVite } from "./donnees";
+import { PART_PLAISIR, clotureAnnee, poserDebuts, alertesBudget, chercher, frequentes, enveloppesTropPetites, finsAChoisir, matinBudget, pointDuMois, projection, soldeEstime, tropVite } from "./donnees";
 import type { Action, ContexteEcho } from "../../lib/echo/outils";
 
 // Un foyer d'essai (des chiffres ronds, pas ceux d'un vrai foyer).
@@ -912,5 +912,46 @@ describe("début d'un mois et 13e : corrections de la revue", () => {
     const postes = await db.budget_postes.toArray();
     expect(bilan(postes, M).entree).toBe(entree + 50_000);
     expect(bilan(postes, plusMoisB(M, 1)).entree).toBe(entree);
+  });
+});
+
+describe("la clôture d'une année", () => {
+  beforeEach(() => poserDebuts([]));
+  it("résume les mois de l'année depuis le début du budget : dépensé, entrées, mis de côté, enveloppes tenues", () => {
+    const D = (id: string, jour: string, c: number, cat = "courses"): Depense => ({ id, jour, c, quoi: "", cat, qui: "commun", cree: 1 });
+    const postes = FOYER.map((p) => p.id === "courses" ? { ...p, fins: { "2026-11": { choix: "epargne" as const, c: 5_000, quand: 1 } } } : p);
+    const ds = [D("a", "2026-11-01", 45_000), D("b", "2026-12-01", 60_000), D("c", "2026-12-02", 3_000, "plaisir"), D("x", "2026-12-26", 9_999)];
+    const c = clotureAnnee(postes, ds, "2026", "2026-12-27")!;
+    expect(c.mois).toEqual(["2026-11", "2026-12"]); // le budget commence en novembre
+    expect(c).toMatchObject({ du: "2026-10-25", au: "2026-12-24", fini: true, depense: 108_000, plusCher: { mois: "2026-12", c: 63_000 } });
+    expect(c.cats[0]).toEqual({ cat: "courses", c: 105_000 });
+    const b = bilan(postes, M);
+    expect(c.revenu).toBe(2 * (b.revenu.moi + b.revenu.elle));
+    expect(c.epargne).toBe(2 * b.epargne + 5_000);
+    expect(c.enveloppes.find((e) => e.cat === "courses")).toMatchObject({ tenus: 1, mois: 2 });
+    expect(clotureAnnee(postes, ds, "2025", "2026-12-27")).toBeNull();
+    expect(clotureAnnee([], ds, "2026", "2026-12-27")).toBeNull();
+  });
+});
+
+describe("la clôture : corrections de la revue", () => {
+  beforeEach(() => poserDebuts([]));
+  it("un budget passé sous zéro par un report ne « tient » pas ; le plaisir envoyé à l'épargne ne compte qu'une fois ; le 13e mis de côté compte", () => {
+    const D = (id: string, jour: string, c: number, cat = "courses"): Depense => ({ id, jour, c, quoi: "", cat, qui: "commun", cree: 1 });
+    const postes = FOYER.map((p) => p.id === "courses" ? { ...p, fins: { "2026-11": { choix: "report" as const, c: -60_000, quand: 1 } } }
+      : p.id === PART_PLAISIR ? { ...p, fins: { "2026-11": { choix: "epargne" as const, c: 10_000, quand: 1 } } } : p);
+    postes.push({ id: "treizieme-x-epargne", nom: "13e mis de côté", sorte: "perso", qui: "moi", rythme: "mois", valeurs: [{ des: "2026-12", c: 30_000, quand: 1 }], fin: "2027-01", cree: 1 });
+    const ds = [D("a", "2026-11-01", 110_000), D("b", "2026-12-01", 20_000)];
+    const c = clotureAnnee(postes, ds, "2026", "2026-12-27")!;
+    expect(c.enveloppes.find((e) => e.cat === "courses")).toMatchObject({ tenus: 0, mois: 2 });
+    const b = bilan(FOYER, M);
+    expect(c.plaisir).toBe(2 * b.plaisir - 10_000);
+    expect(c.epargne).toBe(2 * b.epargne + 10_000 + 30_000);
+    expect(clotureAnnee(postes, ds, "2026", "2026-12-10")!.plusCher).toBeNull();
+    // Sous zéro par un report et rien dépensé ce mois-là : n'a pas tenu non plus.
+    expect(clotureAnnee(postes, [D("a", "2026-11-01", 110_000)], "2026", "2026-12-27")!.enveloppes.find((e) => e.cat === "courses")).toMatchObject({ tenus: 0, mois: 2 });
+    // Un dépassement du plaisir pris sur l'épargne ne gonfle pas le plaisir.
+    const pris = FOYER.map((p) => p.id === PART_PLAISIR ? { ...p, fins: { "2026-11": { choix: "epargne" as const, c: -5_000, quand: 1 } } } : p);
+    expect(clotureAnnee(pris, ds, "2026", "2026-12-27")!.plaisir).toBe(2 * b.plaisir); // un seul mois fini : rien à comparer
   });
 });
