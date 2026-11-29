@@ -1,6 +1,7 @@
 import { lazy } from "react";
 import type { Module } from "../contrat";
 import { TuilePlanning } from "./Tuile";
+import { CarteAgenda } from "./Carte";
 
 export const planning: Module = {
   id: "planning",
@@ -10,4 +11,5 @@ export const planning: Module = {
   prevu: [],
   Page: lazy(() => import("./Page").then((m) => ({ default: m.PagePlanning }))), // chargée à la première ouverture
   Tuile: TuilePlanning,
+  Carte: CarteAgenda,
 };

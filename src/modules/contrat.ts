@@ -32,6 +32,9 @@ export interface Module {
   Reglages?: ComponentType<ContexteModule>; // sa sous-page dans les Réglages (une ligne du sommaire à son nom)
   // Une petite ligne dans la journée (accueil, sous « Ensuite », et vue Jour de l'Agenda, pour le jour regardé : ctx.jour). Rien à dire : elle ne rend rien.
   Journee?: ComponentType<ContexteModule>;
+  // Sa carte du « Foyer en direct » sur l'accueil (components/CarteVivante) : ce qui compte maintenant, avec un geste sur place.
+  // Quand elle existe, elle remplace sa ligne « Journee » sur l'accueil (la ligne reste dans la vue Jour de l'Agenda). Rien à dire : null.
+  Carte?: ComponentType<ContexteModule>;
   // Ce que le module a à dire dans le résumé du matin : de courtes phrases, sans mise en forme. Le résumé en montre 2 au plus par module.
   // jour : la journée racontée (demain, pour le résumé du soir : demain vaut alors true). Rien à dire : une liste vide.
   matin?: (c: { jour: string; demain: boolean }) => Promise<string[]>;
