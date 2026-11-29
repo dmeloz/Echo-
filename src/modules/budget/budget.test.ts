@@ -9,14 +9,14 @@ vi.stubGlobal("localStorage", { getItem: (k: string) => stock.get(k) ?? null, se
 
 import { db } from "../../data/db";
 import { GENRES } from "../../sync/genres";
-import { ajouterAPayer, ajouterCategorie, ajouterDepense, ajouterPoste, arreterPoste, changerCompteAPayer, choisirFin, cocherCharge, changerValeur, modifierDepense, commencer, estPaye, marquerPaye, noterSolde, payer, recalculerVirements, rembourser, retirerDerniereValeur } from "./actions";
+import { ajouterAPayer, ajouterCategorie, ajouterDepense, ajouterPoste, arreterPoste, changerCompteAPayer, choisirFin, cocherCharge, renommerCategorie, retirerCategorie, changerValeur, modifierDepense, commencer, estPaye, marquerPaye, noterSolde, payer, recalculerVirements, rembourser, retirerDerniereValeur } from "./actions";
 import {
   DEPART, aRemplir, avancee, avances, avecTickets, bilan, debutBudget, depenseDuTicket, duA, echeancesDu, bornes, changer, chf, cleCategorie, dernierSolde, duMois, effets, enveloppes, historique, lireMontant, moisDe, nettoyerAPayer, nettoyerCategorie, nettoyerDepense, nettoyerPoste,
   nettoyerSolde, nomMois, parMois, periode, plusMoisB, posteRempli, proposerVirements, toutesCategories, valeurDe, type Depense, type Poste,
 } from "./donnees";
 import { budget } from "./index";
 import { OUTILS_BUDGET } from "./outilsEcho";
-import { PART_PLAISIR, alertesBudget, enveloppesTropPetites, finsAChoisir, matinBudget, pointDuMois, projection, soldeEstime, tropVite } from "./donnees";
+import { PART_PLAISIR, alertesBudget, chercher, frequentes, enveloppesTropPetites, finsAChoisir, matinBudget, pointDuMois, projection, soldeEstime, tropVite } from "./donnees";
 import type { Action, ContexteEcho } from "../../lib/echo/outils";
 
 // Un foyer d'essai (des chiffres ronds, pas ceux d'un vrai foyer).
@@ -761,5 +761,40 @@ describe("lot B : corrections de la revue", () => {
   it("deux entrées d'un seul mois peuvent avoir le même nom", async () => {
     await ajouterPoste({ nom: "Extra", sorte: "revenu", qui: "elle", c: 10_000, des: M, fin: plusMoisB(M, 1) });
     expect(await ajouterPoste({ nom: "Extra", sorte: "revenu", qui: "elle", c: 5_000, des: M, fin: plusMoisB(M, 1) })).not.toBeNull();
+  });
+});
+
+describe("lot C : ranger et noter vite", () => {
+  const D = (id: string, jour: string, c: number, quoi = "", cat = "courses", qui: Depense["qui"] = "commun"): Depense => ({ id, jour, c, quoi, cat, qui, cree: 1 });
+  it("propose les dépenses qui reviennent, avec le dernier montant", () => {
+    const ds = [D("a", "2026-11-01", 5_000, "Migros"), D("b", "2026-11-20", 6_200, "migros"), D("c", "2026-11-21", 3_000, "Pizza", "plaisir"), D("d", "2026-07-01", 1_000, "Pizza", "plaisir"), D("ticket:t", "2026-11-22", 4_000, "Coop"), D("ticket:u", "2026-11-23", 4_000, "Coop")];
+    expect(frequentes(ds, "2026-11-27")).toEqual([{ quoi: "migros", cat: "courses", c: 6_200, fois: 2 }]); // la pizza de juillet est trop vieille, les tickets n'en sont pas
+  });
+  it("cherche par mot (sans accents), catégorie et payeur", () => {
+    const ds = [D("a", "2026-11-01", 5_000, "Café Élise", "plaisir", "moi"), D("b", "2026-11-20", 6_200, "cafe", "courses"), D("c", "2026-11-21", 3_000, "Pizza", "plaisir")];
+    expect(chercher(ds, { mot: "cafe" }).map((d) => d.id)).toEqual(["b", "a"]);
+    expect(chercher(ds, { cat: "plaisir", qui: "moi" }).map((d) => d.id)).toEqual(["a"]);
+  });
+  it("renomme une catégorie, la fond dans une autre, ou la retire vers Frais divers, avec « Annuler »", async () => {
+    await ajouterCategorie("Resto");
+    await ajouterCategorie("Restaurants");
+    await db.budget_depenses.bulkAdd([D("r1", "2026-11-26", 4_000, "Sushi", "resto"), D("r2", "2026-11-27", 2_000, "Kebab", "restaurants")]);
+    expect(await renommerCategorie("resto", "Restaurants")).toBe(true); // le même nom qu'une autre : fondues
+    expect((await db.budget_depenses.get("r1"))!.cat).toBe("restaurants");
+    expect(await db.budget_categories.get("resto")).toBeUndefined();
+    await annuler();
+    expect((await db.budget_depenses.get("r1"))!.cat).toBe("resto");
+    expect(await db.budget_categories.get("resto")).toBeDefined();
+    expect(await renommerCategorie("resto", "Sorties")).toBe(true); // un nom nouveau : la catégorie change de nom
+    expect((await db.budget_depenses.get("r1"))!.cat).toBe("sorties");
+    expect(await retirerCategorie("sorties")).toBe(true);
+    expect((await db.budget_depenses.get("r1"))!.cat).toBe("divers");
+    expect(await renommerCategorie("courses", "Alimentation")).toBe(false); // une catégorie de base reste
+  });
+  it("ne fond pas deux catégories qui ont chacune un budget", async () => {
+    await ajouterCategorie("Resto"); await ajouterCategorie("Sorties");
+    await db.budget_postes.bulkAdd([poste({ id: "a", sorte: "foyer", compte: "commun", cat: "resto" }, 10_000), poste({ id: "b", sorte: "foyer", compte: "commun", cat: "sorties" }, 10_000)]);
+    expect(await renommerCategorie("resto", "Sorties")).toBe(false);
+    expect((await db.budget_postes.get("a"))!.cat).toBe("resto");
   });
 });

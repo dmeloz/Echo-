@@ -188,7 +188,50 @@ export async function ajouterCategorie(nom: string): Promise<Categorie | null> {
   return c;
 }
 
-/* ---------- Les soldes notés ---------- */
+// Renommer une catégorie créée. Un nom déjà pris par une autre catégorie les fond ensemble : ses dépenses (et son budget) passent à l'autre.
+// Les trois catégories de base ne se renomment pas. Tout se défait avec « Annuler ».
+export async function renommerCategorie(id: string, nom: string): Promise<boolean> {
+  const n = propre(nom, 30), vers = cleCategorie(n);
+  if (!n || !vers || CATS_BASE.some((b) => b.id === id)) return false;
+  if (vers === id) {
+    const la = await db.budget_categories.get(id);
+    if (!la || la.nom === n) return !!la;
+    await db.budget_categories.update(id, { nom: n[0].toUpperCase() + n.slice(1) });
+    toast(`Catégorie renommée : ${n}`, annuler(() => db.budget_categories.update(id, { nom: la.nom })));
+    return true;
+  }
+  return fondre(id, vers, n);
+}
+// Retirer une catégorie créée : ses dépenses vont dans Frais divers.
+export const retirerCategorie = (id: string) => fondre(id, "divers", "Frais divers");
+
+async function fondre(de: string, vers: string, nom: string): Promise<boolean> {
+  if (CATS_BASE.some((b) => b.id === de)) return false;
+  const postes = await db.budget_postes.toArray();
+  if (postes.some((p) => p.cat === de) && postes.some((p) => p.cat === vers)) { toast("Les deux catégories ont un budget : arrête d'abord l'une des deux charges"); return false; }
+  const avant = await db.transaction("rw", [db.budget_categories, db.budget_depenses, db.budget_postes], async () => {
+    const ancienne = await db.budget_categories.get(de);
+    if (!ancienne) return null;
+    const existait = CATS_BASE.some((b) => b.id === vers) || !!(await db.budget_categories.get(vers));
+    if (!existait) await db.budget_categories.add({ id: vers, nom: nom[0].toUpperCase() + nom.slice(1), cree: Date.now() });
+    const depenses = await db.budget_depenses.filter((d) => d.cat === de).toArray();
+    const lignes = postes.filter((p) => p.cat === de);
+    await db.budget_depenses.bulkPut(depenses.map((d) => ({ ...d, cat: vers })));
+    await db.budget_postes.bulkPut(lignes.map((p) => ({ ...p, cat: vers })));
+    await db.budget_categories.delete(de);
+    return { ancienne, existait, depenses: depenses.map((d) => d.id), lignes: lignes.map((p) => p.id) };
+  });
+  if (!avant) return false;
+  const dit = vers === "divers" && nom === "Frais divers" ? `${avant.ancienne.nom} : retirée, ses dépenses vont dans Frais divers` : `${avant.ancienne.nom} : maintenant « ${nom} »`;
+  toast(dit, annuler(() => db.transaction("rw", [db.budget_categories, db.budget_depenses, db.budget_postes], async () => {
+    // On ne remet que les lignes restées dans la catégorie d'arrivée (une ligne rechangée depuis garde son nouveau choix).
+    for (const d of await db.budget_depenses.bulkGet(avant.depenses)) if (d?.cat === vers) await db.budget_depenses.put({ ...d, cat: de });
+    for (const p of await db.budget_postes.bulkGet(avant.lignes)) if (p?.cat === vers) await db.budget_postes.put({ ...p, cat: de });
+    await db.budget_categories.put(avant.ancienne);
+    if (!avant.existait && !(await db.budget_depenses.filter((d) => d.cat === vers).count())) await db.budget_categories.delete(vers);
+  })));
+  return true;
+}
 
 /* ---------- La fin du mois et les charges cochées ---------- */
 
