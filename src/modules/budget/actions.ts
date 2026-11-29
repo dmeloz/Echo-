@@ -44,7 +44,7 @@ export async function ajouterPoste(n: NouveauPoste): Promise<Poste | null> {
     toast(`${deja.nom} : sert maintenant de budget à cette catégorie`, annuler(() => db.budget_postes.update(deja.id, { cat: undefined })));
     return { ...deja, cat: n.cat };
   }
-  if (deja) { toast("C'est déjà dans la liste"); return null; }
+  if (deja && !n.fin) { toast("C'est déjà dans la liste"); return null; } // une entrée d'un seul mois peut porter le nom d'une autre
   const quand = Date.now();
   const p: Poste = {
     id: nouvelId(), nom: nom[0].toUpperCase() + nom.slice(1), sorte: n.sorte, ...(n.qui && n.sorte !== "foyer" ? { qui: n.qui } : {}), ...(n.sorte === "foyer" ? { compte: n.compte ?? "commun" } : {}),
@@ -216,8 +216,9 @@ export async function cocherCharge(posteId: string, mois: string, payee: boolean
   await db.budget_postes.update(posteId, { payes: Object.keys(payes).length ? payes : undefined });
   if (payee) toast(`${avant.nom} : payé`, annuler(async () => {
     const la = await db.budget_postes.get(posteId);
-    if (la?.payes?.[mois] !== payes[mois]) return;
-    await db.budget_postes.update(posteId, { payes: avant.payes });
+    if (!la || la.payes?.[mois] !== payes[mois]) return;
+    const { [mois]: _coche, ...reste } = la.payes ?? {}; // seulement ce mois : une coche d'un autre mois arrivée entre-temps reste
+    await db.budget_postes.update(posteId, { payes: Object.keys(reste).length ? reste : undefined });
   }));
 }
 

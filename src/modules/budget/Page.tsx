@@ -20,6 +20,8 @@ const PARTIES: Partie[] = ["mois", "charges", "comptes"];
 const NOM_PARTIE: Record<Partie, string> = { mois: "Mois", charges: "Charges", comptes: "Comptes" };
 const NOM_COMPTE: Record<string, string> = { commun: "compte commun", facture: "compte facture" };
 const Chf = ({ c, grand }: { c: number; grand?: boolean }) => <span className={`budget-chiffre${grand ? " grand" : ""}${c < 0 ? " negatif" : ""}`}>{chf(c)}</span>;
+// Une entrée d'un seul mois (13e salaire) : elle commence et s'arrête ce mois-là.
+const unSeulMois = (p: Poste, mois: string) => p.fin === plusMoisB(mois, 1) && p.valeurs.every((v) => v.des === mois);
 // La coche qui se dessine (gardée à la main, comme dans Cuisine : les modules ne s'importent pas entre eux).
 const Coche = () => <svg className="coche-trait" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>;
 const part = (a: number, total: number) => (total > 0 ? Math.min(100, Math.max(0, Math.round((a / total) * 100))) : 0);
@@ -381,7 +383,7 @@ function Chacun({ postes, b, mois, noms, proprio, ouvrir, qui, onRetour, onNouve
   const siens = vivants(postes, mois).filter((p) => p.qui === qui);
   const ligne = (p: Poste, signe: string) => (
     <li key={p.id}><button type="button" className="stock-ligne" onClick={() => ouvrir(p.id)}>
-      <b>{p.nom}{(p.note || p.fin === plusMoisB(mois, 1)) && <small>{p.note || "ce mois seulement"}</small>}</b><span className="compte">{aRemplir(p, mois) ? "À remplir" : `${signe}${chf(parMois(p, mois) ?? 0)}`}</span>
+      <b>{p.nom}{(p.note || unSeulMois(p, mois)) && <small>{p.note || "ce mois seulement"}</small>}</b><span className="compte">{aRemplir(p, mois) ? "À remplir" : `${signe}${chf(parMois(p, mois) ?? 0)}`}</span>
     </button></li>
   );
   return (
@@ -451,7 +453,7 @@ function Comptes({ postes, mois, ouvrir, soldes, depenses, apayer, today, onSold
   };
   return (
     <>
-      <p className="phrase">Echo estime chaque solde à partir du dernier chiffre noté : les virements et les charges fixes passent le 25, puis les dépenses et les factures payées. Notez le vrai solde de temps en temps pour le recaler.</p>
+      <p className="phrase">Echo estime chaque solde à partir du dernier chiffre noté : les virements et les charges fixes passent le 25, puis les dépenses, les factures payées et les charges à l'année à leur date. Notez le vrai solde de temps en temps pour le recaler.</p>
       {carte("commun", "Compte commun")}
       {carte("epargne", "Épargne")}
       {carte("facture", "Compte facture")}

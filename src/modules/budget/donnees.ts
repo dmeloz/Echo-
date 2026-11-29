@@ -186,11 +186,11 @@ export function enveloppes(postes: Poste[], depenses: Depense[], mois: string, c
   for (const p of postes) {
     const c = p.sorte === "foyer" && p.cat ? parMois(p, mois) : null;
     if (c === null || liste.some((e) => e.cat === p.cat)) continue;
-    const budget = Math.max(0, c + reportVers(postes, p.cat!, mois));
+    const budget = c + reportVers(postes, p.cat!, mois); // un dépassement repris peut passer sous zéro : il n'est pas oublié
     liste.push({ cat: p.cat!, nom: p.nom, budget, depense: par(p.cat!), reste: budget - par(p.cat!) });
   }
   if (!liste.some((e) => e.cat === "plaisir")) {
-    const budget = Math.max(0, b.plaisir + reportVers(postes, "plaisir", mois));
+    const budget = b.plaisir + reportVers(postes, "plaisir", mois);
     liste.push({ cat: "plaisir", nom: "Plaisir", budget, depense: par("plaisir"), reste: budget - par("plaisir") });
   }
   const noms = new Map(toutesCategories(categories).map((k) => [k.id, k.nom]));
@@ -211,12 +211,6 @@ export function porteur(postes: Poste[], cat: string, mois: string): Poste | und
 export function reportVers(postes: Poste[], cat: string, mois: string): number {
   const fini = plusMoisB(mois, -1), f = porteur(postes, cat, fini)?.fins?.[fini];
   return f?.choix === "report" ? f.c : 0;
-}
-// Ce qui part à l'épargne (ou y est pris) par les choix de fin du mois fini « mois ».
-export function versEpargne(postes: Poste[], mois: string): number {
-  let c = 0;
-  for (const p of postes) { const f = p.fins?.[mois]; if (f?.choix === "epargne") c += f.c; }
-  return c;
 }
 // Les enveloppes du mois d'avant dont le reste attend votre choix (rien le premier mois du budget ni pour une catégorie sans budget).
 export interface AChoisir { cat: string; nom: string; poste: string; reste: number }
@@ -334,10 +328,16 @@ export function soldeEstime(compte: CompteSolde, soldes: Solde[], postes: Poste[
   const sortie = (p: Poste, m: string) => p.payes?.[m] ?? (m < courant ? bornes(m).du : null);
   // Les mois commencés après le solde noté (le mois du solde : ses virements sont déjà dans le chiffre noté).
   for (let m = plusMoisB(moisDe(note.jour), 1); bornes(m).du <= today; m = plusMoisB(m, 1)) {
-    const b = bilan(postes, m), fins = versEpargne(postes, plusMoisB(m, -1));
-    if (compte === "commun") c += b.entree - b.parCompte.facture - b.epargne - fins;
+    const b = bilan(postes, m);
+    if (compte === "commun") c += b.entree - b.parCompte.facture - b.epargne;
     else if (compte === "facture") c += b.parCompte.facture;
-    else c += b.epargne + fins;
+    else c += b.epargne;
+  }
+  // Les restes d'enveloppes envoyés à l'épargne (ou un dépassement pris dessus), le jour du choix.
+  if (compte !== "facture") {
+    for (const p of postes) for (const f of Object.values(p.fins ?? {})) {
+      if (f.choix === "epargne" && apres(iso(new Date(f.quand)))) c += compte === "epargne" ? f.c : -f.c;
+    }
   }
   // Les charges fixes sorties après le solde noté (une charge du mois du solde, pas cochée, est supposée déjà dans le chiffre noté).
   if (compte !== "epargne") {
@@ -345,15 +345,20 @@ export function soldeEstime(compte: CompteSolde, soldes: Solde[], postes: Poste[
       for (const p of chargesFixes(postes, m, compte)) { const j = sortie(p, m); if (j && apres(j)) c -= parMois(p, m) ?? 0; }
     }
   }
-  if (compte === "commun") c -= somme(depenses.filter((d) => d.qui === "commun" && apres(d.jour)));
+  if (compte === "commun") {
+    c -= somme(depenses.filter((d) => d.qui === "commun" && apres(d.jour)));
+    // « C'est rendu » dans Entre nous : le commun a remboursé ce que l'un de vous avait avancé.
+    c -= somme(depenses.filter((d) => d.qui !== "commun" && d.rembourse && apres(d.rembourse)));
+  }
   // Les factures de « À payer » payées depuis, par ce compte (une facture sans compte choisi n'est comptée nulle part).
   c -= apayer.filter((l) => l.paye && apres(l.paye) && l.compte === compte).reduce((x, l) => x + l.c, 0);
-  // Les charges à l'année du compte facture, le jour où elles tombent.
-  if (compte === "facture") {
-    for (const p of postes.filter((x) => x.sorte === "foyer" && x.rythme === "an" && x.compte === "facture" && x.echeance)) {
+  // Les charges à l'année de ce compte, le jour où elles tombent (sauf si la même facture, même jour et même montant, est déjà dans À payer).
+  // Une charge à l'année sans date n'est pas retirée : sa date se note dans la charge.
+  if (compte !== "epargne") {
+    for (const p of postes.filter((x) => x.sorte === "foyer" && x.rythme === "an" && (x.compte ?? "commun") === compte && x.echeance)) {
       for (let an = Number(note.jour.slice(0, 4)); an <= Number(today.slice(0, 4)); an++) {
-        const jour = `${an}-${p.echeance}`;
-        if (apres(jour)) c -= valeurDe(p, moisDe(jour)) ?? 0;
+        const jour = `${an}-${p.echeance}`, montant = valeurDe(p, moisDe(jour)) ?? 0;
+        if (apres(jour) && !apayer.some((l) => l.echeance === jour && l.c === montant)) c -= montant;
       }
     }
   }

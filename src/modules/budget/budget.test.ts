@@ -740,3 +740,26 @@ describe("lot B : le compte facture estimé", () => {
     expect(soldeEstime("facture", soldes, postes, [], apayer, "2026-12-10")!.c).toBe(200_000 + b.parCompte.facture - 9_000 - 120_000);
   });
 });
+
+describe("lot B : corrections de la revue", () => {
+  const soldes = [{ id: "s", compte: "commun" as const, c: 100_000, jour: "2026-11-26", cree: 1 }, { id: "e", compte: "epargne" as const, c: 0, jour: "2026-11-26", cree: 1 }];
+  it("un remboursement d'Entre nous sort du commun ; un reste mis à l'épargne y entre le jour du choix", () => {
+    const rendu: Depense = { id: "r", jour: "2026-11-20", c: 3_000, quoi: "", cat: "courses", qui: "elle", cree: 1, rembourse: "2026-11-27" };
+    expect(soldeEstime("commun", soldes, FOYER, [rendu], [], "2026-11-28")!.c).toBe(97_000);
+    const fin = FOYER.map((p) => (p.id === "courses" ? { ...p, fins: { "2026-11": { choix: "epargne" as const, c: 15_000, quand: new Date("2026-11-28T12:00:00").getTime() } } } : p));
+    expect(soldeEstime("commun", soldes, fin, [], [], "2026-11-28")!.c).toBe(85_000);
+    expect(soldeEstime("epargne", soldes, fin, [], [], "2026-11-28")!.c).toBe(15_000);
+  });
+  it("une charge à l'année déjà dans À payer n'est pas retirée deux fois ; un dépassement repris n'est pas oublié", () => {
+    const postes = FOYER.map((p) => (p.id === "assurance-voiture" ? { ...p, echeance: "12-10" } : p));
+    const facture = [{ id: "f", compte: "facture" as const, c: 500_000, jour: "2026-11-26", cree: 1 }];
+    const apayer = [{ id: "a", titre: "Assurance voiture", emetteur: "", c: 120_000, echeance: "2026-12-10", repete: "an" as const, dossier: "vehicule" as const, paye: "2026-12-10", compte: "facture" as const, cree: 1 }];
+    expect(soldeEstime("facture", facture, postes, [], apayer, "2026-12-11")!.c).toBe(500_000 - 120_000);
+    const repris = FOYER.map((p) => (p.id === "courses" ? { ...p, fins: { [M]: { choix: "report" as const, c: -70_000, quand: 1 } } } : p));
+    expect(enveloppes(repris, [], "2027-01").find((e) => e.cat === "courses")!.reste).toBe(-20_000);
+  });
+  it("deux entrées d'un seul mois peuvent avoir le même nom", async () => {
+    await ajouterPoste({ nom: "Extra", sorte: "revenu", qui: "elle", c: 10_000, des: M, fin: plusMoisB(M, 1) });
+    expect(await ajouterPoste({ nom: "Extra", sorte: "revenu", qui: "elle", c: 5_000, des: M, fin: plusMoisB(M, 1) })).not.toBeNull();
+  });
+});
