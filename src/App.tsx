@@ -41,6 +41,7 @@ const depuisAdresse = () => (codeDuLien(location.hash) ? "" : location.hash.slic
 const BORDS_MESSAGE = { bottom: "calc(env(safe-area-inset-bottom, 0px) + 17px)", left: "14px", right: "calc(env(safe-area-inset-right, 0px) + 84px)" };
 const BASE = [{ id: "aujourdhui", libelle: "Aujourd'hui" }, { id: "reglages", libelle: "Réglages" }];
 
+const ASTUCE_FOIS = "echo-astuce-fois";
 export default function App() {
   const taches = useTaches();
   const noms = useNoms();
@@ -90,6 +91,12 @@ export default function App() {
   const arretVoix = useRef<(() => void) | null>(null);
   const astuceVue = useReglage("astuceEcho", false);
   const vuAstuce = () => { if (!astuceVue) poserReglage("astuceEcho", true); };
+  // L'astuce passe au plus 3 fois (une par ouverture d'Echo, le compte reste sur ce téléphone), puis plus jamais.
+  // Elle ne revient pas à chaque page : une fois son passage fini, elle est retirée jusqu'à la prochaine ouverture.
+  const [astuceIci, setAstuceIci] = useState(() => {
+    try { const n = Number(localStorage.getItem(ASTUCE_FOIS)) || 0; if (n >= 3) return false; localStorage.setItem(ASTUCE_FOIS, String(n + 1)); return true; } catch { return false; }
+  });
+  useEffect(() => { if (!astuceIci) return; const m = window.setTimeout(() => setAstuceIci(false), 9000); return () => clearTimeout(m); }, [astuceIci]);
   const montrer = () => {
     // Le focus doit partir dans le même geste que le toucher, sinon l'iPhone n'ouvre pas le clavier.
     const champ = saisie.current;
@@ -199,7 +206,7 @@ export default function App() {
         </main>
       </MenuGlissant>
 
-      {!astuceVue && <span className="astuce" aria-hidden="true">Touche pour écrire · maintiens pour parler</span>}
+      {!astuceVue && astuceIci && <span className="astuce" aria-hidden="true">Touche pour écrire · maintiens pour parler</span>}
       <BarreAjout noms={noms} proprio={proprio} ouverte={barre !== "ferme"} ecoute={barre === "voix"} texte={texte} saisie={saisie}
         onTexte={setTexte} onRanger={ranger} onFinEcoute={finEcoute} onPlusOptions={(pre) => { ranger(); ouvrir(null, pre); }} />
       <FeuilleTache {...feuille} noms={noms} proprio={proprio} onFermer={() => setFeuille((f) => ({ ...f, ouverte: false }))} />

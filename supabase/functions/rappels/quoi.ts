@@ -1,6 +1,6 @@
 // Quels rappels envoyer maintenant ? Fichier sans dépendance : il sert à la fonction du serveur et aux tests.
 
-export interface Abonne { id: string; place: "moi" | "elle"; fuseau: string; aLHeure: boolean; matin: string | null }
+export interface Abonne { id: string; place: "moi" | "elle"; fuseau: string; aLHeure: boolean; matin: string | null; soir?: string | null }
 export interface TacheLue { id: string; titre: string; jour: string; heure: string; qui: "moi" | "elle" | "nous"; fait: number | null; evt?: boolean }
 // Un papier du foyer (Maison → Papiers) : ce qu'il y a à faire, pour quand, et le montant en centimes s'il faut payer.
 export interface PapierLu { id: string; titre: string; quoi: string; echeance?: string; fait?: string; montant?: number }
@@ -9,7 +9,7 @@ export interface Envoi { cle: string; titre: string; texte: string; tag: string 
 export const FENETRE = 5; // minutes : un rappel part dans les 5 minutes qui suivent son heure (si un passage a été manqué)
 
 const min = (h: string) => { const [a, b] = h.split(":").map(Number); return a * 60 + b; };
-const heureFr = (h: string) => h.replace(":", " h ").replace(" h 00", " h");
+const heureFr = (h: string) => h.replace(":", " h ").replace(" h 00", " h").replace(/^0(?=\d)/, "");
 
 // Le jour et l'heure chez la personne (son fuseau), pas ceux du serveur.
 export function chezLui(now: Date, fuseau: string): { jour: string; minutes: number } {
@@ -51,6 +51,16 @@ export function aEnvoyer(a: Abonne, taches: TacheLue[], now: Date, papiers: Papi
         tag: "matin",
       });
     }
+  }
+  // Le point du soir : ce qui reste ouvert, avec la carte de l'accueil pour tout remettre à demain (ou noter une dépense).
+  if (a.soir && due(a.soir, ici.minutes)) {
+    const reste = miennes.filter((t) => !t.evt && t.jour <= ici.jour).length;
+    envois.push({
+      cle: `s|${a.id}|${ici.jour}`,
+      titre: "Le point du soir",
+      texte: reste ? `${reste === 1 ? "Une chose est encore ouverte" : `${reste} choses sont encore ouvertes`}. Tu peux tout remettre à demain d'un geste.` : "Tout est fait. Une dépense à noter ?",
+      tag: "soir",
+    });
   }
   if (a.matin && due(a.matin, ici.minutes)) {
     for (const p of papiers) {

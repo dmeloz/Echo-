@@ -16,7 +16,7 @@ const guide = (noms: Noms, proprio: Personne): PageGuide[] => {
     { Icone: Sun, titre: "Aujourd'hui", texte: ["En haut, une phrase résume ta journée.", "La carte « En premier » montre la chose à faire maintenant. En dessous, la suite de la journée."] },
     { Icone: Plus, titre: "Ajouter en une phrase", texte: ["Tape dans la barre en bas, comme tu parles :", "« vétérinaire demain 15h pour nous »", `Echo comprend le jour, l'heure et pour qui : pour toi, pour ${autre} ou pour vous deux.`] },
     { Icone: Hand, titre: "Les gestes", texte: ["Touche le rond pour cocher une tâche. Tu peux toujours annuler.", "Glisse une tâche vers la droite pour la rendre importante, vers la gauche pour la mettre à plus tard.", "Touche une tâche pour la modifier, ajouter des étapes ou une photo."] },
-    { Icone: Menu, titre: "Le menu", texte: ["Le bouton rond en bas à droite ouvre le menu. Tu peux aussi tirer la page vers la gauche.", "Cuisine, Maison et Budget arrivent bientôt, un module à la fois."] },
+    { Icone: Menu, titre: "Le menu", texte: ["Le bouton rond en bas à droite ouvre le menu. Tu peux aussi tirer la page vers la gauche.", "Chaque module (Agenda, Cuisine, Budget…) a sa page dans ce menu. Tu les allumes ou les éteins dans les Réglages, Modules."] },
     { Icone: Lock, titre: "Vos données", texte: ["Tout est gardé sur ce téléphone, Echo marche même sans réseau.", `Une fois le foyer relié, ce que tu ajoutes ou termines arrive aussi chez ${autre}. Seuls vous deux y avez accès.`] },
   ];
 };

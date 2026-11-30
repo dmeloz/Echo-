@@ -27,6 +27,8 @@ export function construireResume(taches: Tache[], noms: Noms, proprio: Personne,
 
   const agenda = ouvertes.filter((t) => pourMoi(t) && t.jour === today && t.heure).sort(parHeure);
   const miennes = ouvertes.filter((t) => pourMoi(t) && !t.evt);
+  // Un rendez-vous, c'est un événement (pas une tâche qui a une heure, comme « Faire une bolo à 18 h »).
+  const rdv = agenda.filter((t) => t.evt);
   const importantes = miennes.filter((t) => niveau(t, now) === 2);
   // Le soir, ce qui reste d'aujourd'hui n'est pas « en retard » : il est simplement encore là demain.
   const enRetard = miennes.filter((t) => t.jour < (demain ? auJour(-1, now) : today));
@@ -39,7 +41,7 @@ export function construireResume(taches: Tache[], noms: Noms, proprio: Personne,
   const plages = travail && CODES[travail].travail ? CODES[travail].plages : [];
   const lignesAgenda = [
     ...plages.map(([a, b]) => ({ m: minutes(a), heure: hh(a), texte: `Travail jusqu'à ${hh(b)}`, dit: `travail de ${hh(a)} à ${hh(b)}` })),
-    ...agenda.map((t) => ({ m: minutes(t.heure), heure: heureFr(t.heure), texte: t.titre + (t.qui === "nous" ? " (à deux)" : ""), dit: `${t.titre} à ${heureFr(t.heure)}` })),
+    ...agenda.map((t) => ({ m: minutes(t.heure), heure: hh(t.heure), texte: t.titre + (t.qui === "nous" ? " (à deux)" : ""), dit: `${t.titre} à ${hh(t.heure)}` })),
   ].sort((a, b) => a.m - b.m);
   if (lignesAgenda.length) sections.push({
     id: "agenda", titre: demain ? "Ton agenda de demain" : "Ton agenda",
@@ -56,21 +58,21 @@ export function construireResume(taches: Tache[], noms: Noms, proprio: Personne,
   }
   if (siennes.length) {
     const premiere = [...siennes].sort((a, b) => (a.heure ? minutes(a.heure) : 9999) - (b.heure ? minutes(b.heure) : 9999))[0];
-    const p = `${premiere.titre}${premiere.heure ? " à " + heureFr(premiere.heure) : ""}${siennes.length > 1 ? `, et ${siennes.length - 1} autre${siennes.length > 2 ? "s choses" : " chose"}` : ""}.`;
+    const p = `${premiere.titre}${premiere.heure ? " à " + hh(premiere.heure) : ""}${siennes.length > 1 ? `, et ${siennes.length - 1} autre${siennes.length > 2 ? "s choses" : " chose"}` : ""}.`;
     sections.push({ id: "autre", titre: `${noms[lautre]} ${quand}`, phrase: p, lignes: [], dit: `${noms[lautre]} : ${p}` });
   }
   // Le soir, « now » est demain matin : « demain » voudrait dire après-demain. On écrit alors le nom du jour.
   const nomJour = (j: string) => demain ? new Date(j + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long" }).replace(/^./, (c) => c.toUpperCase()) : libelleJour(j, now);
   if (semaine.length) sections.push({
     id: "semaine", titre: demain ? "Ensuite" : "Cette semaine",
-    lignes: semaine.slice(0, 4).map((t) => ({ heure: nomJour(t.jour) + (t.heure ? " " + heureFr(t.heure) : ""), texte: t.titre })),
+    lignes: semaine.slice(0, 4).map((t) => ({ heure: nomJour(t.jour) + (t.heure ? " " + hh(t.heure) : ""), texte: t.titre })),
     dit: (demain ? "Ensuite : " : "Cette semaine : ") + semaine.slice(0, 4).map((t) => `${t.titre}, ${nomJour(t.jour).toLowerCase()}`).join(" ; ") + ".",
   });
 
   let phrase: string;
   if (!miennes.length && !siennes.length) phrase = `Rien de prévu ${quand}. Profite.`;
   else if (!miennes.length) phrase = `Rien pour toi ${quand}.`;
-  else phrase = `${demain ? "Demain, journée" : "Journée"} ${miennes.length <= 3 ? "plutôt calme" : "bien remplie"} : ${pluriel(miennes.length, "chose")} pour toi${agenda.length ? `, dont ${agenda.length} rendez-vous` : ""}${agenda[0] ? `, le premier à ${heureFr(agenda[0].heure)}` : ""}.`;
+  else phrase = `${demain ? "Demain, journée" : "Journée"} ${miennes.length <= 3 ? "plutôt calme" : "bien remplie"} : ${pluriel(miennes.length, "chose")} pour toi${rdv.length ? ` et ${rdv.length} rendez-vous${rdv.length === 1 ? ` à ${hh(rdv[0].heure)}` : `, le premier à ${hh(rdv[0].heure)}`}` : ""}.`;
   if (travail === "VAC") phrase = (demain ? "Demain, tu es en vacances. " : "Tu es en vacances. ") + phrase;
   else if (plages.length) phrase = `${demain ? "Demain, tu travailles" : "Tu travailles"} ${plages.map(([a, b]) => `de ${hh(a)} à ${hh(b)}`).join(" puis ")}. ` + phrase;
   else if (travail && CODES[travail].travail) phrase = `${demain ? "Demain" : "Aujourd'hui"} : ${CODES[travail].libelle.toLowerCase()}. ` + phrase;

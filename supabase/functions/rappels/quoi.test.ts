@@ -71,3 +71,21 @@ describe("rappels : les papiers à régler", () => {
     expect(aEnvoyer(a, [t({})], a7h30, [p({})]).map((e) => e.tag)).toEqual(["matin", "papier-p1-1"]);
   });
 });
+
+describe("rappels : le point du soir", () => {
+  const a20h30 = new Date("2026-11-27T19:30:00Z");
+  it("part à l'heure choisie, avec ce qui reste (sans les rendez-vous ni l'autre)", () => {
+    const r = aEnvoyer({ ...a, soir: "20:30" }, [t({ id: "1" }), t({ id: "2", jour: "2026-11-25" }), t({ id: "3", evt: true, heure: "21:00" }), t({ id: "4", qui: "elle" }), t({ id: "5", jour: "2026-11-28" })], a20h30);
+    expect(r).toEqual([{ cle: "s|tel1|2026-11-27", titre: "Le point du soir", texte: "2 choses sont encore ouvertes. Tu peux tout remettre à demain d'un geste.", tag: "soir" }]);
+  });
+  it("tout est fait : il propose la dépense du jour", () => {
+    expect(aEnvoyer({ ...a, soir: "20:30" }, [], a20h30)[0].texte).toBe("Tout est fait. Une dépense à noter ?");
+  });
+  it("éteint (null) ou absent : rien", () => {
+    expect(aEnvoyer({ ...a, soir: null }, [t({})], a20h30)).toHaveLength(0);
+    expect(aEnvoyer(a, [t({})], a20h30)).toHaveLength(0);
+  });
+  it("les heures s'écrivent sans zéro devant", () => {
+    expect(aEnvoyer(a, [t({ heure: "08:00" })], new Date("2026-11-27T07:00:00Z"))[0].texte).toBe("C'est l'heure : 8 h");
+  });
+});

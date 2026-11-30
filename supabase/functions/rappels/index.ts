@@ -1,4 +1,4 @@
-// Envoie les rappels d'Echo : à l'heure d'une tâche, le résumé du matin, et le matin les papiers qui arrivent à échéance.
+// Envoie les rappels d'Echo : à l'heure d'une tâche, le résumé du matin, le point du soir, et le matin les papiers qui arrivent à échéance.
 // Appelée chaque minute par la base (pg_cron). Elle refuse tout appel sans le secret echo_cron.
 // Les secrets (echo_cron et les clés d'envoi) sont fabriqués et gardés par le serveur, dans le coffre de la base :
 // jamais dans l'app ni dans le dépôt.
@@ -6,7 +6,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 import { aEnvoyer, type Abonne, type PapierLu, type TacheLue } from "./quoi.ts";
 
-interface Ligne { id: string; user_id: string; endpoint: string; p256dh: string; auth: string; fuseau: string; a_l_heure: boolean; matin: string | null }
+interface Ligne { id: string; user_id: string; endpoint: string; p256dh: string; auth: string; fuseau: string; a_l_heure: boolean; matin: string | null; soir?: string | null }
 
 Deno.serve(async (req) => {
   const base = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -23,7 +23,7 @@ Deno.serve(async (req) => {
   webpush.setVapidDetails("https://dmeloz.github.io/Echo-/", secrets.vapid_publique, secrets.vapid_privee);
   const now = new Date();
 
-  const { data: abonnes, error } = await base.from("abonnements").select("id, user_id, endpoint, p256dh, auth, fuseau, a_l_heure, matin");
+  const { data: abonnes, error } = await base.from("abonnements").select("*"); // « * » : sans la colonne soir (migration pas encore passée), le reste marche quand même
   if (error) return Response.json({ erreur: error.message }, { status: 500 });
   if (!abonnes?.length) return Response.json({ envoyes: 0 });
 
@@ -72,7 +72,7 @@ Deno.serve(async (req) => {
   for (const l of abonnes as Ligne[]) {
     const m = parUser.get(l.user_id);
     if (!m) continue;
-    const a: Abonne = { id: l.id, place: m.place, fuseau: l.fuseau, aLHeure: l.a_l_heure, matin: l.matin };
+    const a: Abonne = { id: l.id, place: m.place, fuseau: l.fuseau, aLHeure: l.a_l_heure, matin: l.matin, soir: l.soir ?? null };
     const envois = aEnvoyer(a, taches.get(m.foyer_id) ?? [], now, papiers.get(m.foyer_id) ?? []);
     if (!envois.length) continue;
     // Une clé déjà notée = déjà envoyé : seules les nouvelles reviennent.

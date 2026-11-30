@@ -4,8 +4,12 @@ import { db } from "./db";
 // Les rappels : le téléphone donne son accord, puis le serveur d'Echo envoie la notification à l'heure.
 // (Sur iPhone, ça marche seulement quand Echo est installé sur l'écran d'accueil.)
 
-export interface Rappels { actif: boolean; aLHeure: boolean; matin: string | null }
-export const RAPPELS_DEFAUT: Rappels = { actif: false, aLHeure: true, matin: "07:30" };
+// soir : l'heure du point du soir (notification et carte de l'accueil) ; null = pas de notification du soir.
+// Absent (réglages d'avant) : 20 h 30, comme sur le serveur.
+export interface Rappels { actif: boolean; aLHeure: boolean; matin: string | null; soir?: string | null }
+export const SOIR_DEFAUT = "20:30";
+export const RAPPELS_DEFAUT: Rappels = { actif: false, aLHeure: true, matin: "07:30", soir: SOIR_DEFAUT };
+export const soirDe = (r: Rappels) => (r.soir === undefined ? SOIR_DEFAUT : r.soir);
 
 export const rappelsPossibles = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
@@ -43,11 +47,17 @@ export async function reglerRappels(r: Rappels) {
 async function inscrire(a: PushSubscriptionJSON, r: Rappels) {
   const repris = await (await serveur()).rpc("reprendre_abonnement", { p_endpoint: a.endpoint, p_p256dh: a.keys?.p256dh, p_auth: a.keys?.auth });
   if (repris.error) console.warn("[Echo rappels]", repris.error.message);
-  const { error } = await (await serveur()).from("abonnements").upsert({
+  const ligne = {
     endpoint: a.endpoint, p256dh: a.keys?.p256dh, auth: a.keys?.auth,
     fuseau: Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Zurich",
-    a_l_heure: r.aLHeure, matin: r.matin, maj: new Date().toISOString(),
-  }, { onConflict: "endpoint" });
+    a_l_heure: r.aLHeure, matin: r.matin, soir: soirDe(r), maj: new Date().toISOString(),
+  };
+  let { error } = await (await serveur()).from("abonnements").upsert(ligne, { onConflict: "endpoint" });
+  // Le serveur n'a pas encore la colonne du soir : on note le reste, le soir suivra à la mise à jour du serveur.
+  if (error && /soir/.test(error.message)) {
+    const { soir: _soir, ...sansSoir } = ligne;
+    ({ error } = await (await serveur()).from("abonnements").upsert(sansSoir, { onConflict: "endpoint" }));
+  }
   if (error) throw error;
 }
 
