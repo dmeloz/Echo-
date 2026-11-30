@@ -18,6 +18,13 @@ export function LigneDuTemps({ aHeure, travail, trajets = [], nowMin, onOuvrir }
   const tous = [...aHeure.map((t) => minutes(t.heure)), ...plages.flat().map(minutes), ...trajets.flat(), nowMin];
   const debut = Math.min(6 * 60, Math.floor(Math.min(...tous) / 60) * 60), fin = Math.max(23 * 60, Math.ceil(Math.max(...aHeure.map((t) => minutes(t.fin || t.heure)), ...plages.flat().map(minutes), ...trajets.flat()) / 60) * 60);
   const pos = (m: number) => `${((Math.min(fin, Math.max(debut, m)) - debut) / (fin - debut)) * 100}%`;
+  // Deux points trop proches pour deux doigts (moins de 44 px sur une frise d'environ 340 px) n'en font qu'un : il ouvre le premier.
+  const seuil = ((fin - debut) * 44) / 340;
+  const groupes: Tache[][] = [];
+  for (const t of [...aHeure].sort((x, y) => minutes(x.heure) - minutes(y.heure))) {
+    const g = groupes.at(-1);
+    if (g && minutes(t.heure) - minutes(g[0].heure) < seuil) g.push(t); else groupes.push([t]);
+  }
   const reperes = [debut, 12 * 60, 18 * 60, fin].filter((m, i, l) => l.indexOf(m) === i);
   return (
     <div className="frise" aria-label="Ta journée heure par heure">
@@ -25,9 +32,9 @@ export function LigneDuTemps({ aHeure, travail, trajets = [], nowMin, onOuvrir }
         {plages.map(([a, b]) => <span key={a} className="fr-travail" style={{ left: pos(minutes(a)), width: `calc(${pos(minutes(b))} - ${pos(minutes(a))})` }} title={`Travail ${heureFr(a)} – ${heureFr(b)}`} />)}
         {trajets.map(([a, b]) => <span key={"t" + a} className="fr-trajet" style={{ left: pos(a), width: `calc(${pos(b)} - ${pos(a)})` }} title={`Trajet ${heureFr(hm(a))} – ${heureFr(hm(b))}`} />)}
         <span className="fr-maintenant" style={{ left: pos(nowMin) }} aria-hidden="true" />
-        {aHeure.map((t) => (
-          <button key={t.id} type="button" className={`fr-point${t.evt ? " evt" : ""}${minutes(t.fin || t.heure) < nowMin ? " passe" : ""}`} style={{ left: pos(minutes(t.heure)) }}
-            aria-label={`${t.titre}, ${heureFr(t.heure)}`} onClick={() => onOuvrir(t)} />
+        {groupes.map((g) => (
+          <button key={g[0].id} type="button" className={`fr-point${g.some((t) => t.evt) ? " evt" : ""}${g.every((t) => minutes(t.fin || t.heure) < nowMin) ? " passe" : ""}${g.length > 1 ? " groupe" : ""}`} style={{ left: pos(minutes(g[0].heure)) }}
+            aria-label={g.map((t) => `${t.titre}, ${heureFr(t.heure)}`).join(" ; ")} onClick={() => onOuvrir(g[0])} />
         ))}
       </div>
       <div className="fr-reperes" aria-hidden="true">

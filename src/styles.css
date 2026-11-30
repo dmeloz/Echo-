@@ -1381,6 +1381,7 @@ label.rond-champ:focus-within { outline: 2px solid var(--accent); outline-offset
 .fr-point { position: absolute; top: 0; width: 44px; height: 44px; margin-left: -22px; border: 0; padding: 0; background: none; }
 .fr-point::before { content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #fff; border: 2.5px solid var(--accent); box-sizing: border-box; }
 .fr-point.evt::before { background: var(--accent); }
+.fr-point.groupe::before { width: 14px; height: 14px; margin: -7px 0 0 -7px; box-shadow: 0 0 0 3px rgb(47 107 255 / .18); }
 .fr-point.passe::before { border-color: rgb(18 40 58 / .3); background: #fff; }
 .fr-point:active::before { scale: 1.3; }
 .fr-reperes { position: relative; height: 16px; margin-top: -6px; }
