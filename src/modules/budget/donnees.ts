@@ -485,22 +485,25 @@ export function pointDuMois(postes: Poste[], depenses: Depense[], apayer: APayer
 
 /* ---------- Ce qu'on peut encore dépenser par jour ---------- */
 
-// Le reste d'une enveloppe divisé par les jours qui restent (aujourd'hui compris), au franc en dessous. null : rien à diviser.
+// Le reste d'une enveloppe divisé par les jours qui restent (aujourd'hui compris), au franc en dessous.
+// null : rien à diviser (dépassée, vide, dernier jour, ou moins d'un franc par jour : on dit alors ce qui reste).
 export function parJour(e: Enveloppe, restants: number): number | null {
-  if (e.sansBudget || e.budget <= 0 || e.reste <= 0 || restants < 1) return null;
-  return Math.floor(e.reste / restants / 100) * 100;
+  if (e.sansBudget || e.reste <= 0 || restants < 2) return null;
+  const c = Math.floor(e.reste / restants / 100) * 100;
+  return c > 0 ? c : null;
 }
 // La phrase du haut du mois en cours : « Courses : 16 par jour, Plaisir : 8 par jour, jusqu'au 24 décembre ».
 // Les Courses d'abord, puis le Plaisir, puis les autres enveloppes ; deux au plus. Une enveloppe dépassée le dit.
-export interface ParJour { cat: string; nom: string; c: number | null; depasse: number }
+export interface ParJour { cat: string; nom: string; c: number | null; reste: number }
 export function parJourDuMois(postes: Poste[], depenses: Depense[], mois: string, today: string, categories: Categorie[] = []): { lignes: ParJour[]; au: string } | null {
   const { du, au } = bornes(mois);
   if (today < du || today > au) return null;
   const { restants } = avancee(mois, today);
   const ordre = (cat: string) => (cat === "courses" ? 0 : cat === "plaisir" ? 1 : 2);
-  const lignes = enveloppes(postes, depenses, mois, categories).filter((e) => !e.sansBudget && e.budget > 0)
+  // Une enveloppe passée sous zéro par un dépassement reporté reste là : c'est quand elle va mal qu'on doit la voir.
+  const lignes = enveloppes(postes, depenses, mois, categories).filter((e) => !e.sansBudget && (e.budget > 0 || e.reste < 0))
     .sort((a, b) => ordre(a.cat) - ordre(b.cat) || b.budget - a.budget).slice(0, 2)
-    .map((e) => ({ cat: e.cat, nom: e.nom, c: parJour(e, restants), depasse: e.reste < 0 ? -e.reste : 0 }));
+    .map((e) => ({ cat: e.cat, nom: e.nom, c: parJour(e, restants), reste: e.reste }));
   return lignes.length ? { lignes, au } : null;
 }
 
@@ -651,7 +654,7 @@ export function chf(c: number): string {
   const milliers = String(francs).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
   return (c < 0 && n > 0 ? "−" : "") + milliers + (cts ? "." + z(cts) : "");
 }
-export const chfRond = (c: number) => chf(Math.round(c / 100) * 100);
+export const chfRond = (c: number) => chf(Math.sign(c) * Math.round(Math.abs(c) / 100) * 100); // .5 s'arrondit pareil des deux côtés
 // « 32.50 », « 32,5 », « 1'870 », « 2 000 » → des centimes. null si ce n'est pas un montant.
 export function lireMontant(texte: string): number | null {
   const t = texte.replace(/[\s'’  ]/g, "").replace(",", ".").replace(/(chf|fr\.?|francs?)$/i, "");

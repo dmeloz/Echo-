@@ -20,8 +20,12 @@ type Partie = "mois" | "charges" | "comptes";
 const PARTIES: Partie[] = ["mois", "charges", "comptes"];
 const NOM_PARTIE: Record<Partie, string> = { mois: "Mois", charges: "Charges", comptes: "Comptes" };
 const NOM_COMPTE: Record<string, string> = { commun: "compte commun", facture: "compte facture" };
-// Un grand chiffre : en francs ronds (les centimes sont dans le détail). exact : ce qu'on va virer pour de vrai (Entre nous) garde ses centimes.
-const Chf = ({ c, grand, exact }: { c: number; grand?: boolean; exact?: boolean }) => <span className={`budget-chiffre${grand ? " grand" : ""}${c < 0 ? " negatif" : ""}`}>{exact ? chf(c) : chfRond(c)}</span>;
+// Un grand chiffre est en francs ronds (les centimes sont dans le détail) ; les autres restent exacts.
+// exact : ce qu'on va virer pour de vrai (Entre nous) garde ses centimes, même en grand.
+const Chf = ({ c, grand, exact }: { c: number; grand?: boolean; exact?: boolean }) => {
+  const rond = grand && !exact, texte = rond ? chfRond(c) : chf(c);
+  return <span className={`budget-chiffre${grand ? " grand" : ""}${c < 0 && texte.startsWith("−") ? " negatif" : ""}`}>{texte}</span>;
+};
 // Une entrée d'un seul mois (13e salaire) : elle commence et s'arrête ce mois-là.
 const unSeulMois = (p: Poste, mois: string) => p.fin === plusMoisB(mois, 1) && p.valeurs.every((v) => v.des === mois);
 // La coche qui se dessine (gardée à la main, comme dans Cuisine : les modules ne s'importent pas entre eux).
@@ -54,7 +58,7 @@ function CarteEnveloppe({ e, nom, enCours, restants, vite, onOuvrir }: { e: Enve
       {!e.sansBudget && <div className="barre"><i style={{ width: `${part(e.depense, e.budget)}%` }} className={e.reste < 0 ? "depasse" : ""} /></div>}
       {/* Echo prévient avant le dépassement : la fin de mois prévue, si le rythme continue. */}
       {vite != null && <small className="budget-rythme">À ce rythme, environ {chf(vite)} à la fin du mois</small>}
-      <small>{e.sansBudget ? "Pas de budget pour cette catégorie" : `${chf(e.depense)} sur ${chf(e.budget)}${enCours && restants > 1 && parJour(e, restants) !== null ? ` · environ ${chf(parJour(e, restants)!)} par jour pendant ${restants} jours` : ""}`}</small>
+      <small>{e.sansBudget ? "Pas de budget pour cette catégorie" : `${chf(e.depense)} sur ${chf(e.budget)}${enCours && parJour(e, restants) !== null ? ` · environ ${chf(parJour(e, restants)!)} par jour pendant ${restants} jours` : ""}`}</small>
     </>
   );
   return onOuvrir ? <button type="button" className="g budget-enveloppe" onClick={() => { vibrer(4); onOuvrir(); }}>{corps}</button> : <section className="g budget-enveloppe">{corps}</section>;
@@ -105,8 +109,8 @@ function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, ap
   return (
     <>
       {jours && (
-        <p className="phrase budget-par-jour">
-          {jours.lignes.map((l, i) => <span key={l.cat}>{i > 0 && " · "}<b>{nomEnveloppe({ cat: l.cat, nom: l.nom, budget: 1, depense: 0, reste: 0 }, cats)}</b> : {l.c !== null ? `${chf(l.c)} par jour` : l.depasse ? `dépassé de ${chf(l.depasse)}` : "plus rien"}</span>)}
+        <p className="phrase">
+          {jours.lignes.map((l, i) => <span key={l.cat}>{i > 0 && " · "}<b>{nomEnveloppe({ cat: l.cat, nom: l.nom, budget: 1, depense: 0, reste: 0 }, cats)}</b> : {l.c !== null ? `${chf(l.c)} par jour` : l.reste < 0 ? `dépassé de ${chf(-l.reste)}` : l.reste > 0 ? `reste ${chf(l.reste)}` : "plus rien"}</span>)}
           {jours.lignes.some((l) => l.c !== null) && `, jusqu'au ${jourLong(jours.au)}`}
         </p>
       )}

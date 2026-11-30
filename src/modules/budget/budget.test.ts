@@ -964,6 +964,8 @@ describe("les chiffres et la phrase « par jour »", () => {
     expect(chfRond(66_460)).toBe("665");
     expect(chfRond(314_983)).toBe("3 150");
     expect(chfRond(-40)).toBe("0"); // pas de « −0 »
+    expect(chfRond(-25_050)).toBe("−251"); // .5 pareil des deux côtés
+    expect(chfRond(25_050)).toBe("251");
     expect(lireMontant(chf(314_983))).toBe(314_983); // ce qui est écrit se relit
   });
   it("« Courses : 16 par jour jusqu'au 24 » : Courses puis Plaisir, une enveloppe dépassée le dit", () => {
@@ -973,7 +975,13 @@ describe("les chiffres et la phrase « par jour »", () => {
     expect(j.au).toBe("2026-12-24");
     expect(j.lignes.map((l) => l.cat)).toEqual(["courses", "plaisir"]);
     expect(j.lignes[0].c).toBe(Math.floor(40_000 / 25 / 100) * 100); // 25 jours qui restent, aujourd'hui compris
-    expect(j.lignes[1]).toMatchObject({ c: null, depasse: 10_000 });
+    expect(j.lignes[1]).toMatchObject({ c: null, reste: -10_000 });
+    // Moins d'un franc par jour, ou le dernier jour : on dit ce qui reste, pas « 0 par jour ».
+    expect(parJourDuMois(postes, [D("a", 49_000, "courses")], M, "2026-11-30")!.lignes[0]).toMatchObject({ c: null, reste: 1_000 });
+    expect(parJourDuMois(postes, [], M, "2026-12-24")!.lignes[0]).toMatchObject({ c: null, reste: 50_000 });
+    // Sous zéro par un dépassement reporté : Courses reste en tête et dit le dépassement.
+    const reporte = postes.map((p) => p.id === "courses" ? { ...p, fins: { "2026-11": { choix: "report" as const, c: -60_000, quand: 1 } } } : p);
+    expect(parJourDuMois(reporte, [], M, "2026-11-30")!.lignes[0]).toMatchObject({ cat: "courses", c: null, reste: -10_000 });
     expect(parJourDuMois(postes, [], M, "2026-12-25")).toBeNull(); // mois fini
   });
 });
