@@ -405,7 +405,7 @@ const JOUR = /^\d{4}-\d{2}-\d{2}$/;
 function nettoyerHoraire(x: unknown): Horaire | null {
   const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
   if ((o.qui !== "moi" && o.qui !== "elle") || typeof o.jour !== "string" || !JOUR.test(o.jour) || typeof o.code !== "string" || !(o.code in CODES)) return null;
-  return { qui: o.qui, jour: o.jour, code: o.code as Horaire["code"] };
+  return { qui: o.qui, jour: o.jour, code: o.code as Horaire["code"], ...(o.change === true ? { change: true as const } : {}) };
 }
 
 // Applique les changements reçus. Ce qui attend encore d'être envoyé depuis ce téléphone n'est pas écrasé.

@@ -25,7 +25,9 @@ describe("horaires de travail", () => {
 
   it("fait le bilan du mois", () => {
     const h: Horaire[] = [{ qui: "moi", jour: "2026-12-01", code: "C5" }, { qui: "moi", jour: "2026-12-02", code: "C1" }, { qui: "moi", jour: "2026-12-25", code: "VAC" }, { qui: "moi", jour: "2027-01-02", code: "C5" }];
-    expect(bilanMois(h, "2026-12")).toEqual({ travail: 2, vacances: 1, repos: 0, heures: 17.5 });
+    expect(bilanMois(h, "2026-12")).toEqual({ saisis: 3, conges: 0, travail: 2, vacances: 1, repos: 0, heures: 17.5 });
+    // Un mois avec seulement des congés n'est pas un mois vide.
+    expect(bilanMois([{ qui: "moi", jour: "2026-12-03", code: "CHR" }], "2026-12")).toMatchObject({ saisis: 1, conges: 1, travail: 0 });
   });
 });
 

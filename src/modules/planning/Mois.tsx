@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from "pulsoicon-react";
 import { useState } from "react";
+import { plusJours } from "../../lib/dates";
 import type { Tache } from "../../lib/types";
 import { CODES, decalageLundi, joursDuMois, moisDe, moisVoisin, type Code } from "../../lib/horaires";
 
@@ -10,9 +11,13 @@ const nomMois = (mois: string) => new Date(mois + "-01T12:00:00").toLocaleDateSt
 // de : le prénom de l'autre quand les codes montrés sont les siens (Sarah voit ceux de Dany).
 export function VueMois({ taches, travail, de, today, onJour }: { taches: Tache[]; travail: Map<string, Code>; de?: string; today: string; onJour: (j: string) => void }) {
   const [mois, setMois] = useState(() => moisDe(today));
-  const jours = joursDuMois(mois);
+  const duMois = joursDuMois(mois);
+  // La dernière semaine ne s'arrête pas au 30 ou au 31 : elle continue avec les premiers jours du mois suivant, en plus clair.
+  const reste = (7 - ((decalageLundi(mois) + duMois.length) % 7)) % 7;
+  const jours = [...duMois, ...Array.from({ length: reste }, (_, i) => plusJours(duMois[duMois.length - 1], i + 1))];
+  const montres = new Set(jours);
   const parJour = new Map<string, Tache[]>();
-  for (const t of taches) if (!t.fait && t.jour.startsWith(mois)) parJour.set(t.jour, [...(parJour.get(t.jour) ?? []), t]);
+  for (const t of taches) if (!t.fait && montres.has(t.jour)) parJour.set(t.jour, [...(parJour.get(t.jour) ?? []), t]);
 
   return (
     <section className="g vue-mois" aria-label={`Mois de ${nomMois(mois)}`}>
@@ -28,7 +33,7 @@ export function VueMois({ taches, travail, de, today, onJour }: { taches: Tache[
           const liste = parJour.get(j) ?? [];
           const code = travail.get(j);
           return (
-            <button key={j} type="button" className={`mg-jour${j === today ? " auj" : ""}${j < today ? " passe" : ""}`} onClick={() => onJour(j)}
+            <button key={j} type="button" className={`mg-jour${j === today ? " auj" : ""}${j < today ? " passe" : ""}${j.startsWith(mois) ? "" : " suivant"}`} onClick={() => onJour(j)}
               aria-label={`${new Date(j + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}${code ? ", " + (de ? de + " : " : "") + CODES[code].libelle : ""} : ${liste.length ? liste.map((t) => t.titre).join(", ") : "rien de prévu"}`}>
               <b>{Number(j.slice(8))}</b>
               {code && CODES[code].court && <em className={`code-mini code-${code.toLowerCase()}`}>{CODES[code].court}</em>}

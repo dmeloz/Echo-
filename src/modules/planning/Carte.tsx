@@ -2,13 +2,14 @@ import { CalendarDays } from "pulsoicon-react";
 import { CarteVivante } from "../../components/CarteVivante";
 import { useHoraires, useTaches } from "../../data/hooks";
 import { CODES, heuresDe } from "../../lib/horaires";
+import { sansDoublons } from "../../lib/doublons";
 import { auJour, heureFr, minutes } from "../../lib/dates";
 import type { ContexteModule } from "../contrat";
 import { dansCombien } from "./semaine";
 
 // La carte vivante de l'Agenda : la prochaine chose à heure fixe aujourd'hui, avec un compte à rebours qui avance.
 export function CarteAgenda({ proprio, now, aller, ouvrir }: ContexteModule) {
-  const taches = useTaches() ?? [];
+  const { taches, horaires } = sansDoublons(useTaches() ?? [], useHoraires());
   const today = auJour(0, now), demain = auJour(1, now);
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const miennes = taches.filter((t) => !t.fait && (t.qui === proprio || t.qui === "nous"));
@@ -18,7 +19,7 @@ export function CarteAgenda({ proprio, now, aller, ouvrir }: ContexteModule) {
     .sort((a, b) => minutes(a.heure) - minutes(b.heure))[0];
   const nbDemain = miennes.filter((t) => t.jour === demain).length;
   // Demain n'est pas « libre » un jour de travail : l'horaire passe devant le compte des choses.
-  const codeDemain = useHoraires().find((h) => h.qui === proprio && h.jour === demain)?.code;
+  const codeDemain = horaires.find((h) => h.qui === proprio && h.jour === demain)?.code;
   const choses = nbDemain ? `${nbDemain} chose${nbDemain > 1 ? "s" : ""}` : "";
   const travailDemain = codeDemain && CODES[codeDemain].travail ? `travail ${heuresDe(codeDemain) || CODES[codeDemain].libelle.toLowerCase()}` : "";
   const ligneDemain = travailDemain ? `Demain : ${[travailDemain, choses].filter(Boolean).join(" · ")}` : choses ? `Demain : ${choses}` : "Demain est libre";
