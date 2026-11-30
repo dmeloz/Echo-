@@ -142,8 +142,6 @@ Donner des outils à un module :
 - **Code-barres** (`Scanner.tsx`, `codeBarres.ts`) : Stock → « Scanner un code-barres ». La caméra lit le code (lecteur du téléphone s'il existe, sinon la bibliothèque `barcode-detector`, chargée seulement ici, avec son fichier `.wasm` servi par l'app). Le nom vient d'Open Food Facts : seul le numéro du code part sur internet. Un code inconnu se nomme à la main et reste dans `cuisine_codes` (table gardée sur le téléphone, pas envoyée au foyer). Le même produit scanné deux fois compte pour deux.
 - **Plusieurs magasins** : en rangeant un ticket, Echo note l'enseigne de chaque produit dans son habitude (`Habitude.ou`, `nomMagasin()` = premier mot du magasin). Dès que deux enseignes sont connues, le mode « Au magasin » propose de dire où l'on est : ce qui s'achète d'habitude ailleurs passe en bas, sous « D'habitude ailleurs ».
 - Rien à changer côté serveur pour ce lot.
-<<<<<<< HEAD
-=======
 ## Maison · lot 1, les corvées (2026-11-27)
 
 Plan et maquette : voir le fil « Construire le module Maison ». Trois parties prévues (Corvées, Entretien, Papiers) ; seules les corvées sont construites, donc seules à l'écran.
@@ -244,4 +242,3 @@ Demande de Dany après l'essai de Sarah : tout ce qui se modifie se touche, sans
 
 - Le mois garde le nom du mois où il finit (décision de Dany) : la période du salaire de décembre est « Janvier », et Janvier ouvre l'année du budget. Le titre affiche l'année pour Janvier (« Janvier 2027 »).
 - **Clôture** (`clotureAnnee(postes, depenses, annee, today, categories)`, vue `ClotureAnnee`) : en Janvier, la carte « 2027 commence · Clôture 2026 » ouvre le résumé de l'année d'avant, depuis le début du budget : dépensé (par catégorie, mois le plus cher), salaires et entrées, mis de côté (part du commun + restes d'enveloppes envoyés à l'épargne), plaisir, et combien de mois chaque enveloppe a tenu. Tout est recalculé, rien n'est figé.
->>>>>>> origin/base-app-aujourdhui
