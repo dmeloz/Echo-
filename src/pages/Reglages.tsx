@@ -1,24 +1,36 @@
 import { useEffect, useState } from "react";
-import { Bell, Calendar, ChevronLeft, ChevronRight, HardDrive, LayoutGrid, SlidersHorizontal, Sparkles, Users } from "pulsoicon-react";
+import { confirmer, echecEcriture, quandFait } from "../lib/messages";
+import { Bell, Calendar, CalendarDays, ChevronLeft, ChevronRight, HardDrive, House, LayoutGrid, RefreshCw, ShoppingBasket, SlidersHorizontal, Sparkles, Users, Wallet } from "pulsoicon-react";
 import { toast } from "sonner";
-import type { Noms, Personne, Tache } from "../lib/types";
+import { autre, type Noms, type Personne, type Tache } from "../lib/types";
 import { effacerExemples, remettre, remettreExemples, toutEffacer } from "../data/actions";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../data/db";
 import { marquerGuide, poserReglage, useMaintenant, useNoms, useProfil, useReglage } from "../data/hooks";
 import { CodeInvitation } from "../components/Connexion";
 import { SectionIcloud } from "../components/Icloud";
+import { SectionTrajets } from "../components/Trajets";
+import { annulables, annulerDuJournal } from "../lib/echo/retour";
+import { NOUVEAUTES } from "../lib/echo/nouveautes";
 import { estConnecte, inviter, type Foyer, type Membre } from "../sync/moteur";
 import { MODULES, basculerModule } from "../modules/registre";
 import { exporter, importer } from "../data/sauvegarde";
 import { RAPPELS_DEFAUT, reglerRappels, type Rappels } from "../data/rappels";
-import { VERSION, chercher, installer, useMiseAJour } from "../data/miseAJour";
+import { VERSION, mettreAJour, useMiseAJour } from "../data/miseAJour";
 import type { Manque } from "../lib/echo/outils";
 import { oublier, retenir, type Refus } from "../lib/echo/memoire";
 import { MAX_SOUVENIR, MAX_SOUVENIRS } from "../../supabase/functions/_shared/echo-outils";
 
 type Theme = "foyer" | "echo" | "notifications" | "agenda" | "modules" | "app";
 // Un module construit peut avoir sa propre sous-page : sa ligne arrive dans le sommaire, à son nom.
+// Avant « Tout effacer » : chaque module retire ce qu'il garde ailleurs (les photos des papiers sur le serveur). Une panne n'empêche pas d'effacer.
+// « Tout effacer » : chaque module prépare d'abord (rien ne change s'il échoue), puis les tables sont vidées,
+// puis chaque module finit hors du téléphone (photos des papiers sur le serveur).
+async function toutEffacerPartout() {
+  const ensuite = await Promise.all(MODULES.map((m) => m.avantToutEffacer?.().catch(() => undefined)));
+  await toutEffacer();
+  await Promise.all(ensuite.map((f) => f?.().catch(() => {})));
+}
 const avecReglages = (masques: string[]) => MODULES.filter((m) => m.etat === "construit" && m.Reglages && !masques.includes(m.id));
 
 // Réglages : un sommaire de 6 lignes qui disent leur état, et un toucher ouvre la page du thème.
@@ -47,14 +59,49 @@ export function Reglages(props: { taches: Tache[]; noms: Noms; masques: string[]
       <h2 className="reglage-titre">{module?.libelle ?? TITRES[theme as Theme]}</h2>
       {module?.Reglages && <module.Reglages noms={noms} proprio={proprio} now={now} aller={() => {}} ouvrir={() => {}} />}
       {theme === "foyer" && <SectionFoyer noms={noms} proprio={proprio} onRelier={onRelier} />}
-      {theme === "echo" && <SectionEcho />}
+      {theme === "echo" && <SectionEcho autre={noms[autre(proprio)]} />}
       {theme === "notifications" && <SectionNotifications noms={noms} proprio={proprio} />}
-      {theme === "agenda" && <SectionIcloud relie={relie} />}
+      {theme === "agenda" && <><SectionTrajets /><SectionIcloud relie={relie} /></>}
       {theme === "modules" && <SectionModules masques={masques} />}
       {theme === "app" && <SectionApp taches={taches} onGuide={onGuide} toi={noms[proprio]} />}
     </div>
   );
 }
+
+// « Mettre à jour Echo » : un toucher va chercher la nouvelle version, l'installe et recharge l'app.
+// Juste sous les thèmes du sommaire, pour ne plus avoir à fermer et rouvrir Echo quand une version vient d'être mise en ligne.
+function LigneMiseAJour() {
+  const maj = useMiseAJour();
+  const [recherche, setRecherche] = useState(false);
+  const occupe = recherche || maj.enCours;
+  const lancer = async () => {
+    if (occupe) return;
+    setRecherche(true);
+    let r: Awaited<ReturnType<typeof mettreAJour>> = "erreur";
+    try { r = await mettreAJour(); } catch { /* on le dit plus bas */ }
+    if (r === "recharge") return; // la page se recharge : la ligne reste sur « Un instant… »
+    setRecherche(false);
+    if (r === "a-jour") toast("Echo est à jour", { description: `Version du ${VERSION}` });
+    else if (r === "telecharge") toast("La nouvelle version se télécharge", { description: "Un bandeau apparaîtra en haut quand elle sera prête." });
+    else if (r === "hors-ligne") toast("Pas de réseau. Réessaie quand le téléphone est connecté.");
+    else toast("La mise à jour n'a pas abouti. Réessaie dans un instant.");
+  };
+  return (
+    <nav className="g sommaire" aria-label="Mise à jour">
+      <button type="button" className="sommaire-ligne" onClick={lancer} aria-busy={occupe} aria-disabled={occupe}>
+        <span className="sommaire-ico"><RefreshCw size={19} strokeWidth={2} play={occupe} /></span>
+        <span className="sommaire-txt">
+          <b>{occupe ? "Un instant…" : "Mettre à jour Echo"}</b>
+          <small>{maj.enCours ? "Installation de la nouvelle version" : recherche ? "Recherche d'une nouvelle version" : maj.disponible ? "Une nouvelle version est prête" : `Version du ${VERSION}`}</small>
+        </span>
+        {maj.disponible && !occupe && <span className="pastille-maj" aria-hidden="true" />}
+      </button>
+    </nav>
+  );
+}
+
+// L'icône d'un module dans le sommaire : la même que sa tuile de l'accueil (les curseurs pour un module sans icône connue).
+const ICONE_MODULE: Record<string, typeof Users> = { planning: CalendarDays, cuisine: ShoppingBasket, maison: House, budget: Wallet };
 
 const TITRES: Record<Theme, string> = { foyer: "Foyer", echo: "Echo", notifications: "Notifications", agenda: "Agenda", modules: "Modules", app: "Données et app" };
 
@@ -65,7 +112,6 @@ function Sommaire({ taches, noms, masques, proprio, onOuvrir }: { taches: Tache[
   const icloud = useReglage("icloud", false);
   const assistant = useReglage("assistantEcho", true);
   const codeEcho = useReglage<string>("codeEcho", "").trim();
-  const maj = useMiseAJour();
   const lautre = noms[proprio === "moi" ? "elle" : "moi"];
   const affiches = MODULES.filter((m) => !masques.includes(m.id)).length;
   const nb = taches.length;
@@ -76,7 +122,7 @@ function Sommaire({ taches, noms, masques, proprio, onOuvrir }: { taches: Tache[
     { id: "notifications", Icone: Bell, etat: !foyer || !r.actif ? "Éteintes sur ce téléphone" : r.matin ? `Allumées · résumé à ${r.matin.replace(":", " h ")}` : "Allumées" },
     { id: "agenda", Icone: Calendar, turquoise: true, etat: icloud ? "Relié à iCloud" : "iCloud pas relié" },
     { id: "modules", Icone: LayoutGrid, etat: `${affiches} affiché${affiches > 1 ? "s" : ""} sur ${MODULES.length}` },
-    { id: "app", Icone: HardDrive, turquoise: true, etat: maj.disponible ? "Une mise à jour est prête" : `${nb} tâche${nb > 1 ? "s" : ""} · sauvegarde, guide, version` },
+    { id: "app", Icone: HardDrive, turquoise: true, etat: `${nb} tâche${nb > 1 ? "s" : ""} · sauvegarde, guide, version` },
   ];
   return (
     <>
@@ -88,21 +134,30 @@ function Sommaire({ taches, noms, masques, proprio, onOuvrir }: { taches: Tache[
             <ChevronRight size={18} strokeWidth={2} className="sommaire-chev" />
           </button>
         ))}
-        {avecReglages(masques).map((m) => (
-          <button key={m.id} type="button" className="sommaire-ligne" onClick={() => onOuvrir(m.id)}>
-            <span className="sommaire-ico"><SlidersHorizontal size={19} strokeWidth={2} /></span>
-            <span className="sommaire-txt"><b>{m.libelle}</b><small>{m.resume}</small></span>
-            <ChevronRight size={18} strokeWidth={2} className="sommaire-chev" />
-          </button>
-        ))}
       </nav>
-      <p className="note-donnees">Icônes : PulsoIcon (licence ISC). Agenda et Cuisine (courses) sont construits ; Maison et Budget pas encore.</p>
+      <LigneMiseAJour />
+      {avecReglages(masques).length > 0 && <>
+        <span className="lab sommaire-groupe" id="lab-reglages-modules">Modules</span>
+        <nav className="g sommaire" aria-labelledby="lab-reglages-modules">
+          {avecReglages(masques).map((m, i) => {
+            const Icone = ICONE_MODULE[m.id] ?? SlidersHorizontal;
+            return (
+              <button key={m.id} type="button" className="sommaire-ligne" onClick={() => onOuvrir(m.id)}>
+                <span className={`sommaire-ico${i % 2 ? " t" : ""}`}><Icone size={19} strokeWidth={2} /></span>
+                <span className="sommaire-txt"><b>{m.libelle}</b><small>{m.resume}</small></span>
+                <ChevronRight size={18} strokeWidth={2} className="sommaire-chev" />
+              </button>
+            );
+          })}
+        </nav>
+      </>}
+      <p className="note-donnees">Icônes : PulsoIcon (licence ISC).</p>
     </>
   );
 }
 
 // Notifications : « Le matin » (le soleil de l'accueil) et les rappels envoyés par le serveur, au même endroit.
-function SectionNotifications({ noms, proprio }: { noms: Noms; proprio: Personne }) {
+export function SectionNotifications({ noms, proprio }: { noms: Noms; proprio: Personne }) {
   const resume = useReglage("resumeMatin", true);
   const relie = !!useReglage<Foyer | null>("foyer", null);
   return (
@@ -143,6 +198,17 @@ function SectionModules({ masques }: { masques: string[] }) {
 function Corbeille({ toi }: { toi: string }) {
   const effaces = useLiveQuery(() => db.corbeille.orderBy("quand").reverse().toArray(), [], []);
   const ilYA = (quand: number) => { const j = Math.floor((Date.now() - quand) / 86400_000); return j < 1 ? "aujourd'hui" : j === 1 ? "hier" : `il y a ${j} jours`; };
+  const [enCours, setEnCours] = useState<string | null>(null);
+  // Remettre : la phrase arrive une fois la tâche vraiment revenue ; sinon on dit pourquoi.
+  const remettreIci = async (id: string) => {
+    if (enCours) return;
+    setEnCours(id);
+    try {
+      if (await remettre(id)) confirmer("Remis dans tes tâches");
+      else confirmer((await db.taches.get(id)) ? "Déjà remise dans tes tâches" : "Elle n'est plus dans la corbeille");
+    } catch (err) { toast(echecEcriture(err), { duration: 7000 }); }
+    finally { setEnCours(null); }
+  };
   return (
     <section className="g reglages">
       <span className="lab">Corbeille</span>
@@ -151,7 +217,7 @@ function Corbeille({ toi }: { toi: string }) {
           {effaces.map((e) => (
             <li key={e.id}>
               <span><b>{e.tache.titre}</b><small>Effacé {e.par ? `par ${e.par === toi ? "toi" : e.par}, ` : ""}{ilYA(e.quand)}</small></span>
-              <button className="bouton second" onClick={() => { remettre(e.id); toast("Remis dans tes tâches"); }}>Remettre</button>
+              <button className="bouton second" disabled={!!enCours} onClick={() => remettreIci(e.id)}>Remettre</button>
             </li>
           ))}
         </ul>
@@ -162,29 +228,29 @@ function Corbeille({ toi }: { toi: string }) {
 
 function SectionApp({ taches, onGuide, toi }: { taches: Tache[]; onGuide: () => void; toi: string }) {
   const [sur, setSur] = useState(false);
-  const [recherche, setRecherche] = useState(false);
-  const maj = useMiseAJour();
+  const [occupe, setOccupe] = useState(false); // exemples ou « Tout effacer » en cours : pas de deuxième toucher
   const nb = taches.length;
   const relie = !!useReglage<Foyer | null>("foyer", null);
   return (
     <>
       <section className="g reglages">
         <span className="lab">Tes données</span>
-        <p>{nb} tâche{nb > 1 ? "s" : ""} enregistrée{nb > 1 ? "s" : ""} sur cet appareil.{relie ? " Tâches et horaires sont aussi gardés dans votre foyer ; les photos restent sur ce téléphone." : " Rien n'est envoyé ailleurs tant que le téléphone n'est pas relié au foyer."} Une sauvegarde de temps en temps ne fait pas de mal.</p>
+        <p>{nb} tâche{nb > 1 ? "s" : ""} enregistrée{nb > 1 ? "s" : ""} sur cet appareil.{relie ? " Tâches et horaires sont aussi gardés dans votre foyer ; les photos des tâches restent sur ce téléphone, celles des papiers vont aussi dans le foyer." : " Rien n'est envoyé ailleurs tant que le téléphone n'est pas relié au foyer."} Une sauvegarde de temps en temps ne fait pas de mal.</p>
         <div className="rangee">
-          <button className="bouton" onClick={() => exporter()}>Faire une sauvegarde</button>
+          <button className="bouton" onClick={() => exporter().catch((err) => toast(echecEcriture(err).replace("Pas enregistré", "La sauvegarde n'a pas pu être préparée"), { duration: 7000 }))}>Faire une sauvegarde</button>
           <label className="bouton second">Récupérer une sauvegarde
-            <input type="file" accept="application/json,.json" className="vh" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importer(f); }} /></label>
+            <input type="file" accept="application/json,.json" className="vh" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importer(f).catch(() => toast("La sauvegarde n'a pas pu être lue. Rien n'a changé.", { duration: 7000 })); }} /></label>
         </div>
         <p className="aide-champ">La sauvegarde est un fichier. Sur iPhone, choisis « Enregistrer dans Fichiers » pour la garder.</p>
         <div className="rangee">
           {taches.some((t) => t.ex)
-            ? <button className="bouton second" onClick={() => { effacerExemples(); toast("Exemples effacés"); }}>Effacer les exemples</button>
-            : <button className="bouton second" onClick={() => { remettreExemples(); toast("Exemples remis"); }}>Remettre les exemples</button>}
+            ? <button className="bouton second" disabled={occupe} onClick={() => { setOccupe(true); quandFait(effacerExemples(), "Exemples effacés", "Pas effacé. Réessaie.").finally(() => setOccupe(false)); }}>Effacer les exemples</button>
+            : <button className="bouton second" disabled={occupe} onClick={() => { setOccupe(true); quandFait(remettreExemples(), "Exemples remis").finally(() => setOccupe(false)); }}>Remettre les exemples</button>}
           <button className={`bouton danger${sur ? " sur" : ""}`} onClick={() => {
             if (!sur) { setSur(true); setTimeout(() => setSur(false), 4000); return; }
-            toutEffacer(); setSur(false); toast("Tout est effacé");
-          }}>{sur ? "Touche encore pour confirmer" : relie ? "Tout effacer, pour vous deux" : "Tout effacer"}</button>
+            setSur(false); setOccupe(true);
+            quandFait(toutEffacerPartout(), "Tout est effacé", "Pas effacé. Rien n'a changé. Réessaie.").finally(() => setOccupe(false));
+          }} disabled={occupe}>{occupe ? "Un instant…" : sur ? "Touche encore pour confirmer" : relie ? "Tout effacer, pour vous deux" : "Tout effacer"}</button>
         </div>
       </section>
       <Corbeille toi={toi} />
@@ -194,25 +260,15 @@ function SectionApp({ taches, onGuide, toi }: { taches: Tache[]; onGuide: () => 
       </section>
       <section className="g reglages">
         <span className="lab">Mises à jour</span>
-        <p>Echo se met à jour toute seule : quand une nouvelle version est prête, un bandeau apparaît en haut avec un bouton « Mettre à jour ».</p>
+        <p>Echo cherche les nouvelles versions toute seule et affiche un bandeau en haut quand une est prête. Pour la prendre tout de suite, touche « Mettre à jour Echo » en haut des Réglages.</p>
         <p className="version">Version installée : {VERSION}</p>
-        <div className="rangee">
-          {maj.disponible
-            ? <button className="bouton" onClick={() => installer()}>Mettre à jour maintenant</button>
-            : <button className="bouton second" disabled={recherche} onClick={async () => {
-                setRecherche(true);
-                const nouvelle = await chercher();
-                setRecherche(false);
-                if (!nouvelle) toast(maj.reg ? "Echo est à jour" : "Ouvre Echo depuis l'écran d'accueil pour les mises à jour");
-              }}>{recherche ? "Recherche…" : "Chercher une mise à jour"}</button>}
-        </div>
       </section>
     </>
   );
 }
 
 // Le foyer : qui en fait partie, et un code pour inviter l'autre. Les prénoms ne se changent pas ici.
-function SectionFoyer({ noms, proprio, onRelier }: { noms: Noms; proprio: Personne; onRelier: () => void }) {
+export function SectionFoyer({ noms, proprio, onRelier }: { noms: Noms; proprio: Personne; onRelier: () => void }) {
   const foyer = useReglage<Foyer | null>("foyer", null);
   const membres = useReglage<Membre[]>("membres", []);
   const [connecte, setConnecte] = useState(true);
@@ -235,7 +291,7 @@ function SectionFoyer({ noms, proprio, onRelier }: { noms: Noms; proprio: Person
         <p>Ce téléphone n'est plus relié : les changements attendent ici. Crée un code sur l'autre téléphone, puis entre-le ici.</p>
         <div className="rangee"><button className="bouton" onClick={onRelier}>Entrer un code</button></div>
       </> : seul ? <>
-        <p>Invite {lautre} : sur son téléphone, Echo lui demandera ce code.</p>
+        <p>Invite {lautre} : envoie-lui le lien, qui ouvre Echo avec le code, ou seulement le code à écrire dans Echo.</p>
         {code ? <CodeInvitation code={code} /> : (
           <div className="rangee"><button className="bouton" disabled={occupe} onClick={async () => {
             setOccupe(true);
@@ -255,7 +311,7 @@ function SectionRappels({ relie }: { relie: boolean }) {
   const regler = async (x: Partial<Rappels>) => {
     if (occupe) return;
     setOccupe(true);
-    try { await reglerRappels({ ...r, ...x }); if (x.actif) toast("Rappels allumés sur ce téléphone"); }
+    try { await reglerRappels({ ...r, ...x }); if (x.actif) confirmer("Rappels allumés sur ce téléphone"); }
     catch (e) { toast(e instanceof Error ? e.message : "Ça n'a pas marché. Réessaie.", { duration: 7000 }); }
     setOccupe(false);
   };
@@ -289,22 +345,13 @@ function SectionRappels({ relie }: { relie: boolean }) {
   );
 }
 
-// L'assistant Echo (Claude Haiku 5.5, sur le serveur du foyer) : il regarde, prépare, et demande avant de changer quoi que ce soit.
-function SectionEcho() {
-  const actif = useReglage("assistantEcho", true);
-  const seul = useReglage("echoSeul", false);
+// L'assistant Echo (Claude, sur le serveur du foyer) : il regarde, prépare, et demande avant de changer quoi que ce soit.
+function SectionEcho({ autre: nomAutre }: { autre: string }) {
   const code = useReglage<string>("codeEcho", "");
   return (<>
     <section className="g reglages">
       <span className="lab">L'assistant</span>
-      <label className="module-ligne">
-        <span><b>Echo agit pour moi</b><small>Écris ou dis une phrase libre : Echo regarde ton agenda et tes horaires, puis prépare ce qu'il faut (ajouter, déplacer, donner à l'autre, cocher). Sans internet, l'app comprend seule, plus simplement.</small></span>
-        <input type="checkbox" role="switch" className="interrupteur" checked={actif} onChange={() => poserReglage("assistantEcho", !actif)} />
-      </label>
-      <label className="module-ligne">
-        <span><b>Petites choses sans demander</b><small>Echo ajoute, déplace et coche tes choses tout seul, et tu as 10 secondes pour annuler. Effacer, et toucher aux choses de l'autre, restent toujours demandés.</small></span>
-        <input type="checkbox" role="switch" className="interrupteur" checked={seul} disabled={!actif} onChange={() => poserReglage("echoSeul", !seul)} />
-      </label>
+      <InterrupteursEcho autre={nomAutre} />
       <label className="champ">Code Echo
         <input key={code} defaultValue={code} type="password" placeholder="Le code secret du foyer" autoComplete="off" onBlur={(e) => poserReglage("codeEcho", e.target.value.trim())} />
       </label>
@@ -313,6 +360,28 @@ function SectionEcho() {
     <MemoireEcho />
     <JournalEcho />
     <ManquesEcho />
+    <NouveautesEcho />
+  </>);
+}
+
+// Les trois interrupteurs de l'assistant (aussi dans le parcours « Nouveau départ »).
+export function InterrupteursEcho({ autre: nomAutre }: { autre: string }) {
+  const actif = useReglage("assistantEcho", true);
+  const seul = useReglage("echoSeul", false);
+  const initiative = useReglage("echoInitiative", true);
+  return (<>
+    <label className="module-ligne">
+      <span><b>Echo agit pour moi</b><small>Écris ou dis une phrase libre : Echo regarde ton agenda et tes horaires, puis prépare ce qu'il faut (ajouter, déplacer, donner à l'autre, cocher). Sans internet, l'app comprend seule, plus simplement.</small></span>
+      <input type="checkbox" role="switch" className="interrupteur" checked={actif} onChange={() => poserReglage("assistantEcho", !actif)} />
+    </label>
+    <label className="module-ligne">
+      <span><b>Petites choses sans demander</b><small>Echo ajoute, déplace et coche tes choses tout seul, et tu peux l'annuler pendant 7 jours (Réglages, Echo, « Ce qu'Echo a fait »). Effacer, et toucher aux choses de l'autre, restent toujours demandés.</small></span>
+      <input type="checkbox" role="switch" className="interrupteur" checked={seul} disabled={!actif} onChange={() => poserReglage("echoSeul", !seul)} />
+    </label>
+    <label className="module-ligne">
+      <span><b>Echo prend l'initiative</b><small>Un petit mot le matin quand tu ouvres l'app, et un message quand {nomAutre} ajoute ou termine quelque chose. Tu le retrouves en touchant l'étoile Echo.</small></span>
+      <input type="checkbox" role="switch" className="interrupteur" checked={initiative} disabled={!actif} onChange={() => poserReglage("echoInitiative", !initiative)} />
+    </label>
   </>);
 }
 
@@ -350,7 +419,7 @@ function MemoireEcho() {
         </ul>
       )}
       <form className="champ" onSubmit={(e) => { e.preventDefault(); ajouter(); }}>
-        <input value={texte} maxLength={MAX_SOUVENIR} disabled={occupe} placeholder="Ajouter : Sarah n'aime pas les champignons" onChange={(e) => setTexte(e.target.value)} />
+        <input className="saisie" aria-label="Ajouter un souvenir pour Echo" enterKeyHint="done" value={texte} maxLength={MAX_SOUVENIR} disabled={occupe} placeholder="Ajouter : Sarah n'aime pas les champignons" onChange={(e) => setTexte(e.target.value)} />
       </form>
     </section>
   );
@@ -375,10 +444,38 @@ function ManquesEcho() {
   );
 }
 
+// Les mises à jour d'Echo : ce qui a changé, à lire seulement (src/lib/echo/nouveautes.ts). Les trois dernières, puis tout.
+function NouveautesEcho() {
+  const [tout, setTout] = useState(false);
+  const liste = tout ? NOUVEAUTES : NOUVEAUTES.slice(0, 3);
+  const jour = (j: string) => new Date(`${j}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+  return (
+    <section className="g reglages">
+      <span className="lab">Mises à jour d'Echo</span>
+      <ul className="corbeille nouveautes">
+        {liste.map((n) => (
+          <li key={n.titre}><span><b>{n.titre}</b><small>{jour(n.jour)}</small>{n.points.map((p) => <span key={p} className="nouveaute-point">{p}</span>)}</span></li>
+        ))}
+      </ul>
+      {NOUVEAUTES.length > 3 && <button type="button" className="bouton-texte" aria-expanded={tout} onClick={() => setTout(!tout)}>{tout ? "Voir moins" : `Voir tout (${NOUVEAUTES.length})`}</button>}
+    </section>
+  );
+}
+
 // Le journal d'Echo : ce qu'il a fait, pour qui, et quand (partagé au foyer). Les 30 dernières lignes.
 function JournalEcho() {
   const lignes = useLiveQuery(() => db.echo_journal.orderBy("quand").reverse().limit(30).toArray(), [], []);
+  // Ce qui peut encore s'annuler d'ici (7 jours, sur le téléphone qui a fait l'action).
+  const retours = useReglage<unknown>("echoRetours", null);
+  const [possibles, setPossibles] = useState<Set<string>>(new Set());
+  useEffect(() => { let vivant = true; annulables().then((s) => { if (vivant) setPossibles(s); }); return () => { vivant = false; }; }, [retours]);
   const quand = (t: number) => new Date(t).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const annuler = async (id: string) => {
+    const r = await annulerDuJournal(id).catch(() => null);
+    if (!r) toast("Cette action ne peut plus être annulée d'ici.");
+    else if (!r.remis) toast("Rien à annuler : ça a déjà été changé depuis.");
+    else toast(r.changes ? "Annulé, sauf ce qui a été changé depuis." : "Annulé.");
+  };
   return (
     <section className="g reglages">
       <span className="lab">Ce qu'Echo a fait</span>
@@ -387,10 +484,12 @@ function JournalEcho() {
           {lignes.map((l) => (
             <li key={l.id}>
               <span><b>{l.annule ? <s>{l.action}</s> : l.action}</b><small>{quand(l.quand)}{l.par ? ` · demandé par ${l.par}` : ""}{l.annule ? " · annulé" : ""}</small></span>
+              {!l.annule && possibles.has(l.id) && <button type="button" className="bouton-texte" onClick={() => annuler(l.id)}>Annuler</button>}
             </li>
           ))}
         </ul>
       )}
+      {lignes.length > 0 && <p className="aide-champ">Tu peux annuler une action pendant 7 jours, sur le téléphone qui l'a demandée.</p>}
     </section>
   );
 }

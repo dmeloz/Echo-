@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { toast, Toaster } from "sonner";
 import { BarreAjout } from "./components/BarreAjout";
+import { UnMessage } from "./components/UnMessage";
+import { DUREE_MESSAGE } from "./lib/messages";
 import { BoutonEcho } from "./components/BoutonEcho";
 import { ChampRecherche, ResultatsRecherche } from "./components/Recherche";
 import { Search } from "pulsoicon-react";
@@ -15,13 +17,18 @@ import { premierLancement, viderVieilleCorbeille, viderVieuxJournal } from "./da
 import { baseOuverte, db, garderLesDonnees } from "./data/db";
 import { initialeDe, poserReglage, useMaintenant, useNoms, useProfil, useReglage, useTaches } from "./data/hooks";
 import { Bienvenue } from "./components/Bienvenue";
-import { Connexion } from "./components/Connexion";
+import { NouveauDepart } from "./components/NouveauDepart";
+import { departAFaire } from "./lib/depart";
+import { Connexion, InvitationSafari } from "./components/Connexion";
+import { codeDuLien, dansSafariIos, oublierInvitation, useInvitation } from "./lib/invitation";
+import { confirmer } from "./lib/messages";
 import { ResumeMatin } from "./components/ResumeMatin";
-import { suivre } from "./sync/moteur";
+import { estConnecte, suivre } from "./sync/moteur";
 import { demarrerIcloud } from "./sync/icloud";
 import { useLiveQuery } from "dexie-react-hooks";
 import { autre } from "./lib/types";
 import { Aujourdhui } from "./pages/Aujourdhui";
+import { auJour } from "./lib/dates";
 import { tachesDuJour } from "./lib/journee";
 import { Bientot } from "./pages/Bientot";
 import { useModulesActifs } from "./modules/registre";
@@ -29,7 +36,8 @@ import { Reglages } from "./pages/Reglages";
 import { Secours } from "./components/Secours";
 import { HorsLigne } from "./components/HorsLigne";
 
-const depuisAdresse = () => location.hash.slice(1) || "aujourdhui";
+// Un lien d'invitation (#rejoindre=…) ouvre l'accueil : le code est lu à part (src/lib/invitation.ts).
+const depuisAdresse = () => (codeDuLien(location.hash) ? "" : location.hash.slice(1)) || "aujourdhui";
 const BORDS_MESSAGE = { bottom: "calc(env(safe-area-inset-bottom, 0px) + 17px)", left: "14px", right: "calc(env(safe-area-inset-right, 0px) + 84px)" };
 const BASE = [{ id: "aujourdhui", libelle: "Aujourd'hui" }, { id: "reglages", libelle: "Réglages" }];
 
@@ -49,7 +57,26 @@ export default function App() {
   // Dans un foyer, le rond de l'autre n'apparaît qu'une fois qu'il a rejoint.
   const autreLa = !etatFoyer?.foyer || etatFoyer.membres.some((m) => m.place === autre(proprio));
   const aProposer = !!etatFoyer && !etatFoyer.foyer && !etatFoyer.proposee;
+  // Le « Nouveau départ » : une fois par téléphone, après le premier lancement (src/lib/depart.ts).
+  const depart = departAFaire(useLiveQuery(async () => (await db.reglages.get("depart"))?.valeur ?? null, []));
   const [relier, setRelier] = useState(false);
+  // Ouvert par un lien d'invitation : on vérifie une fois que ce téléphone n'est pas déjà dans le foyer.
+  const invitation = useInvitation();
+  const [libre, setLibre] = useState<string | null>(null); // le code que ce téléphone peut utiliser
+  const [resteDansSafari, setResteDansSafari] = useState(false);
+  const verifie = useRef<string | null>(null);
+  const aUnFoyer = etatFoyer && !!etatFoyer.foyer;
+  useEffect(() => {
+    if (!invitation) { verifie.current = null; return; } // oublié : le même lien pourra revenir
+    if (aUnFoyer === undefined || verifie.current === invitation) return;
+    verifie.current = invitation;
+    (aUnFoyer ? estConnecte() : Promise.resolve(false)).then((relie) => {
+      if (relie) { confirmer("Ce téléphone est déjà dans le foyer."); oublierInvitation(); }
+      else setLibre(invitation);
+    }, () => setLibre(invitation)); // sans réponse sûre, on laisse essayer : le serveur dira si le code ne va pas
+  }, [invitation, aUnFoyer]);
+  const codeRecu = invitation && libre === invitation ? invitation : null;
+  const accueilSafari = !!codeRecu && !resteDansSafari && dansSafariIos();
   const now = useMaintenant();
   const [page, setPage] = useState(depuisAdresse);
   const [apercu, setApercu] = useState<string | null>(null);
@@ -125,9 +152,11 @@ export default function App() {
   const id = apercu ?? page;
   const module = actifs.find((m) => m.id === id);
   const vue = module ?? BASE.find((p) => p.id === id) ?? BASE[0];
+  const bienvenue = proprioBrut !== undefined && (proprioBrut === null || (!guideVu && !guideFerme));
   const liste = taches ?? [];
   const reste = tachesDuJour(liste, now).ouvertes.length;
-  const d = now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  // La date s'écrit en court (« ven. 27 nov. ») : elle tient sur une ligne à côté de la salutation ou d'un bouton de module.
+  const dCourt = now.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
   const salut = now.getHours() < 5 ? "Bonne nuit" : now.getHours() < 18 ? "Bonjour" : "Bonsoir";
 
   return (
@@ -138,20 +167,20 @@ export default function App() {
         onChoisir={aller} onApercu={setApercu} onOuvert={ranger}
         echo={<BoutonEcho ouverte={barre !== "ferme"} ecoute={barre === "voix"} onToucher={() => (barre === "ferme" ? montrer() : ranger())} onMaintenir={ecouter} />}
       >
-        <div className="cadre">
+        <main className="cadre">
           <header className="entete">
             {recherche !== null ? <ChampRecherche valeur={recherche} onValeur={setRecherche} onFermer={() => setRecherche(null)} /> : <>
             <div>
-              <div className="date">{vue.id === "aujourdhui" ? `${salut} ${noms[proprio]} · ${d}` : d.charAt(0).toUpperCase() + d.slice(1)}</div>
-              <h1 className="page-titre">{vue.libelle}</h1>
+              <div className="date">{vue.id === "aujourdhui" ? `${salut} ${noms[proprio]} · ${dCourt}` : dCourt.replace(/^./, (c) => c.toUpperCase())}</div>
+              <h1 className="page-titre" key={vue.id}>{vue.libelle}</h1>
             </div>
             <div className="entete-droite">
-              {vue.id === "aujourdhui" && taches && <ResumeMatin taches={liste} noms={noms} proprio={proprio} now={now} />}
+              {vue.id === "aujourdhui" && taches && <ResumeMatin taches={liste} noms={noms} proprio={proprio} now={now} modules={actifs} />}
               {/* La place d'un module dans l'en-tête : il y pose un petit bouton (« Au magasin » pour Cuisine). */}
               <span id="entete-module" />
               <button type="button" className="loupe-ouvrir" aria-label="Chercher dans Echo" onClick={() => setRecherche("")}><Search size={20} strokeWidth={2} /></button>
-              <a className="duo" href="#reglages" aria-label={autreLa ? "Les deux profils du foyer" : "Ton profil"} onClick={(e) => { e.preventDefault(); aller("reglages"); }}>
-                <i className={proprio}>{initialeDe(noms, proprio)}</i>{autreLa && <i className={autre(proprio)}>{initialeDe(noms, autre(proprio))}</i>}
+              <a className="duo" href="#reglages" aria-label={autreLa ? `${initialeDe(noms, proprio)} ${initialeDe(noms, autre(proprio))} : ${noms[proprio]} et ${noms[autre(proprio)]}, profils du foyer` : `${initialeDe(noms, proprio)} : ${noms[proprio]}, ton profil`} onClick={(e) => { e.preventDefault(); aller("reglages"); }}>
+                <i className={proprio}>{initialeDe(noms, proprio)}</i>{autreLa && " " /* « D S » : le nom lu commence par les lettres affichées (commande vocale) */}{autreLa && <i className={autre(proprio)}>{initialeDe(noms, autre(proprio))}</i>}
               </a>
             </div>
             </>}
@@ -162,12 +191,12 @@ export default function App() {
           ) : <Secours key={vue.id}>
           <div className="cadre arrivee">
             {!baseOk ? <BaseFermee /> : taches === undefined ? <Squelette />
-              : module ? (module.Page && module.etat === "construit" ? <module.Page noms={noms} proprio={proprio} now={now} aller={aller} ouvrir={(t) => ouvrir(t)} /> : <Bientot module={module} onAller={aller} />)
+              : module ? (module.Page && module.etat === "construit" ? <Suspense fallback={<Squelette />}><module.Page noms={noms} proprio={proprio} now={now} aller={aller} ouvrir={(t) => ouvrir(t)} creer={(p) => ouvrir(null, { titre: "", jour: p.jour, heure: p.heure ?? "", qui: proprio, repete: "", niveau: null })} /></Suspense> : <Bientot module={module} onAller={aller} />)
               : vue.id === "reglages" ? <Reglages taches={liste} noms={noms} masques={masques} proprio={proprio} onGuide={() => setGuideFerme(false)} onRelier={() => setRelier(true)} />
-              : <Aujourdhui taches={liste} noms={noms} proprio={proprio} now={now} modules={actifs} onOuvrir={(t) => ouvrir(t)} onAller={aller} />}
+              : <Aujourdhui taches={liste} noms={noms} proprio={proprio} now={now} modules={actifs} onOuvrir={(t) => ouvrir(t)} onAller={aller} onCreer={() => ouvrir(null, { titre: "", jour: auJour(0, now), heure: "", qui: proprio, repete: "", niveau: null })} />}
           </div>
           </Secours>}
-        </div>
+        </main>
       </MenuGlissant>
 
       {!astuceVue && <span className="astuce" aria-hidden="true">Touche pour écrire · maintiens pour parler</span>}
@@ -175,15 +204,18 @@ export default function App() {
         onTexte={setTexte} onRanger={ranger} onFinEcoute={finEcoute} onPlusOptions={(pre) => { ranger(); ouvrir(null, pre); }} />
       <FeuilleTache {...feuille} noms={noms} proprio={proprio} onFermer={() => setFeuille((f) => ({ ...f, ouverte: false }))} />
       <MiseAJour />
-      {proprioBrut !== undefined && (proprioBrut === null || (!guideVu && !guideFerme)) && (
-        <Bienvenue noms={noms} proprio={proprioBrut} onFini={() => setGuideFerme(true)} />
+      {!accueilSafari && bienvenue && <Bienvenue noms={noms} proprio={proprioBrut} codeRecu={codeRecu} onFini={() => setGuideFerme(true)} />}
+      {!accueilSafari && !bienvenue && proprioBrut && baseOk && depart && !(relier || (guideVu && aProposer) || codeRecu) && (
+        <NouveauDepart noms={noms} proprio={proprioBrut} actifs={actifs} now={now} onRelier={() => setRelier(true)} onFini={() => aller("aujourdhui")} />
       )}
-      {proprioBrut && (relier || (guideVu && aProposer)) && (
-        <Connexion prenom={noms[proprioBrut]} proprio={proprioBrut} rejoindreSeulement={!!etatFoyer?.foyer} demanderPrenom onFini={() => { setRelier(false); poserReglage("connexionProposee", true); }}
+      {!accueilSafari && !bienvenue && proprioBrut && (relier || (guideVu && aProposer) || codeRecu) && (
+        <Connexion key={codeRecu ?? ""} prenom={noms[proprioBrut]} proprio={proprioBrut} rejoindreSeulement={!!etatFoyer?.foyer} demanderPrenom codeRecu={codeRecu} onFini={() => { setRelier(false); poserReglage("connexionProposee", true); }}
           onPlusTard={() => { setRelier(false); poserReglage("connexionProposee", true); }} />
       )}
+      {accueilSafari && codeRecu && <InvitationSafari code={codeRecu} onIci={() => setResteDansSafari(true)} />}
       {/* Les messages (avec Annuler) prennent la place de la barre rangée, à gauche de la capsule. */}
-      <Toaster position="bottom-center" offset={BORDS_MESSAGE} mobileOffset={BORDS_MESSAGE} toastOptions={{ unstyled: true, classNames: { toast: "message" }, duration: 4000 }} />
+      <UnMessage />
+      <Toaster position="bottom-center" offset={BORDS_MESSAGE} mobileOffset={BORDS_MESSAGE} toastOptions={{ unstyled: true, classNames: { toast: "message" }, duration: DUREE_MESSAGE }} />
     </>
   );
 }

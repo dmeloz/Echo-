@@ -1,5 +1,6 @@
 import { Hand, Lock, Menu, Plus, Sun } from "pulsoicon-react";
 import { useState, type ComponentType } from "react";
+import { DEPART } from "../lib/depart";
 import { autrePrenom, type Noms, type Personne } from "../lib/types";
 import { choisirProprio, enregistrerNoms, marquerGuide, poserReglage } from "../data/hooks";
 import { Connexion } from "./Connexion";
@@ -20,7 +21,8 @@ const guide = (noms: Noms, proprio: Personne): PageGuide[] => {
   ];
 };
 
-export function Bienvenue({ noms, proprio, onFini }: { noms: Noms; proprio: Personne | null; onFini: () => void }) {
+// codeRecu : Echo a été ouvert par un lien d'invitation ; après le prénom, on arrive sur « Rejoindre », code déjà écrit.
+export function Bienvenue({ noms, proprio, onFini, codeRecu }: { noms: Noms; proprio: Personne | null; onFini: () => void; codeRecu?: string | null }) {
   const [moi, setMoi] = useState<Personne | null>(proprio);
   const [prenom, setPrenom] = useState("");
   const [relier, setRelier] = useState(false);
@@ -32,6 +34,7 @@ export function Bienvenue({ noms, proprio, onFini }: { noms: Noms; proprio: Pers
       if (!p) return;
       // Ce téléphone prend la première place ; en rejoignant un foyer, il prendra la place libre.
       await enregistrerNoms({ moi: p, elle: autrePrenom(p) });
+      await poserReglage("depart", DEPART); // un téléphone tout neuf n'a rien à remettre à zéro (avant le prénom : rien ne peut s'intercaler)
       await choisirProprio("moi");
       await poserReglage("connexionProposee", true);
       setMoi("moi"); setRelier(true);
@@ -49,7 +52,7 @@ export function Bienvenue({ noms, proprio, onFini }: { noms: Noms; proprio: Pers
       </div>
     );
   }
-  if (relier) return <Connexion prenom={noms[moi]} proprio={moi} onFini={() => setRelier(false)} onPlusTard={() => setRelier(false)} />;
+  if (relier) return <Connexion key={codeRecu ?? ""} prenom={noms[moi]} proprio={moi} codeRecu={codeRecu} onFini={() => setRelier(false)} onPlusTard={() => setRelier(false)} />;
 
   const qui = proprio ?? moi; // la place a pu changer en rejoignant le foyer
   const pages = guide(noms, qui);

@@ -1,27 +1,34 @@
 import { Sparkles } from "pulsoicon-react";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { auJour, heureFr, libelleJour, minutes } from "../../lib/dates";
 import { autre, type Personne, type Tache } from "../../lib/types";
 import { changerHeure, deplacer } from "../../data/actions";
 import { initialeDe, nomDe, poserReglage, useHoraires, useReglage, useTaches } from "../../data/hooks";
+import { useModulesActifs } from "../registre";
 import type { ContexteModule } from "../contrat";
-import { charge, duJour, faitesDuJour, joursAVenir, proposerDeplacement, proposerRepos } from "./semaine";
+import { charge, duJour, faitesDuJour, joursAVenir, proposerDeplacement, proposerRepos, trous, hm } from "./semaine";
 import { CODES, heuresDe, phraseDe, type Code } from "../../lib/horaires";
+import { aHorairesFixes } from "../../lib/fixes";
 import { VueMois } from "./Mois";
+import { PageHoraires } from "../horaires/PageHoraires";
+import { CalendarClock, ChevronLeft, Plus } from "pulsoicon-react";
 import { vibrer } from "../../lib/gestes";
 
 type Vue = "jour" | "semaine" | "mois";
 const NOM_VUE: Record<Vue, string> = { jour: "Jour", semaine: "Semaine", mois: "Mois" };
+const VUES: Vue[] = ["jour", "semaine", "mois"];
 const court = (jour: string) => new Date(jour + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "");
 const numero = (jour: string) => new Date(jour + "T12:00:00").getDate();
 const classeQui = (t: Tache) => (t.qui === "nous" ? "nous" : t.qui);
 
 // Le planning : aujourd'hui et les six jours suivants, jour par jour ou toute la semaine d'un coup.
 // Il lit les mêmes tâches que l'accueil (celles qui ont un jour, et une heure si on veut).
-export function PagePlanning({ noms, proprio, now, ouvrir }: ContexteModule) {
+export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: ContexteModule) {
   const taches = useTaches() ?? [];
   const choix = useReglage<string>("planningVue", "jour");
-  const vue: Vue = choix === "semaine" || choix === "mois" ? choix : "jour"; // « Mes horaires » est maintenant à part
+  const vue: Vue = choix === "semaine" || choix === "mois" ? choix : "jour";
+  const [sousPage, setSousPage] = useState(false); // « Mes horaires » : une sous-page de l'Agenda
   const [jour, setJour] = useState(() => auJour(0, now));
   const [refusees, setRefusees] = useState<string[]>([]);
   const jours = joursAVenir(now);
@@ -33,27 +40,58 @@ export function PagePlanning({ noms, proprio, now, ouvrir }: ContexteModule) {
   const horaires = useHoraires();
   // Le code de travail de celui qui tient le téléphone, jour par jour.
   const travail = new Map(horaires.filter((h) => h.qui === proprio).map((h) => [h.jour, h.code]));
+  // Les horaires de l'autre, partagés dans le foyer quand ils changent (ceux de Dany pour Sarah). Des horaires fixes, on les connaît : pas montrés.
+  const travailAutre = aHorairesFixes(noms, lautre) ? new Map<string, Code>() : new Map(horaires.filter((h) => h.qui === lautre).map((h) => [h.jour, h.code]));
+  const nomAutre = nomDe(noms, lautre);
+  // La petite pastille sous chaque jour : son propre code, ou celui de l'autre quand on a soi-même des horaires fixes.
+  const autreEnPastille = aHorairesFixes(noms, proprio) && travailAutre.size > 0;
+  const pastilles = autreEnPastille ? travailAutre : travail;
   const choisirJour = (j: string) => { setJour(j); poserReglage("planningVue", "jour"); };
+
+  // Glisser vers la droite (ou rechoisir Agenda dans le menu) referme « Mes horaires », comme le bouton retour.
+  useEffect(() => {
+    if (!sousPage) return;
+    const retour = () => setSousPage(false);
+    addEventListener("echo-retour", retour);
+    return () => removeEventListener("echo-retour", retour);
+  }, [sousPage]);
+  if (sousPage) return (
+    <>
+      <button type="button" className="retour-agenda" onClick={() => setSousPage(false)}><ChevronLeft size={18} strokeWidth={2} animated={false} /> Agenda</button>
+      <PageHoraires noms={noms} proprio={proprio} now={now} aller={() => {}} ouvrir={ouvrir} />
+    </>
+  );
+
+  const entete = typeof document === "undefined" ? null : document.getElementById("entete-module");
 
   return (
     <>
-      <div className="vue-choix" role="group" aria-label="Vue">
-        {(["jour", "semaine", "mois"] as Vue[]).map((v) => (
-          <button key={v} type="button" aria-pressed={vue === v} onClick={() => poserReglage("planningVue", v)}>{NOM_VUE[v]}</button>
-        ))}
+      {/* Ajouter : un bouton bien visible en haut, pour le jour regardé (aujourd'hui en vue Mois). */}
+      {entete && creer && createPortal(
+        <button type="button" className="pilule-entete" onClick={() => creer({ jour: vue === "mois" ? today : jourVu })}><Plus size={17} strokeWidth={2.4} />Ajouter</button>, entete)}
+      {/* Les vues : trois mots posés sur la page, une goutte de verre glisse sous le mot choisi. Mes horaires : un rond à droite. */}
+      <div className="agenda-barre">
+        <div className="vues" role="tablist" aria-label="Vue" style={{ "--i": VUES.indexOf(vue) } as React.CSSProperties}>
+          <span className="vues-goutte" aria-hidden="true" />
+          {VUES.map((v) => (
+            <button key={v} type="button" role="tab" aria-selected={vue === v} onClick={() => { vibrer(4); poserReglage("planningVue", v); }}>{NOM_VUE[v]}</button>
+          ))}
+        </div>
+        <button type="button" className="rond-horaires" aria-label="Mes horaires" onClick={() => setSousPage(true)}><CalendarClock size={19} strokeWidth={1.8} /></button>
       </div>
 
-      {vue === "mois" ? <VueMois taches={taches} travail={travail} today={today} onJour={choisirJour} /> : <>
+      {vue === "mois" ? <VueMois taches={taches} travail={pastilles} de={autreEnPastille ? nomAutre : undefined} today={today} onJour={choisirJour} /> : <>
 
       <div className="bande-jours" role="group" aria-label="Choisir le jour">
         {bande.map((j) => {
           const liste = duJour(taches, j, today);
           const nm = charge(liste, "moi"), ne = charge(liste, "elle");
+          const p = pastilles.get(j);
           return (
             <button key={j} type="button" aria-pressed={vue === "jour" && j === jourVu} onClick={() => choisirJour(j)}
-              aria-label={`${libelleJour(j, now)} : ${liste.length} chose${liste.length > 1 ? "s" : ""}`}>
-              <span>{j === today ? "Auj." : court(j)}</span><b>{numero(j)}</b>
-              {travail.get(j) && CODES[travail.get(j)!].court && <em className={`code-mini code-${travail.get(j)!.toLowerCase()}`} aria-hidden="true">{CODES[travail.get(j)!].court}</em>}
+              aria-label={`${j === today ? "Auj." : court(j)} ${numero(j)}, ${libelleJour(j, now)} : ${liste.length} chose${liste.length > 1 ? "s" : ""}${p && autreEnPastille ? `, ${nomAutre} : ${CODES[p].libelle}` : ""}`}>
+              <span>{j === today ? "Auj." : court(j)}</span>{" "}<b>{numero(j)}</b>
+              {p && CODES[p].court && <em className={`code-mini code-${p.toLowerCase()}`} aria-hidden="true">{CODES[p].court}</em>}
               <span className="points" aria-hidden="true">{Array.from({ length: Math.min(3, nm) }, (_, i) => <i key={"m" + i} />)}{Array.from({ length: Math.min(3, ne) }, (_, i) => <i key={"e" + i} className="elle" />)}</span>
             </button>
           );
@@ -63,8 +101,8 @@ export function PagePlanning({ noms, proprio, now, ouvrir }: ContexteModule) {
       <IdeeEcho taches={taches} travail={travail} proprio={proprio} lautre={lautre} noms={noms} now={now} refusees={refusees} onRefuser={(id) => setRefusees((r) => [...r, id])} />
 
       {vue === "jour"
-        ? <VueJour taches={taches} jour={jourVu} today={today} now={now} noms={noms} ouvrir={ouvrir} travail={travail.get(jourVu)} />
-        : <VueSemaine taches={taches} jours={jours} today={today} now={now} noms={noms} proprio={proprio} lautre={lautre} travail={travail} onJour={choisirJour} />}
+        ? <VueJour key={jourVu} taches={taches} jour={jourVu} today={today} now={now} noms={noms} ouvrir={ouvrir} travail={travail.get(jourVu)} travailAutre={travailAutre.get(jourVu)} nomAutre={nomAutre} proprio={proprio} aller={aller} creer={creer} />
+        : <VueSemaine taches={taches} jours={jours} today={today} now={now} noms={noms} proprio={proprio} lautre={lautre} travail={travail} travailAutre={travailAutre} nomAutre={nomAutre} onJour={choisirJour} />}
       </>}
     </>
   );
@@ -142,23 +180,31 @@ function BlocGlissable({ t, children }: { t: Tache; children: React.ReactNode })
 }
 
 // Le bandeau du jour de travail, en haut de la vue Jour.
-function BandeauTravail({ code }: { code: Code }) {
+// Pour l'autre (de = son prénom) : « Dany · Travail C6 », « Dany · Repos ».
+function BandeauTravail({ code, de }: { code: Code; de?: string }) {
   const c = CODES[code];
+  const quoi = c.travail ? (heuresDe(code) ? `Travail${c.court ? " " + c.court : ""}` : c.libelle) : c.libelle;
   return (
-    <div className={`bandeau-travail code-${code.toLowerCase()}`}>
-      <b>{c.travail ? (heuresDe(code) ? `Travail${c.court ? " " + c.court : ""}` : c.libelle) : c.libelle}</b>
+    <div className={`bandeau-travail code-${code.toLowerCase()}${de ? " de-lautre" : ""}`}>
+      <b>{de ? `${de} · ${quoi}` : quoi}</b>
       {c.travail && heuresDe(code) && <span>{heuresDe(code)}</span>}
     </div>
   );
 }
 
-function VueJour({ taches, jour, today, now, noms, ouvrir, travail }: { taches: Tache[]; jour: string; today: string; now: Date; noms: ContexteModule["noms"]; ouvrir: (t: Tache) => void; travail?: Code }) {
+function VueJour({ taches, jour, today, now, noms, ouvrir, travail, travailAutre, nomAutre, proprio, aller, creer }: { taches: Tache[]; jour: string; today: string; now: Date; noms: ContexteModule["noms"]; ouvrir: (t: Tache) => void; travail?: Code; travailAutre?: Code; nomAutre: string; proprio: Personne; aller: (id: string) => void; creer?: ContexteModule["creer"] }) {
+  const aideVue = useReglage("agendaAideVue", false);
   const liste = duJour(taches, jour, today);
   const avecHeure = liste.filter((t) => t.heure && t.jour === jour);
   const sansHeure = liste.filter((t) => !t.heure || t.jour !== jour);
   const faites = faitesDuJour(taches, jour);
   const nowMin = now.getHours() * 60 + now.getMinutes();
-  const iMaintenant = jour === today ? avecHeure.findIndex((t) => minutes(t.heure) > nowMin) : -1;
+  // Les trous de la journée, rangés entre les choses à heure. Pas pour un jour passé, ni sans moyen de créer.
+  const libres = creer && jour >= today && liste.length > 0 ? trous(avecHeure, jour === today ? nowMin : 0) : [];
+  const rangs = [...avecHeure.map((t) => ({ m: minutes(t.heure), t, libre: null as null | { de: number; a: number } })), ...libres.map((l) => ({ m: l.de, t: null as Tache | null, libre: l }))].sort((a, b) => a.m - b.m);
+  // Le trait « maintenant » se pose avant la première chose à venir (un trou commence toujours à maintenant ou après).
+  const iMaintenant = jour === today ? rangs.findIndex((r) => (r.libre ? r.m >= nowMin : r.m > nowMin)) : -1;
+  const trait = <span className="maintenant-p" role="img" aria-label={`Il est ${heureFr(hm(nowMin))}`} />;
   const ligne = (t: Tache) => (
     <li key={t.id}>
       <button className={`bloc-p ${classeQui(t)}${t.fait ? " fait" : ""}${t.evt ? " evt" : ""}`} onClick={() => ouvrir(t)}>
@@ -172,21 +218,29 @@ function VueJour({ taches, jour, today, now, noms, ouvrir, travail }: { taches: 
     <section className="g planning-jour" aria-labelledby="lab-jour">
       <h2 className="jour-titre" id="lab-jour">{libelleJour(jour, now)}</h2>
       {travail && <BandeauTravail code={travail} />}
+      {travailAutre && <BandeauTravail code={travailAutre} de={nomAutre} />}
       {!liste.length && !faites.length && (
-        <div className="vide-jour"><b>Rien de prévu ce jour-là</b><span>Écris une chose en bas, par exemple « dentiste {jour === today ? "à 15 h" : court(jour) + " 9 h"} ».</span></div>
+        <div className="vide-jour"><b>Rien de prévu ce jour-là</b><span>Aucune tâche, aucun rendez-vous.</span>{creer && jour >= today && <button type="button" className="bouton-texte" onClick={() => creer({ jour })}>Ajouter ce jour-là</button>}</div>
       )}
-      {avecHeure.length > 0 && (
+      {(avecHeure.length > 0 || libres.length > 0) && (
         <ol className="ligne-temps">
-          {avecHeure.map((t, i) => (
-            <li key={t.id} className="lt-rang">
-              {i === iMaintenant && <span className="maintenant-p" aria-label={`Il est ${heureFr(`${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`)}`} />}
-              <span className="lt-heure">{heureFr(t.heure)}</span>
-              <BlocGlissable t={t}>{ligne(t)}</BlocGlissable>
+          {rangs.map((r, i) => r.libre ? (
+            <li key={"libre-" + r.libre.de} className="lt-rang lt-libre">
+              {i === iMaintenant && trait}
+              <span className="lt-heure">{heureFr(hm(r.libre.de))}</span>
+              <button type="button" onClick={() => creer!({ jour, heure: hm(r.libre!.de) })}>Libre jusqu'à {heureFr(hm(r.libre.a))} <b>Ajouter</b></button>
+            </li>
+          ) : (
+            <li key={r.t!.id} className="lt-rang">
+              {i === iMaintenant && trait}
+              <span className="lt-heure">{heureFr(r.t!.heure)}</span>
+              <BlocGlissable t={r.t!}>{ligne(r.t!)}</BlocGlissable>
             </li>
           ))}
-          {jour === today && iMaintenant === -1 && <li className="lt-rang fin"><span className="maintenant-p" aria-hidden="true" /></li>}
+          {jour === today && iMaintenant === -1 && <li className="lt-rang fin">{trait}</li>}
         </ol>
       )}
+      <LignesModules noms={noms} proprio={proprio} now={now} ouvrir={ouvrir} aller={aller} jour={jour} />
       {sansHeure.length > 0 && (
         <>
           <span className="lab">Sans heure</span>
@@ -194,14 +248,17 @@ function VueJour({ taches, jour, today, now, noms, ouvrir, travail }: { taches: 
         </>
       )}
       {faites.length > 0 && <details className="faites"><summary>{faites.length} fait{faites.length > 1 ? "s" : ""}</summary><ul className="sans-heure">{faites.map(ligne)}</ul></details>}
-      <p className="aide-champ">Touche une chose pour la changer. Garde le doigt dessus puis glisse vers le haut ou le bas pour changer son heure.</p>
+      {/* L'astuce du geste : montrée tant qu'on ne l'a pas fermée, puis plus jamais. */}
+      {!aideVue && avecHeure.length > 0 && (
+        <p className="aide-champ aide-fermable">Garde le doigt sur une chose à heure puis glisse vers le haut ou le bas pour changer son heure. <button type="button" className="bouton-texte" onClick={() => poserReglage("agendaAideVue", true)}>Compris</button></p>
+      )}
     </section>
   );
 }
 
-interface PropsSemaine { travail: Map<string, Code>; taches: Tache[]; jours: string[]; today: string; now: Date; noms: ContexteModule["noms"]; proprio: Personne; lautre: Personne; onJour: (j: string) => void }
+interface PropsSemaine { travail: Map<string, Code>; travailAutre: Map<string, Code>; nomAutre: string; taches: Tache[]; jours: string[]; today: string; now: Date; noms: ContexteModule["noms"]; proprio: Personne; lautre: Personne; onJour: (j: string) => void }
 
-function VueSemaine({ travail, taches, jours, today, now, noms, onJour }: PropsSemaine) {
+function VueSemaine({ travail, travailAutre, nomAutre, taches, jours, today, now, noms, onJour }: PropsSemaine) {
 
   return (
     <>
@@ -216,6 +273,7 @@ function VueSemaine({ travail, taches, jours, today, now, noms, onJour }: PropsS
                 <span className="jr-date"><span>{j === today ? "Auj." : court(j)}</span><b>{numero(j)}</b></span>
                 <span className="jr-corps">
                   {travail.get(j) && <span className={`jr-travail code-${travail.get(j)!.toLowerCase()}`}>{phraseDe(travail.get(j)!)}</span>}
+                  {travailAutre.get(j) && <span className={`jr-travail de-lautre code-${travailAutre.get(j)!.toLowerCase()}`}>{nomAutre} · {phraseDe(travailAutre.get(j)!)}</span>}
                   {liste.length ? (
                     <>
                       <span className="jr-charge">
@@ -237,4 +295,10 @@ function VueSemaine({ travail, taches, jours, today, now, noms, onJour }: PropsS
       <p className="aide-champ">Les points sous chaque jour : bleu pour {noms.moi}, turquoise pour {noms.elle}. Ce qui est à deux compte pour les deux.</p>
     </>
   );
+}
+
+// Les lignes du jour regardé des autres modules (les corvées de Maison aujourd'hui, les échéances du Budget), lues par la base (le registre) : les modules ne s'appellent pas entre eux.
+function LignesModules(ctx: ContexteModule) {
+  const { actifs } = useModulesActifs();
+  return <>{actifs.filter((m) => m.Journee && m.etat === "construit").map((m) => { const J = m.Journee!; return <J key={m.id} {...ctx} />; })}</>;
 }

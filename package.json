@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "verifier": "node scripts/verifier-ui.mjs",
+    "accessibilite": "node scripts/accessibilite.mjs",
     "atelier": "ATELIER=1 VITE_APP=app.html vite build && node scripts/atelier-page.mjs",
     "essais": "vitest run --config vitest.essais.config.ts"
   },
@@ -29,12 +30,15 @@
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "1.12.0",
+    "@axe-core/playwright": "4.14.1",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
     "fake-indexeddb": "^6.2.8",
     "oxlint": "^1.90.0",
+    "playwright": "1.63.0",
+    "playwright-core": "1.63.0",
     "typescript": "~7.0.2",
     "vite": "^8.3.6",
     "vite-plugin-pwa": "^2.0.0",

@@ -3,12 +3,12 @@
 //    par du texte ou par des demandes d'outils (liste fermée : ../_shared/echo-outils.ts). C'est l'app qui exécute les outils
 //    sur ses données et qui demande l'accord de la personne : ici on ne touche à aucune donnée du foyer.
 // 2. L'ancienne façon (une phrase → des tâches proposées), gardée pour les téléphones qui n'ont pas encore la mise à jour.
-// Modèle : Claude Sonnet 5.5 pour toute la discussion (mode agent), Haiku 5.5 quand le budget du jour est presque fini et pour l'ancienne façon. La clé reste ici (secret ANTHROPIC_API_KEY), jamais dans l'app.
+// Modèle (mode agent) : Haiku 5.5 pour les phrases simples, Sonnet 5.5 pour organiser une journée ou une semaine (voir demandeTour). Haiku pour l'ancienne façon. La clé reste ici (secret ANTHROPIC_API_KEY), jamais dans l'app.
 // Qui peut l'appeler : un membre connecté d'un foyer, ou le code secret du foyer (voir ../_shared/garde.ts). Appels comptés.
 import Anthropic from "npm:@anthropic-ai/sdk@1.12.0";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { garder } from "../_shared/garde.ts";
-import { MAX_CONVERSATION, MAX_MESSAGES, MAX_PHRASE, MAX_RESULTAT, MAX_SITUATION, OUTILS_ECHO, RESERVE_PLAN, coutMicro, demandeTour } from "../_shared/echo-outils.ts";
+import { MAX_CONVERSATION, MAX_MESSAGES, MAX_PHOTO, MAX_PHRASE, MAX_RESULTAT, MAX_SITUATION, OUTILS_ECHO, RESERVE_PLAN, coutMicro, demandeTour, photoDe, tailleConversation } from "../_shared/echo-outils.ts";
 
 const ORIGINES = ["https://dmeloz.github.io", "http://localhost:5173", "http://localhost:4173"];
 const MAX_TEXTE = 1000;
@@ -110,6 +110,8 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors(origine) });
   if (req.method !== "POST") return repondre({ erreur: "methode" }, 405, origine);
 
+  // Rien de plus gros qu'une discussion entière avec sa photo n'est lu.
+  if (Number(req.headers.get("content-length") ?? 0) > MAX_CONVERSATION * 2 + MAX_PHOTO) return repondre({ erreur: "requete" }, 413, origine);
   let d: Demande & DemandeAgent;
   try { d = await req.json(); } catch { return repondre({ erreur: "requete" }, 400, origine); }
   // Un tour de boucle compte comme un appel : jusqu'à 6 par phrase, d'où une limite plus large en mode agent.
@@ -161,7 +163,7 @@ Deno.serve(async (req) => {
 
 // ---------- Le mode agent : un tour de la boucle ----------
 
-interface DemandeAgent { mode?: unknown; situation?: unknown; messages?: unknown; outils?: unknown }
+interface DemandeAgent { mode?: unknown; situation?: unknown; messages?: unknown; outils?: unknown; direct?: unknown }
 
 // Le budget du jour, en dollars (secret ECHO_BUDGET_JOUR, 1 $ sinon). Au-delà, Echo s'arrête jusqu'à minuit (heure de Zurich).
 // Deux budgets séparés : les membres du foyer ont le budget entier ; le code partagé, un cinquième à part.
@@ -192,15 +194,26 @@ const phraseValide = (c: any) => typeof c === "string" && !!c.trim() && c.length
 // deno-lint-ignore no-explicit-any
 function conversationValide(m: any): m is Anthropic.Beta.BetaMessageParam[] {
   if (!Array.isArray(m) || m.length < 1 || m.length > MAX_MESSAGES || m.length % 2 === 0) return false;
-  if (JSON.stringify(m).length > MAX_CONVERSATION) return false;
-  if (m[0]?.role !== "user" || !phraseValide(m[0].content)) return false;
+  if (tailleConversation(m) > MAX_CONVERSATION) return false;
+  // Une photo au plus, en JPEG, avec la dernière phrase de la personne (aucune autre phrase après elle).
+  // deno-lint-ignore no-explicit-any
+  const photos = m.map((x: any, i: number) => (x?.role === "user" && photoDe(x.content) ? i : -1)).filter((i: number) => i >= 0);
+  if (photos.length > 1) return false;
+  // deno-lint-ignore no-explicit-any
+  const photoValide = (c: any, i: number) => {
+    const p = photoDe(c);
+    return !!p && phraseValide(p.texte) && p.donnee.length > 0 && p.donnee.length <= MAX_PHOTO && /^[A-Za-z0-9+/]+=*$/.test(p.donnee)
+      // deno-lint-ignore no-explicit-any
+      && !m.slice(i + 1).some((x: any) => x?.role === "user" && typeof x.content === "string");
+  };
+  if (m[0]?.role !== "user" || !(phraseValide(m[0].content) || photoValide(m[0].content, 0))) return false;
   return m.every((x, i) => i % 2
     ? x?.role === "assistant" && Array.isArray(x.content) && x.content.length > 0 && x.content.every(blocClaudeValide)
-    : x?.role === "user" && (phraseValide(x.content) || (Array.isArray(x.content) && x.content.length > 0 && x.content.every(resultatValide))));
+    : x?.role === "user" && (phraseValide(x.content) || photoValide(x.content, i) || (Array.isArray(x.content) && x.content.length > 0 && x.content.every(resultatValide))));
 }
 
 async function tourAgent(d: DemandeAgent, source: "membre" | "code", origine: string | null) {
-  const situation = typeof d.situation === "string" && d.situation.length <= MAX_SITUATION && d.situation.startsWith("Aujourd'hui :") ? d.situation : "";
+  const situation = typeof d.situation === "string" && d.situation.length <= MAX_SITUATION && (d.situation.startsWith("Le foyer :") || d.situation.startsWith("Aujourd'hui :")) ? d.situation : ""; // « Aujourd'hui : » : les apps pas encore à jour
   if (!situation || !conversationValide(d.messages)) return repondre({ erreur: "requete" }, 400, origine);
   const messages = d.messages;
   // Les outils que l'app sait faire (selon ses modules allumés) : des noms de la liste, sinon tous.
@@ -213,19 +226,66 @@ async function tourAgent(d: DemandeAgent, source: "membre" | "code", origine: st
   if (reste <= 0) return repondre({ erreur: "budget" }, 429, origine);
 
   const client = new Anthropic();
-  try {
-    const demande = demandeTour(situation, messages, outils, { sansPlan: reste < RESERVE_PLAN });
-    const r = await client.beta.messages.create({ ...demande, messages: messages as Anthropic.Beta.BetaMessageParam[] });
-    const { error: errNote } = await db.rpc("noter_depense_echo", { p_source: source, p_micro: coutMicro(r.model ?? demande.model, r.usage) });
+  const demande = demandeTour(situation, messages, outils, { sansPlan: reste < RESERVE_PLAN });
+  const noterCout = async (modele: string | undefined, usage: Parameters<typeof coutMicro>[1]) => {
+    const { error: errNote } = await db.rpc("noter_depense_echo", { p_source: source, p_micro: coutMicro(modele ?? demande.model, usage) });
     if (errNote) console.error("[echo] noter_depense", errNote.message);
+  };
+  // En direct : la réponse arrive mot à mot, une ligne JSON par morceau ({ t }), puis le tour entier ({ fin }) ou { erreur }.
+  // Le texte en direct n'est qu'un aperçu : c'est le tour entier, à la fin, qui compte (outils, réflexion, repli).
+  // Si l'app se ferme en route, la réponse s'arrête, et ce qui a déjà été produit est quand même compté dans le budget.
+  if (d.direct === true) {
+    const enc = new TextEncoder();
+    const flux = client.beta.messages.stream({ ...demande, messages: messages as Anthropic.Beta.BetaMessageParam[] });
+    flux.on("error", () => {}); // l'erreur est lue dans la boucle ci-dessous ; sans ceci, elle remonterait sans être attrapée
+    let ferme = false;
+    const corps = new ReadableStream({
+      async start(c) {
+        const ligne = (o: unknown) => { if (ferme) return; try { c.enqueue(enc.encode(`${JSON.stringify(o)}\n`)); } catch { ferme = true; } };
+        let modele: string | undefined;
+        const usage = { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
+        let compte = false;
+        try {
+          for await (const ev of flux) {
+            if (ev.type === "message_start") { modele = ev.message.model; Object.assign(usage, ev.message.usage); }
+            else if (ev.type === "message_delta" && ev.usage) { usage.output_tokens = ev.usage.output_tokens ?? usage.output_tokens; }
+            else if (ev.type === "content_block_delta" && ev.delta.type === "text_delta") ligne({ t: ev.delta.text });
+            if (ferme) { flux.abort(); break; }
+          }
+          if (!ferme) {
+            const r = await flux.finalMessage();
+            compte = true;
+            await noterCout(r.model, r.usage);
+            if (r.stop_reason === "refusal") ligne({ erreur: "refus" });
+            else if (r.stop_reason === "max_tokens") ligne({ erreur: "lecture" });
+            else ligne({ fin: { content: r.content, stop_reason: r.stop_reason } });
+          }
+        } catch (e) {
+          ligne({ erreur: erreurDe(e) });
+        } finally {
+          if (!compte && (usage.input_tokens || usage.output_tokens)) await noterCout(modele, usage).catch(() => {});
+          if (!ferme) { try { c.close(); } catch { /* déjà fermé */ } }
+        }
+      },
+      cancel() { ferme = true; flux.abort(); },
+    });
+    return new Response(corps, { status: 200, headers: { ...cors(origine), "Content-Type": "application/x-ndjson", "Cache-Control": "no-cache" } });
+  }
+  try {
+    const r = await client.beta.messages.create({ ...demande, messages: messages as Anthropic.Beta.BetaMessageParam[] });
+    await noterCout(r.model, r.usage);
     if (r.stop_reason === "refusal") return repondre({ erreur: "refus" }, 422, origine);
     if (r.stop_reason === "max_tokens") return repondre({ erreur: "lecture" }, 502, origine);
     return repondre({ content: r.content, stop_reason: r.stop_reason }, 200, origine);
   } catch (e) {
-    if (e instanceof Anthropic.AuthenticationError) return repondre({ erreur: "cle" }, 503, origine);
-    if (e instanceof Anthropic.RateLimitError) return repondre({ erreur: "occupe" }, 429, origine);
-    if (e instanceof Anthropic.BadRequestError) { console.error("[echo] requete", e.message); return repondre({ erreur: "requete" }, 400, origine); }
-    if (e instanceof Anthropic.APIError) return repondre({ erreur: "service" }, 502, origine);
-    return repondre({ erreur: "service" }, 502, origine);
+    const erreur = erreurDe(e);
+    return repondre({ erreur }, erreur === "cle" ? 503 : erreur === "occupe" ? 429 : erreur === "requete" ? 400 : 502, origine);
   }
+}
+
+function erreurDe(e: unknown) {
+  if (e instanceof Anthropic.AuthenticationError) return "cle";
+  if (e instanceof Anthropic.RateLimitError) return "occupe";
+  if (e instanceof Anthropic.BadRequestError) { console.error("[echo] requete", e.message); return "requete"; }
+  return "service";
 }

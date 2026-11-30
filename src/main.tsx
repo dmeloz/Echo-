@@ -4,7 +4,9 @@ import { toast } from "sonner";
 import "@fontsource-variable/figtree"; // la police est dans l'app : rien n'est demandé à un autre site, et elle marche hors ligne
 import App from "./App";
 import { suivreClavier } from "./lib/clavier";
+import { suivreMouvement } from "./lib/mouvement";
 import "./styles.css";
+import "./finitions.css";
 
 // Filet de sécurité : un enregistrement qui rate ne reste jamais muet.
 addEventListener("unhandledrejection", (e) => {
@@ -13,5 +15,6 @@ addEventListener("unhandledrejection", (e) => {
 });
 
 suivreClavier();
+suivreMouvement();
 
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);

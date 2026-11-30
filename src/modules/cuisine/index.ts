@@ -1,9 +1,11 @@
+import { lazy } from "react";
+import { CarteCuisine } from "./Carte";
 import type { Module } from "../contrat";
 import { ajouterArticles } from "./actions";
 import { lireDemande } from "./donnees";
-import { PageCuisine } from "./Page";
 import { ReglagesCuisine } from "./ReglagesCuisine";
 import { TuileCuisine } from "./Tuile";
+import { JourneeCuisine } from "./Journee";
 import { OUTILS_CUISINE } from "./outilsEcho";
 
 export const cuisine: Module = {
@@ -12,8 +14,10 @@ export const cuisine: Module = {
   resume: "Courses, repas de la semaine, stock",
   etat: "construit",
   prevu: [],
-  Page: PageCuisine,
+  Page: lazy(() => import("./Page").then((m) => ({ default: m.PageCuisine }))), // chargée à la première ouverture
   Tuile: TuileCuisine,
+  Journee: JourneeCuisine,
+  Carte: CarteCuisine,
   Reglages: ReglagesCuisine,
   outils: OUTILS_CUISINE,
   // « plus de lait », « des œufs aux courses » : la phrase va à la liste de courses, pas dans les tâches.

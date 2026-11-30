@@ -44,7 +44,7 @@ const CODES: Record<string, string> = { c1: "C1", c5: "C5", c6: "C6", "c-repos":
 export const NOMS_JETONS: { groupe: string; test: (n: string) => boolean; noms: Record<string, string> }[] = [
   { groupe: "Couleurs", test: (n) => /^--(fond|coulisses|reflet|bleu|turquoise|encre|discret|trait|verre|bord|ombre|rouge)/.test(n), noms: {
     "--fond": "Fond de la page", "--coulisses": "Fond derrière le menu", "--reflet-bleu": "Reflet bleu", "--reflet-turquoise": "Reflet turquoise", "--reflet-lavande": "Reflet lavande",
-    "--bleu": "Bleu (important, Echo)", "--bleu-pale": "Bleu pâle", "--turquoise": "Turquoise (fait, 2e profil)", "--turquoise-texte": "Turquoise des textes", "--turquoise-pale": "Turquoise pâle",
+    "--bleu": "Bleu (important, Echo)", "--bleu-pale": "Bleu pâle", "--bleu-texte": "Bleu des textes", "--turquoise": "Turquoise (fait, 2e profil)", "--turquoise-texte": "Turquoise des textes", "--turquoise-pale": "Turquoise pâle",
     "--encre": "Texte", "--discret": "Texte discret", "--trait": "Traits fins", "--verre": "Verre des cartes", "--verre-fort": "Verre épais", "--bord": "Bord des cartes", "--ombre": "Ombre des cartes", "--rouge": "Rouge (en retard)" } },
   { groupe: "Tailles de texte", test: (n) => n.startsWith("--t-"), noms: { "--t-petit": "Petit texte", "--t-corps": "Texte normal", "--t-phrase": "Phrase d'accueil", "--t-carte": "Titre de carte", "--t-titre": "Titre de page" } },
   { groupe: "Espaces et arrondis", test: (n) => /^--[er]\d$/.test(n), noms: Object.fromEntries([1, 2, 3, 4, 5, 6, 7].flatMap((i) => [[`--e${i}`, `Espace ${i}`], [`--r${i}`, `Arrondi ${i}`]])) },
@@ -58,7 +58,7 @@ export const NOMS_CLASSES: Record<string, string> = {
   "page-titre": "Titre de la page", date: "Date", lab: "Petit titre", phrase: "Phrase d'accueil", entete: "En-tête", duo: "Profils", avatar: "Rond du profil",
   tache: "Ligne de tâche", glisse: "Fond de la ligne", coche: "Rond à cocher", titre: "Titre de tâche", meta: "Détails de tâche", taches: "Liste de tâches", journee: "Carte « Ensuite »",
   bouton: "Bouton", second: "Bouton calme", petit: "Petit bouton", "bouton-texte": "Bouton texte", capsule: "Capsule menu + Echo", "echo-btn": "Bouton Echo", "zone-echo": "Coin Echo",
-  tuile: "Tuile de module", "tuile-icone": "Icône de tuile", "tuile-bientot": "Tuile « bientôt »", trois: "Rangée de tuiles", barre: "Barre de progression", compte: "Compteur",
+  tuile: "Tuile de module", "carte-vivante": "Carte du foyer en direct", "foyer-direct": "Rangée du foyer en direct", "tuile-icone": "Icône de tuile", barre: "Barre de progression", compte: "Compteur",
   interrupteur: "Interrupteur", "module-ligne": "Ligne de réglage", reglages: "Bloc de réglages", "aide-champ": "Texte d'aide", rangee: "Rangée de boutons", champ: "Champ à remplir",
   scene: "Fond de la page", defile: "Page qui défile", cadre: "Colonne de la page", menu: "Menu", ligne: "Ligne du menu", coulisses: "Derrière le menu", pied: "Bas du menu",
   feuille: "Feuille du bas", "barre-bas": "Barre d'écriture", saisie: "Zone d'écriture", "matin-bouton": "Bouton du matin", "travail-accueil": "Pastille du travail",

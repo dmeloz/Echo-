@@ -1,4 +1,5 @@
 import { toast } from "sonner";
+import { confirmer } from "../lib/messages";
 import type { Tache } from "../lib/types";
 import { nettoyerNoms, nettoyerTache } from "../lib/valider";
 import { NOMS_DEFAUT, db, type Photo } from "./db";
@@ -18,20 +19,20 @@ export async function exporter() {
     app: "echo", version: 1, exporteLe: new Date().toISOString(), taches, horaires,
     photos: await Promise.all(photos.map(async ({ blob, ...p }) => ({ ...p, data: await versTexte(blob) }))),
     // Le choix « téléphone de qui » reste propre à chaque téléphone.
-    reglages: reglages.filter((r) => !["proprio", "guideVu", "codeEcho", "nomFiche"].includes(r.cle)),
+    reglages: reglages.filter((r) => !["proprio", "guideVu", "codeEcho", "nomFiche", "trajets", "echoRetours"].includes(r.cle)),
   };
   const nom = `echo-sauvegarde-${f.exporteLe.slice(0, 10)}.json`;
   const fichier = new File([JSON.stringify(f)], nom, { type: "application/json" });
   // Sur iPhone : la feuille de partage (Enregistrer dans Fichiers, AirDrop, Messages…).
   if (navigator.canShare?.({ files: [fichier] })) {
-    try { await navigator.share({ files: [fichier], title: "Sauvegarde Echo" }); return; }
+    try { await navigator.share({ files: [fichier], title: "Sauvegarde Echo" }); confirmer("Sauvegarde prête"); return; }
     catch (e) { if ((e as Error).name === "AbortError") return; } // autre souci : on passe au téléchargement
   }
   const url = URL.createObjectURL(fichier);
   const a = Object.assign(document.createElement("a"), { href: url, download: nom });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  toast("Sauvegarde téléchargée");
+  confirmer("Sauvegarde téléchargée");
 }
 
 const REGLAGES_PARTAGES = ["noms", "modulesMasques"]; // le reste est propre à chaque téléphone

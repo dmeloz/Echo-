@@ -7,11 +7,13 @@ vi.stubGlobal("navigator", {});
 import { db } from "../../data/db";
 import { plusJours } from "../dates";
 import type { Tache } from "../types";
-import { MAX_SITUATION, MAX_SOUVENIR, MAX_TOURS, MODELE_ECHO, MODELE_PLAN, OUTILS_ECHO, coutMicro, demandeTour, outilsPourClaude } from "../../../supabase/functions/_shared/echo-outils";
+import { MAX_SITUATION, MAX_SOUVENIR, MAX_TOURS, MODELE_ECHO, MODELE_PLAN, OUTILS_ECHO, coutMicro, demandeTour, estPlan, outilsPourClaude, sansRienAVerifier } from "../../../supabase/functions/_shared/echo-outils";
 import { executer, lancerEcho, type Appeler, type Bloc, type Message, type Tour } from "./boucle";
 import { OUTILS_BASE, type ContexteEcho } from "./outils";
 import { nettoyerJournal } from "./journal";
+import { motDuMatin, NOTE_BONJOUR } from "./initiative";
 import { MODULES, outilsEcho } from "../../modules/registre";
+import { NOUVEAUTES } from "./nouveautes";
 
 const TOUS = outilsEcho(MODULES);
 
@@ -40,25 +42,50 @@ describe("la liste fermée des outils", () => {
   it("un outil « lire » n'a pas d'action, un outil qui change prépare une action", () => {
     for (const o of OUTILS_ECHO) expect(!!TOUS[o.name].lire).toBe(o.genre === "lire");
   });
-  it("Claude ne reçoit pas le genre, et les schémas sont stricts (tous les champs requis)", () => {
+  it("Claude ne reçoit pas le genre, et les schémas sont stricts (tous les champs requis), sauf un outil de lecture sans paramètre", () => {
     for (const o of outilsPourClaude()) {
       expect("genre" in o).toBe(false);
-      expect(o.strict).toBe(true);
+      const lecture = OUTILS_ECHO.find((x) => x.name === o.name)!;
+      expect("strict" in o && o.strict).toBe(!sansRienAVerifier(lecture));
       expect([...o.input_schema.required].sort()).toEqual(Object.keys(o.input_schema.properties).sort());
     }
   });
 });
 
+describe("la limite des outils stricts", () => {
+  // L'API accepte au plus 20 outils « strict » par demande : un 21e ferait refuser TOUTES les demandes d'Echo.
+  // Avant d'ajouter un outil : retirer strict des outils qui ne font que lire (outilsPourClaude), puis ajuster cet essai.
+  it("pas plus de 20 outils stricts envoyés", () => {
+    expect(outilsPourClaude().filter((o) => "strict" in o).length).toBeLessThanOrEqual(20);
+  });
+});
+
 describe("le choix du modèle", () => {
-  it("Sonnet pour toute la discussion ; budget presque fini : Haiku ; un repli garde l'en-tête", () => {
-    const m = (p: string, sansPlan = false) => demandeTour("Aujourd'hui : x", [{ role: "user", content: p }], undefined, { sansPlan });
-    expect(m("plus de lait").model).toBe(MODELE_PLAN);
-    expect(m("demain je dois aller à Landi et chez Fileman")).toMatchObject({ model: MODELE_PLAN, fallbacks: "default", betas: ["server-side-fallback-2026-07-01"] });
-    expect(m("plus de lait", true).model).toBe(MODELE_ECHO);
-    expect("fallbacks" in m("plus de lait", true)).toBe(false);
+  it("Sonnet pour organiser, Haiku pour une phrase simple", () => {
+    expect(estPlan("Ok demain je dois fair les comision aller a landi aller chez fileman Sarah est occuper de 10h- 11h")).toBe(true);
+    expect(estPlan("cette semaine garage, banque et ménage")).toBe(true);
+    expect(estPlan("dentiste jeudi 15h pour Sarah")).toBe(false);
+    expect(estPlan("plus de lait")).toBe(false);
+    expect(estPlan("range la vaisselle et sors la poubelle")).toBe(false);
+    expect(estPlan("j’ai à faire le garage, les courses")).toBe(true); // l'apostrophe courbe de l'iPhone
+  });
+  it("toute la phrase garde le même modèle ; une réponse à un plan reste avec Sonnet ; budget presque fini : Haiku", () => {
+    const m = (p: string, sansPlan = false) => demandeTour("Le foyer : x", [{ role: "user", content: p }], undefined, { sansPlan });
+    expect(m("plus de lait").model).toBe(MODELE_ECHO);
+    expect("fallbacks" in m("plus de lait")).toBe(false);
+    expect(m("plus de lait")).toMatchObject({ betas: ["thinking-binding-controls-2026-08-01"], thinking: { type: "adaptive", block_binding: { prefix_mismatch_behavior: "drop_block" } } });
+    expect(m("demain je dois aller à Landi et chez Fileman")).toMatchObject({ model: MODELE_PLAN, fallbacks: "default", betas: ["thinking-binding-controls-2026-08-01", "server-side-fallback-2026-07-01"] });
+    expect(m("demain je dois aller à Landi et chez Fileman", true).model).toBe(MODELE_ECHO);
+    // La note de l'app ne compte pas.
+    expect(m("[Note de l'app : Dany a dit oui. Fait : Ajouter : Landi, Fileman, commissions, garage, banque, ménage.]\noui merci").model).toBe(MODELE_ECHO);
+    const plan = { role: "user", content: "demain je dois aller à Landi et chez Fileman" };
+    const outil = [plan, { role: "assistant", content: [{ type: "tool_use", id: "a", name: "voir_jours", input: {} }] }, { role: "user", content: [{ type: "tool_result", tool_use_id: "a", content: "{}" }] }];
+    expect(demandeTour("Le foyer : x", outil).model).toBe(MODELE_PLAN);
     const rep = [{ type: "text", text: "Voici ton programme." }];
+    expect(demandeTour("Le foyer : x", [plan, { role: "assistant", content: rep }, { role: "user", content: "mets plutôt Landi l'après-midi" }]).model).toBe(MODELE_PLAN);
+    // Un repli après un refus garde l'en-tête, même avec Haiku.
     const repli = [{ role: "user", content: "salut" }, { role: "assistant", content: [{ type: "fallback" }, ...rep] }, { role: "user", content: "merci" }];
-    expect(demandeTour("Aujourd'hui : x", repli, undefined, { sansPlan: true })).toMatchObject({ model: MODELE_ECHO, betas: ["server-side-fallback-2026-07-01"] });
+    expect(demandeTour("Le foyer : x", repli)).toMatchObject({ model: MODELE_ECHO, betas: ["thinking-binding-controls-2026-08-01", "server-side-fallback-2026-07-01"] });
   });
   it("le coût suit le vrai modèle, même avec un nom daté", () => {
     const u = { input_tokens: 1000, output_tokens: 1000, cache_read_input_tokens: 10000 };
@@ -73,7 +100,7 @@ describe("la boucle d'Echo", () => {
     const s = scenario([texte("Bonjour Dany !")]);
     const r = await lancerEcho("salut", ctx, { appeler: s.appeler, outils: OUTILS_BASE, seul: false });
     expect(r).toMatchObject({ reponse: "Bonjour Dany !", aConfirmer: [], faites: [] });
-    expect(s.recus[0]).toEqual([{ role: "user", content: "salut" }]);
+    expect(s.recus[0]).toEqual([{ role: "user", content: "[Note de l'app : aujourd'hui : jeudi 2026-11-26, il est 10:00.]\nsalut" }]);
   });
 
   it("regarder puis déplacer : la lecture répond tout de suite, le déplacement attend le oui", async () => {
@@ -195,10 +222,12 @@ describe("la boucle d'Echo", () => {
     const r1 = await lancerEcho("cale le garage", ctx, { appeler: s.appeler, outils: TOUS, seul: false });
     await lancerEcho("non plutôt dimanche", ctx, { appeler: s.appeler, outils: TOUS, seul: false, discussion: r1.suite!, note: "rien n'a été fait." });
     expect(s.recus[1]).toEqual([
-      { role: "user", content: "cale le garage" },
+      { role: "user", content: "[Note de l'app : aujourd'hui : jeudi 2026-11-26, il est 10:00.]\ncale le garage" },
       { role: "assistant", content: [{ type: "text", text: "Tu veux le garage samedi ?" }] },
-      { role: "user", content: "[Note de l'app : rien n'a été fait.]\nnon plutôt dimanche" },
+      { role: "user", content: "[Note de l'app : aujourd'hui : jeudi 2026-11-26, il est 10:00.]\n[Note de l'app : rien n'a été fait.]\nnon plutôt dimanche" },
     ]);
+    // Le début de la discussion ne change pas d'une phrase à l'autre (la réflexion d'Echo y reste liée).
+    expect(s.recus[1][0]).toEqual(s.recus[0][0]);
   });
 
   it("une discussion trop longue repart à neuf avec un rappel", async () => {
@@ -317,5 +346,30 @@ describe("le journal (synchro)", () => {
     expect(nettoyerJournal({ id: "a", quand: 1, par: "Dany", demande: "x", action: "Ajouter : Garage", outil: "ajouter_tache" })).toMatchObject({ id: "a", action: "Ajouter : Garage" });
     expect(nettoyerJournal({ id: "a", quand: "hier", action: "x" })).toBeNull();
     expect(nettoyerJournal(null)).toBeNull();
+  });
+});
+
+describe("le mot du matin", () => {
+  it("Echo ne reçoit que les outils pour regarder, et son mot revient avec une note pour la suite", async () => {
+    const outilsRecus: string[][] = [];
+    const s = scenario([{ content: [outil("a", "voir_jours", { du: "2026-11-26", au: "2026-11-26" })], stop_reason: "tool_use" }, texte("Bonjour Dany ! Dentiste à 15 h.")]);
+    const appeler: Appeler = (c, d) => { outilsRecus.push(c.outils); return s.appeler(c, d); };
+    const m = await motDuMatin(ctx, appeler, TOUS);
+    expect(m?.texte).toBe("Bonjour Dany ! Dentiste à 15 h.");
+    expect(m?.note).toContain("Bonjour Dany");
+    expect(s.recus[0][0].content).toContain(NOTE_BONJOUR);
+    expect(demandeTour("Le foyer : x", s.recus[0]).model).toBe(MODELE_ECHO); // un petit mot : Haiku
+    expect(outilsRecus[0]).toContain("voir_jours");
+    expect(outilsRecus[0]).not.toContain("ajouter_tache");
+    expect(outilsRecus[0].every((n) => OUTILS_ECHO.find((o) => o.name === n)?.genre === "lire")).toBe(true);
+  });
+});
+
+describe("les mises à jour d'Echo", () => {
+  it("la plus récente d'abord, chacune avec un titre unique et au moins une phrase", () => {
+    expect(NOUVEAUTES.length).toBeGreaterThan(0);
+    expect(NOUVEAUTES.map((n) => n.jour)).toEqual([...NOUVEAUTES.map((n) => n.jour)].sort().reverse());
+    expect(new Set(NOUVEAUTES.map((n) => n.titre)).size).toBe(NOUVEAUTES.length);
+    expect(NOUVEAUTES.every((n) => /^\d{4}-\d{2}-\d{2}$/.test(n.jour) && n.titre && n.points.length > 0 && n.points.every(Boolean))).toBe(true);
   });
 });

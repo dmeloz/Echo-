@@ -1,4 +1,4 @@
-import { Check, Mic, Plus, X } from "pulsoicon-react";
+import { Camera, Check, Mic, Plus, X } from "pulsoicon-react";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { toast } from "sonner";
 import { trembler } from "../lib/gestes";
@@ -7,8 +7,10 @@ import { heureFr, libelleJour } from "../lib/dates";
 import { NIVEAUX, niveauPropose } from "../lib/importance";
 import { appelerServeur, ErreurEcho } from "../lib/assistant";
 import { executer, lancerEcho, type Faite, type ResultatEcho } from "../lib/echo/boucle";
+import { aDireBonjour, initiativePermise, motDuMatin, noterBonjour } from "../lib/echo/initiative";
 import type { Action } from "../lib/echo/outils";
-import { anciennes, archiver, chargerFil, garderFil, MAX_ECHANGES, nouveauFil, oublierAncienne, rappelDe, REPRISE, titreDe, type Ancienne, type Echange, type EtatAction, type Fil } from "../lib/echo/discussions";
+import { preparerPhoto } from "../lib/echo/photo";
+import { anciennes, annoncer, archiver, avecMot, chargerFil, EVT_MOT, EVT_NON_LU, expire, garderFil, garderMotsEnAttente, motsEnAttente, parleRecemment, MAX_ECHANGES, nouveauFil, oublierAncienne, rappelDe, titreDe, type Ancienne, type Echange, type EtatAction, type Fil, type Mot } from "../lib/echo/discussions";
 import { REPETES, type Noms, type Personne } from "../lib/types";
 import { ajouter } from "../data/actions";
 import { nomDe, useReglage } from "../data/hooks";
@@ -20,7 +22,7 @@ interface Props {
   onTexte: (t: string) => void; onRanger: () => void; onFinEcoute: () => void; onPlusOptions: (pre: Compris | null) => void;
 }
 
-type EtatEcho = null | { etat: "pense"; phrase: string } | { etat: "propose"; r: ResultatEcho; phrase: string };
+type EtatEcho = null | { etat: "pense"; phrase: string; direct?: string; photo?: boolean } | { etat: "propose"; r: ResultatEcho; phrase: string };
 
 // La discussion avec Echo (src/lib/echo/discussions.ts) : gardée sur le téléphone, même si l'app se ferme.
 // Elle reste « en cours » 15 minutes après le dernier message ; ensuite elle part chez les anciennes, qu'on peut relire et reprendre.
@@ -30,12 +32,14 @@ let filGarde: Fil | null | undefined;
 let sansRappel = false;
 const filActuel = (qui?: string) => {
   if (filGarde === undefined) filGarde = chargerFil(Date.now(), qui);
-  if (filGarde && Date.now() - filGarde.quand >= REPRISE) { archiver(filGarde); garderFil(null); filGarde = null; }
+  if (filGarde && expire(filGarde)) { archiver(filGarde); garderFil(null); filGarde = null; }
   return filGarde;
 };
 const ligneDe = (a: Action) => [a.libelle, ...a.details].join(" · ");
 // Un « Oui » en cours d'exécution : la phrase suivante l'attend, pour que la note (ce qui a été fait) parte avec elle.
 let confirmation: Promise<unknown> = Promise.resolve();
+// Une photo envoyée sans un mot : la phrase qui part avec elle.
+const PHRASE_PHOTO = "Regarde cette photo.";
 
 // La barre d'écriture : rangée derrière l'étoile Echo, elle s'ouvre au toucher et se range après l'envoi.
 // On tape (ou on dit) une phrase. Avec le code Echo et internet, l'assistant Echo regarde, prépare les actions, et on confirme
@@ -50,9 +54,27 @@ export function BarreAjout({ noms, proprio, ouverte, ecoute, texte, saisie, onTe
   const [echo, setEcho] = useState<EtatEcho>(null);
   const [tache, setTache] = useState(false); // « Plutôt une tâche » : la phrase n'est pas pour un module
   const [simple, setSimple] = useState(false); // Echo n'a pas répondu : on reste en mode simple pour cette phrase
+  // Une photo à montrer à Echo (un courrier, le frigo, un mot écrit à la main) : elle part avec la phrase, et n'est gardée nulle part.
+  // (la photo réduite, en JPEG base64 : la vignette se dessine à partir d'elle, rien d'autre à garder ni à libérer.)
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [photoArrive, setPhotoArrive] = useState(false); // le téléphone la réduit : on attend avant d'envoyer
+  const choixPhoto = useRef<HTMLInputElement>(null);
+  const choisirPhoto = async (f: File | undefined) => {
+    if (!f || photoArrive) return;
+    setPhotoArrive(true);
+    const donnee = await preparerPhoto(f).catch(() => null);
+    setPhotoArrive(false);
+    if (!donnee) { trembler(boite.current); toast("Je n'ai pas pu ouvrir cette photo. Essaie d'en prendre une autre.", { duration: 5000 }); return; }
+    setSimple(false); setTache(false);
+    setPhoto(donnee);
+    saisie.current?.focus({ preventScroll: true });
+  };
   const [filEtat, setFilEtat] = useState<Fil | null>(() => filActuel(noms[proprio]));
-  const fil = filEtat && Date.now() - filEtat.quand < REPRISE ? filEtat : null; // passé 15 minutes, la discussion repart à neuf
-  const setFil = (f: Fil | null) => { filGarde = f; garderFil(f); setFilEtat(f); };
+  const fil = filEtat && !expire(filEtat) ? filEtat : null; // passé 15 minutes, la discussion repart à neuf (sauf un mot d'Echo pas encore lu)
+  const setFil = (f: Fil | null) => {
+    filGarde = f; garderFil(f); setFilEtat(f);
+    window.dispatchEvent(new CustomEvent(EVT_NON_LU, { detail: !!f?.nouveau })); // le point sur l'étoile Echo
+  };
   // Les anciennes discussions : la liste, ou l'une d'elles ouverte pour la relire.
   const [vueAnciennes, setVueAnciennes] = useState<null | "liste" | Ancienne>(null);
   // Relue seulement quand la discussion change ou qu'on ouvre la liste (pas à chaque lettre tapée).
@@ -97,17 +119,71 @@ export function BarreAjout({ noms, proprio, ouverte, ecoute, texte, saisie, onTe
   const { actifs } = useModulesActifs();
   const versEcho = actif && (!!code || relie) && !simple && navigator.onLine;
   // Pendant une discussion avec Echo, tout lui est envoyé (« plus de lait » aussi : il a les courses).
-  const pour = v && !tache && !((echo || fil) && versEcho) ? actifs.map((m) => (m.etat === "construit" ? m.comprendre?.(v) ?? null : null)).find((x) => x) ?? null : null;
+  const pour = v && !photo && !tache && !((echo || parleRecemment(fil)) && versEcho) ? actifs.map((m) => (m.etat === "construit" ? m.comprendre?.(v) ?? null : null)).find((x) => x) ?? null : null;
   const parEcho = actif && (!!code || relie) && !simple && !pour;
+  // Le bouton photo : seulement quand Echo peut répondre (lui seul sait regarder une photo).
+  const peutPhoto = actif && (!!code || relie);
+  // Echo éteint ou plus relié entre-temps : la photo n'a plus personne pour la regarder.
+  useEffect(() => { if (!peutPhoto) setPhoto(null); }, [peutPhoto]);
   const tropLong = parEcho && v.length > MAX_PHRASE;
   // L'écran de discussion, comme dans l'app Claude : dès qu'Echo travaille, ou qu'une discussion est en cours.
   const ecran = ouverte && versEcho && !tache && (!!echo || !!fil?.echanges.length || !!vueAnciennes || (!v && !!fil));
   const defile = useRef<HTMLDivElement>(null);
   const nbEchanges = fil?.echanges.length ?? 0;
+  const ecrit = echo?.etat === "pense" ? echo.direct : undefined; // la réponse qui s'écrit
   useEffect(() => {
     const d = defile.current;
     if (d && !vueAnciennes) d.scrollTop = d.scrollHeight;
-  }, [nbEchanges, echo?.etat, vueAnciennes, ecran]);
+  }, [nbEchanges, echo?.etat, vueAnciennes, ecran, ecrit]);
+
+  // Echo prend l'initiative (src/lib/echo/initiative.ts) : son mot entre dans la discussion, quand il ne coupe rien
+  // (pas pendant qu'il réfléchit ou attend un oui : le mot attend son tour).
+  const [nbMots, setNbMots] = useState(() => motsEnAttente().length);
+  useEffect(() => {
+    const recevoir = (e: Event) => {
+      garderMotsEnAttente([...motsEnAttente(), (e as CustomEvent<Mot>).detail]);
+      setNbMots((n) => n + 1);
+      window.dispatchEvent(new CustomEvent(EVT_NON_LU, { detail: true }));
+    };
+    window.addEventListener(EVT_MOT, recevoir);
+    return () => window.removeEventListener(EVT_MOT, recevoir);
+  }, []);
+  useEffect(() => {
+    const l = motsEnAttente();
+    if (echo || !l.length) return;
+    let f = filActuel();
+    for (const m of l) f = avecMot(f, m);
+    garderMotsEnAttente([]);
+    setFil(f);
+  }, [echo, nbMots]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Le petit mot du matin : la première fois qu'on ouvre l'app entre 5 h et midi.
+  // Les réglages sont relus au moment même (pas leurs valeurs par défaut, le temps qu'ils se chargent).
+  const pourMatin = useRef({ code, relie, ctx: () => ({ noms, proprio, now: new Date() }) });
+  pourMatin.current = { code, relie, ctx: () => ({ noms, proprio, now: new Date() }) };
+  useEffect(() => {
+    let enCours = false;
+    const essayer = async () => {
+      if (enCours || document.visibilityState !== "visible" || !navigator.onLine || !aDireBonjour()) return;
+      enCours = true;
+      try {
+        const outils = await initiativePermise();
+        const { code: c, relie: r, ctx: x } = pourMatin.current;
+        if (!outils || !(c || r) || !aDireBonjour()) return;
+        noterBonjour();
+        const m = await motDuMatin(x(), appelerServeur(c), outils);
+        if (m) annoncer(m);
+      } catch { /* pas de mot ce matin */ } finally { enCours = false; }
+    };
+    // Un peu après l'ouverture : le temps que le foyer et les réglages se chargent.
+    const t = window.setTimeout(essayer, 3000);
+    const visible = () => { essayer(); };
+    document.addEventListener("visibilitychange", visible);
+    return () => { clearTimeout(t); document.removeEventListener("visibilitychange", visible); };
+  }, []);
+  // Ouvert sous les yeux : c'est lu (la discussion reprend ses 15 minutes à partir de maintenant).
+  useEffect(() => {
+    if (ecran && !vueAnciennes && fil?.nouveau) setFil({ ...fil, nouveau: false, quand: Date.now() });
+  }, [ecran, vueAnciennes, fil?.nouveau]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // On peut préparer la phrase suivante pendant qu'Echo réfléchit ; on l'envoie quand il a répondu.
   const setTexte = (t: string) => { onTexte(t); setSimple(false); setTache(false); };
@@ -176,22 +252,32 @@ export function BarreAjout({ noms, proprio, ouverte, ecoute, texte, saisie, onTe
     // Une proposition restée sans réponse : on le dit à Echo avec la phrase suivante.
     if (echo?.etat === "propose" && echo.r.aConfirmer.length) { marquer("non"); noter(dire(noms[proprio], "n'a pas répondu à ta proposition : rien n'en a été fait.")); }
     const num = ++demande.current;
-    const phrase = v;
+    const phrase = v || PHRASE_PHOTO;
+    const jointe = photo;
+    setPhoto(null); // elle part avec la phrase (elle revient si Echo ne répond pas)
+    // Elle revient dans la barre, sauf si une autre a été choisie depuis.
+    const rendrePhoto = () => { if (jointe) setPhoto((p) => p ?? jointe); };
     setVueAnciennes(null);
-    setEcho({ etat: "pense", phrase });
+    setEcho({ etat: "pense", phrase, photo: !!jointe });
     onTexte(""); // la phrase part tout de suite dans la discussion (elle revient si Echo ne répond pas)
     await confirmation;
-    if (num !== demande.current) return;
+    if (num !== demande.current) { rendrePhoto(); return; }
     const avant = filActuel();
     // Une nouvelle discussion peu après la précédente : Echo en reçoit un court rappel (« et pour demain soir ? »),
     // sauf si on vient de toucher « Nouvelle » pour changer de sujet.
-    const rappel = avant?.echanges.length || sansRappel ? "" : rappelDe(anciennes()[0]);
+    // La discussion reprend telle quelle si on y parlait il y a moins de 15 minutes. Sinon (elle ne tenait qu'à des mots d'Echo,
+    // ou on l'ouvre longtemps après), Echo repart d'une conversation neuve avec un rappel de ce qui est à l'écran.
+    const vivante = parleRecemment(avant);
+    const aEcran = !!avant?.echanges.some((e) => e.moi);
+    const rappel = vivante || sansRappel ? "" : aEcran && avant ? rappelDe(avant, Date.now(), 700, true) : rappelDe(anciennes()[0]);
     sansRappel = false;
     const dejaFaites: Faite[] = [];
     try {
       const r = await lancerEcho(phrase, ctx(), {
         appeler: appelerServeur(code), outils: outilsEcho(actifs), seul, noter: executer, faites: dejaFaites,
-        discussion: avant?.suite, note: [rappel, avant?.note].filter(Boolean).join(" "),
+        discussion: vivante ? avant?.suite : undefined, note: [rappel, avant?.note].filter(Boolean).join(" "), photo: jointe ?? undefined,
+        // La réponse s'écrit sous les yeux, comme dans l'app Claude.
+        enDirect: (t) => { if (num === demande.current) setEcho({ etat: "pense", phrase, direct: t, photo: !!jointe }); },
       });
       if (num !== demande.current) {
         if (r.faites.length) { proposerAnnuler(r.faites, "Echo a fait des choses pendant ce temps"); noterFaites(r.faites); }
@@ -200,11 +286,11 @@ export function BarreAjout({ noms, proprio, ouverte, ecoute, texte, saisie, onTe
       if (r.faites.length) proposerAnnuler(r.faites, r.faites.length > 1 ? `Echo a fait ${r.faites.length} choses` : "Echo l'a fait");
       // La discussion continue (ou repart à neuf côté Echo s'il s'est arrêté en route ; l'écran garde tout).
       const echange: Echange = {
-        moi: phrase, echo: r.reponse,
+        moi: phrase, echo: r.reponse, ...(jointe ? { photo: true } : {}),
         actions: [...r.faites.map((f) => ({ texte: f.ligne, etat: "fait" as const })), ...r.aConfirmer.map((a) => ({ texte: ligneDe(a), etat: "propose" as const }))],
       };
       const base = filActuel() ?? avant ?? nouveauFil();
-      setFil({ ...base, suite: r.suite ?? [], echanges: [...base.echanges, echange].slice(-MAX_ECHANGES), quand: Date.now(), note: undefined });
+      setFil({ ...base, suite: r.suite ?? [], echanges: [...base.echanges, echange].slice(-MAX_ECHANGES), quand: Date.now(), parle: Date.now(), note: undefined });
       setEcho(r.aConfirmer.length ? { etat: "propose", r, phrase } : null);
     } catch (e) {
       // Echo a fait des petites choses avant de s'arrêter : on le dit, avec Annuler, et on ne repasse pas en mode simple (doublons).
@@ -215,6 +301,16 @@ export function BarreAjout({ noms, proprio, ouverte, ecoute, texte, saisie, onTe
         return;
       }
       if (num !== demande.current) return;
+      if (jointe) {
+        // Sans Echo, personne ne peut regarder la photo : elle revient avec la phrase.
+        setEcho(null);
+        rendrePhoto();
+        if (!texteRef.current.trim() && phrase !== PHRASE_PHOTO) onTexte(phrase);
+        trembler(boite.current);
+        const passager = !(e instanceof ErreurEcho) || e.passager;
+        toast(`${e instanceof ErreurEcho ? e.message : "Echo ne répond pas."}${passager ? " Ta photo est gardée : réessaie dans un instant." : " Ta photo est restée dans la barre : touche-la pour la retirer."}`, { duration: 7000 });
+        return;
+      }
       setEcho(null); setSimple(true);
       if (!texteRef.current.trim()) onTexte(phrase); // la phrase revient, sans écraser ce qui a été tapé depuis
       toast(`${e instanceof ErreurEcho ? e.message : "Echo ne répond pas."} Je reprends la version simple : touche ✓ pour ajouter.`, { duration: 6000 });
@@ -224,8 +320,15 @@ export function BarreAjout({ noms, proprio, ouverte, ecoute, texte, saisie, onTe
   return (
     <form id="barre-ecriture" className={`barre-bas${ouverte ? "" : " ferme"}`} inert={!ouverte} autoComplete="off" onSubmit={(e) => {
       e.preventDefault();
-      if (!r) return;
+      if (photoArrive) { trembler(boite.current); toast("La photo arrive : envoie dans une seconde.", { duration: 2500 }); return; }
+      if (!r && !photo) return;
       if (echo?.etat === "pense") { trembler(boite.current); toast("Echo réfléchit encore : envoie ta phrase quand il a répondu.", { duration: 3000 }); return; }
+      if (photo) {
+        if (!navigator.onLine) { trembler(boite.current); toast("Pas de connexion : Echo ne peut pas regarder la photo pour l'instant.", { duration: 5000 }); return; }
+        if (v.length > MAX_PHRASE) { trembler(boite.current); toast(`C'est trop long pour Echo (${v.length} signes, ${MAX_PHRASE} au plus) : raccourcis ta phrase.`, { duration: 6000 }); return; }
+        demanderA(); return;
+      }
+      if (!r) return;
       if (pour) { enregistrer(pour.faire, texte); return; }
       if (parEcho && navigator.onLine) {
         if (tropLong) { trembler(boite.current); toast(`C'est trop long pour Echo (${v.length} signes, ${MAX_PHRASE} au plus) : coupe en deux messages.`, { duration: 6000 }); return; }
@@ -276,11 +379,13 @@ export function BarreAjout({ noms, proprio, ouverte, ecoute, texte, saisie, onTe
               )}
               {fil?.echanges.map((x, i) => <Bulles key={i} x={x} />)}
               {echo?.etat === "pense" && <>
-                <p className="bulle-moi">{echo.phrase}</p>
-                <div className="echo-pense" role="status">
-                  <span className="echo-points" aria-hidden="true"><i /><i /><i /></span>
-                  <span>Echo réfléchit…</span>
-                </div>
+                <p className="bulle-moi">{echo.photo && <span className="tag-photo">Photo</span>}{echo.phrase}</p>
+                {echo.direct ? <p className="echo-dit">{echo.direct}</p> : (
+                  <div className="echo-pense" role="status">
+                    <span className="echo-points" aria-hidden="true"><i /><i /><i /></span>
+                    <span>Echo réfléchit…</span>
+                  </div>
+                )}
               </>}
             </>}
           </div>
@@ -338,11 +443,23 @@ export function BarreAjout({ noms, proprio, ouverte, ecoute, texte, saisie, onTe
         {ecoute ? <Mic size={20} strokeWidth={2.2} className="plus ecoute-ic" play />
           : <Plus size={20} strokeWidth={2.2} className="plus" autoAnimated={false} play={ouverte} />}
         <label className="vh" htmlFor="saisie-rapide">{parEcho ? "Écrire à Echo" : "Ajouter une tâche"}</label>
-        <input id="saisie-rapide" ref={saisie} enterKeyHint={parEcho ? "send" : "done"} placeholder={ecoute ? "Je t'écoute…" : echo?.etat === "propose" ? "Réponds à Echo…" : parEcho ? "Dis-moi ce qu'il faut faire…" : "Ajouter une tâche…"} value={texte}
+        <input id="saisie-rapide" ref={saisie} enterKeyHint={parEcho ? "send" : "done"} placeholder={ecoute ? "Je t'écoute…" : photo ? "Ta demande…" : echo?.etat === "propose" ? "Réponds à Echo…" : parEcho ? "Dis-moi ce qu'il faut faire…" : "Ajouter une tâche…"} value={texte}
           onChange={(e) => setTexte(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") onRanger(); }} />
         {ecoute && <button type="button" className="bouton-texte arret" onClick={onFinEcoute}>Fini</button>}
-        <button className="envoyer" type="submit" aria-label={parEcho ? "Envoyer à Echo" : "Ajouter"} disabled={!v || echo?.etat === "pense"}>
-          <Check size={20} strokeWidth={2.4} autoAnimated={false} play={!!v} />
+        {photo ? (
+          <button type="button" className="photo-jointe" aria-label="Retirer la photo" onPointerDown={(e) => e.preventDefault()} onClick={() => setPhoto(null)}>
+            <img src={`data:image/jpeg;base64,${photo}`} alt="" /><X size={12} strokeWidth={3} autoAnimated={false} />
+          </button>
+        ) : photoArrive ? (
+          <span className="photo-echo" role="status" aria-label="La photo arrive"><span className="echo-points" aria-hidden="true"><i /><i /><i /></span></span>
+        ) : peutPhoto && !ecoute && (
+          <button type="button" className="photo-echo" aria-label="Montrer une photo à Echo" onPointerDown={(e) => e.preventDefault()} onClick={() => choixPhoto.current?.click()}>
+            <Camera size={20} strokeWidth={2.1} autoAnimated={false} />
+          </button>
+        )}
+        <input ref={choixPhoto} type="file" accept="image/*" hidden tabIndex={-1} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; choisirPhoto(f); }} />
+        <button className="envoyer" type="submit" aria-label={parEcho || photo ? "Envoyer à Echo" : "Ajouter"} disabled={(!v && !photo) || photoArrive || echo?.etat === "pense"}>
+          <Check size={20} strokeWidth={2.4} autoAnimated={false} play={!!v || !!photo} />
         </button>
       </div>
     </form>
@@ -360,7 +477,7 @@ const quandDe = (ms: number) => {
 function Bulles({ x }: { x: Echange }) {
   return (
     <>
-      <p className="bulle-moi">{x.moi}</p>
+      {x.moi && <p className="bulle-moi">{x.photo && <span className="tag-photo">Photo</span>}{x.moi}</p>}
       {x.echo && <p className="echo-dit">{x.echo}</p>}
       {x.actions?.map((a, i) => (
         <div key={i} className={`echo-action ${a.etat}`}>
