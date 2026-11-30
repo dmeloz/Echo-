@@ -242,3 +242,9 @@ Demande de Dany après l'essai de Sarah : tout ce qui se modifie se touche, sans
 
 - Le mois garde le nom du mois où il finit (décision de Dany) : la période du salaire de décembre est « Janvier », et Janvier ouvre l'année du budget. Le titre affiche l'année pour Janvier (« Janvier 2027 »).
 - **Clôture** (`clotureAnnee(postes, depenses, annee, today, categories)`, vue `ClotureAnnee`) : en Janvier, la carte « 2027 commence · Clôture 2026 » ouvre le résumé de l'année d'avant, depuis le début du budget : dépensé (par catégorie, mois le plus cher), salaires et entrées, mis de côté (part du commun + restes d'enveloppes envoyés à l'épargne), plaisir, et combien de mois chaque enveloppe a tenu. Tout est recalculé, rien n'est figé.
+
+## Budget · la phrase « par jour » et la forme des chiffres (2026-11-30, audit UX point 6)
+
+- **En haut du mois en cours** (`parJourDuMois`, `parJour`) : « Courses : 16 par jour · Plaisir : 8 par jour, jusqu'au 24 décembre ». Les Courses d'abord, puis le Plaisir, puis les autres enveloppes avec un budget ; deux au plus. Une enveloppe dépassée dit « dépassé de … ». Le même calcul sert sous chaque enveloppe.
+- **Une seule forme pour les montants** : `chf` écrit le montant exact (centimes seulement s'il y en a) avec une espace insécable normale pour les milliers (l'espace fine se voyait à peine : « 3300 ») ; `chfRond` donne les francs ronds. Les grands chiffres (`Chf`) sont en francs ronds, sauf Entre nous (`exact` : c'est ce qu'on vire). Le détail garde les centimes.
+
