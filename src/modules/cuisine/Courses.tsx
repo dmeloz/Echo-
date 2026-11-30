@@ -1,14 +1,14 @@
-import { Mic, Plus, ShoppingBasket, ShoppingCart } from "pulsoicon-react";
+import { Mic, Plus, ShoppingBasket, ShoppingCart, X } from "pulsoicon-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
-import { initialeDe } from "../../data/hooks";
+import { initialeDe, poserReglage, useReglage } from "../../data/hooks";
 import { trembler, vibrer } from "../../lib/gestes";
 import type { Noms } from "../../lib/types";
 import { ecouterVoix, voixPossible } from "../../lib/voix";
 import type { ContexteModule } from "../contrat";
-import { ajouterArticles, changerArticle, cocherArticle, rangerArticle, rangerFaits, retirerArticle } from "./actions";
-import { RAYONS, lireArticles, parRayon, type Article, type LectureTicket, type Rayon } from "./donnees";
+import { ajouterArticles, ajouterBasiques, changerArticle, cocherArticle, rangerArticle, rangerFaits, retirerArticle } from "./actions";
+import { MAX_BASIQUES, RAYONS, cleDe, lireArticles, nettoyerBasiques, parRayon, type Article, type LectureTicket, type Rayon } from "./donnees";
 import { PhotoTicket } from "./Ticket";
 
 // La coche qui se dessine (gardée à la main, comme dans le reste de l'app).
@@ -70,11 +70,14 @@ export function Courses({ noms, courses, onMagasin, onTicket }: Props) {
       </form>
 
       {courses === undefined ? null : !groupes.length ? (
-        <section className="g vide">
-          <span className="vide-icone" aria-hidden="true"><ShoppingBasket size={24} strokeWidth={1.8} animated={false} /></span>
-          <h2>La liste est vide</h2>
-          <p>Écris ce qu'il manque, à plusieurs d'un coup. Echo range chaque article dans son rayon.</p>
-        </section>
+        <>
+          <section className="g vide">
+            <span className="vide-icone" aria-hidden="true"><ShoppingBasket size={24} strokeWidth={1.8} animated={false} /></span>
+            <h2>La liste est vide</h2>
+            <p>Écris ce qu'il manque, à plusieurs d'un coup. Echo range chaque article dans son rayon.</p>
+          </section>
+          <Basiques />
+        </>
       ) : (
         <>
           {ouverts.length > 0 ? (
@@ -117,6 +120,50 @@ export function Courses({ noms, courses, onMagasin, onTicket }: Props) {
         </>
       )}
     </>
+  );
+}
+
+// « Vos basiques », quand la liste est vide : on coche ce qu'il faut, un bouton les met dans la liste.
+// Ils comptent tout de suite comme achats habituels. « Modifier » change la liste proposée (gardée sur ce téléphone).
+function Basiques() {
+  const liste = nettoyerBasiques(useReglage<unknown>("cuisineBasiques", null));
+  const [choisis, setChoisis] = useState<string[]>([]);
+  const [modifier, setModifier] = useState(false);
+  const [nouveau, setNouveau] = useState("");
+  const champ = useRef<HTMLFormElement>(null);
+  const coches = liste.filter((n) => choisis.includes(n));
+  const basculer = (nom: string) => { vibrer(4); setChoisis((c) => (c.includes(nom) ? c.filter((x) => x !== nom) : [...c, nom])); };
+  const retirer = (nom: string) => {
+    poserReglage("cuisineBasiques", liste.filter((x) => x !== nom));
+    toast(`${nom} n'est plus dans vos basiques`, { action: { label: "Annuler", onClick: () => poserReglage("cuisineBasiques", liste) } });
+  };
+  const ajouter = () => {
+    const suite = nettoyerBasiques([...liste, nouveau]);
+    if (!cleDe(nouveau) || suite.length === liste.length) { trembler(champ.current); return; }
+    poserReglage("cuisineBasiques", suite);
+    setChoisis((c) => [...c, suite[suite.length - 1]]);
+    setNouveau("");
+  };
+  const envoyer = () => { ajouterBasiques(coches).catch(() => toast("Pas enregistré. Libère un peu de place sur le téléphone, puis réessaie.")); };
+  return (
+    <section className="g basiques">
+      <header><h2>Vos basiques</h2><button type="button" className="bouton-texte" aria-pressed={modifier} onClick={() => setModifier(!modifier)}>{modifier ? "Terminé" : "Modifier"}</button></header>
+      <p>{modifier ? "Touche un basique pour le retirer de cette liste, ou ajoutes-en un." : "Coche ce qu'il vous faut cette semaine. Echo les remettra ensuite tout seul, une semaine après l'achat."}</p>
+      <div className="puces" role="group" aria-label="Vos basiques">
+        {liste.map((nom) => modifier
+          ? <button key={nom} type="button" className="puce retirable" aria-label={`Retirer ${nom} des basiques`} onClick={() => retirer(nom)}>{nom}<X size={14} strokeWidth={2.4} animated={false} aria-hidden="true" /></button>
+          : <button key={nom} type="button" className="puce" aria-pressed={choisis.includes(nom)} onClick={() => basculer(nom)}>{nom}</button>)}
+      </div>
+      {modifier ? (liste.length < MAX_BASIQUES && (
+        <form className="basiques-ajout" ref={champ} autoComplete="off" onSubmit={(e) => { e.preventDefault(); ajouter(); }}>
+          <label className="vh" htmlFor="basique-nouveau">Ajouter un basique</label>
+          <input id="basique-nouveau" className="saisie" enterKeyHint="done" maxLength={40} placeholder="Ajouter un basique" value={nouveau} onChange={(e) => setNouveau(e.target.value)} />
+          <button type="submit" className="bouton-texte" disabled={!nouveau.trim()}>Ajouter</button>
+        </form>
+      )) : (
+        <div className="rangee centre"><button type="button" className="bouton" disabled={!coches.length} onClick={envoyer}>{coches.length ? `Ajouter ${coches.length} à la liste` : "Ajouter à la liste"}</button></div>
+      )}
+    </section>
   );
 }
 

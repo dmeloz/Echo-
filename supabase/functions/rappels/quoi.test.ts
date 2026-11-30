@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aEnvoyer, chezLui, type Abonne, type PapierLu, type TacheLue } from "./quoi";
+import { aEnvoyer, chezLui, repasDu, type Abonne, type PapierLu, type TacheLue } from "./quoi";
 
 const a: Abonne = { id: "tel1", place: "moi", fuseau: "Europe/Zurich", aLHeure: true, matin: "07:30" };
 const t = (x: Partial<TacheLue>): TacheLue => ({ id: "a", titre: "Vétérinaire", jour: "2026-11-27", heure: "", qui: "moi", fait: null, ...x });
@@ -69,5 +69,37 @@ describe("rappels : les papiers à régler", () => {
   });
   it("s'ajoute au résumé du matin sans le remplacer", () => {
     expect(aEnvoyer(a, [t({})], a7h30, [p({})]).map((e) => e.tag)).toEqual(["matin", "papier-p1-1"]);
+  });
+});
+
+describe("rappels : « On prévoit les repas ? »", () => {
+  // Dimanche 29 novembre 2026, 17 h à Zurich = 16 h UTC.
+  const dim17h = new Date("2026-11-29T16:00:00Z"), dim17h06 = new Date("2026-11-29T16:06:00Z"), lun17h = new Date("2026-11-30T16:00:00Z");
+  const b: Abonne = { ...a, repas: 0 };
+  it("part le jour choisi à 17 h, une fois, et ouvre la Semaine de Cuisine", () => {
+    const r = aEnvoyer(b, [], dim17h);
+    expect(r).toEqual([{ cle: "r|tel1|2026-11-29", titre: "On prévoit les repas ?", texte: "Deux minutes pour la semaine qui vient. Echo peut proposer.", tag: "repas", ouvrir: "cuisine/semaine" }]);
+    expect(aEnvoyer(b, [], new Date("2026-11-29T16:03:00Z"))[0].cle).toBe(r[0].cle);
+    expect(aEnvoyer(b, [], dim17h06)).toEqual([]);
+    expect(aEnvoyer(b, [], lun17h)).toEqual([]);
+    expect(aEnvoyer({ ...b, repas: 1 }, [], lun17h)).toHaveLength(1);
+  });
+  it("rien sans jour choisi (ou pour un téléphone inscrit avant ce rappel)", () => {
+    expect(aEnvoyer({ ...b, repas: null }, [], dim17h)).toEqual([]);
+    expect(aEnvoyer(a, [], dim17h)).toEqual([]);
+    expect(repasDu(a, dim17h)).toBeNull();
+    expect(repasDu(b, dim17h)).toBe("2026-11-29");
+  });
+  it("rien si la semaine qui vient est déjà prévue (4 soirs), sans compter les propositions ni les jours passés", () => {
+    const j = (n: number, propose = false) => ({ jour: `2026-12-0${n}`, ...(propose ? { propose } : {}) });
+    expect(aEnvoyer(b, [], dim17h, [], [j(1), j(2), j(3), j(4)])).toEqual([]);
+    expect(aEnvoyer(b, [], dim17h, [], [j(1), j(2), j(3), j(4, true), { jour: "2026-11-29" }, { jour: "2026-11-28" }, j(7)])[0].texte).toBe("3 soirs sont déjà prévus. Echo peut proposer le reste.");
+    expect(aEnvoyer(b, [], dim17h, [], [j(1), j(1)])[0].texte).toBe("Un soir est déjà prévu. Echo peut proposer le reste.");
+  });
+  it("suit le fuseau de la personne", () => {
+    // Dimanche 17 h à Montréal = 22 h UTC : à Zurich on est déjà dimanche 23 h, rien ne part là-bas.
+    const soir = new Date("2026-11-29T22:00:00Z");
+    expect(aEnvoyer({ ...b, fuseau: "America/Toronto" }, [], soir)).toHaveLength(1);
+    expect(aEnvoyer(b, [], soir)).toEqual([]);
   });
 });

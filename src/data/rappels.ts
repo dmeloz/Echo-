@@ -4,8 +4,11 @@ import { db } from "./db";
 // Les rappels : le téléphone donne son accord, puis le serveur d'Echo envoie la notification à l'heure.
 // (Sur iPhone, ça marche seulement quand Echo est installé sur l'écran d'accueil.)
 
-export interface Rappels { actif: boolean; aLHeure: boolean; matin: string | null }
-export const RAPPELS_DEFAUT: Rappels = { actif: false, aLHeure: true, matin: "07:30" };
+// repas : le jour du rappel « On prévoit les repas ? » (0 = dimanche … 6 = samedi), null = jamais.
+// Absent (réglages d'avant ce rappel) : dimanche, comme sur le serveur.
+export interface Rappels { actif: boolean; aLHeure: boolean; matin: string | null; repas?: number | null }
+export const RAPPELS_DEFAUT: Rappels = { actif: false, aLHeure: true, matin: "07:30", repas: 0 };
+export const jourRepas = (r: Rappels): number | null => (r.repas === undefined ? 0 : r.repas);
 
 export const rappelsPossibles = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
@@ -43,11 +46,16 @@ export async function reglerRappels(r: Rappels) {
 async function inscrire(a: PushSubscriptionJSON, r: Rappels) {
   const repris = await (await serveur()).rpc("reprendre_abonnement", { p_endpoint: a.endpoint, p_p256dh: a.keys?.p256dh, p_auth: a.keys?.auth });
   if (repris.error) console.warn("[Echo rappels]", repris.error.message);
-  const { error } = await (await serveur()).from("abonnements").upsert({
+  // Cuisine éteinte sur ce téléphone : pas de rappel des repas.
+  const sansCuisine = (((await db.reglages.get("modulesMasques"))?.valeur as string[] | undefined) ?? []).includes("cuisine");
+  const ligne = {
     endpoint: a.endpoint, p256dh: a.keys?.p256dh, auth: a.keys?.auth,
     fuseau: Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Zurich",
     a_l_heure: r.aLHeure, matin: r.matin, maj: new Date().toISOString(),
-  }, { onConflict: "endpoint" });
+  };
+  let { error } = await (await serveur()).from("abonnements").upsert({ ...ligne, repas: sansCuisine ? null : jourRepas(r) }, { onConflict: "endpoint" });
+  // Un serveur qui ne connaît pas encore le rappel des repas (colonne absente) : les autres rappels s'inscrivent quand même.
+  if (error && /repas/.test(error.message)) ({ error } = await (await serveur()).from("abonnements").upsert(ligne, { onConflict: "endpoint" }));
   if (error) throw error;
 }
 

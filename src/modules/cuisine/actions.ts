@@ -2,7 +2,7 @@ import { toast } from "sonner";
 import { nouvelId } from "../../lib/dates";
 import type { Personne } from "../../lib/types";
 import { db } from "../../data/db";
-import { apresAchat, apresRefus, cleDe, habituelsDus, lireArticles, lireQuantite, nouvelArticle, type Article, type Batch, type Boite, type Gouts, type Habitude, type Lieu, type Produit, type Recette, type Repas, type Reste, type Lu, type Rayon, type Usage } from "./donnees";
+import { apresAchat, apresRefus, cleDe, habituelsDus, lireArticles, lireQuantite, nouvelArticle, versBasique, type Article, type Batch, type Boite, type Gouts, type Habitude, type Lieu, type Produit, type Recette, type Repas, type Reste, type Lu, type Rayon, type Usage } from "./donnees";
 
 // Les gestes du module Cuisine sur ses propres tables. Tout ce qui retire montre « Annuler ».
 
@@ -35,6 +35,35 @@ export async function ajouterArticles(lus: Lu[], silencieux = false) {
   if (!ajoutes.length) toast(deja > 1 ? "Déjà dans la liste" : `${lus[0]?.nom ?? "C'est"} est déjà dans la liste`);
   else toast(ajoutes.length > 1 ? `${ajoutes.length} articles ajoutés` : `${ajoutes[0].nom} : ajouté aux courses`,
     { action: { label: "Annuler", onClick: () => db.cuisine_courses.bulkDelete(ajoutes.map((a) => a.id)) } });
+  return ajoutes;
+}
+
+// « Vos basiques » : les basiques cochés vont dans la liste, et comptent tout de suite comme achats habituels
+// (Echo les remettra une semaine après l'achat, sans attendre trois achats). « Annuler » défait les deux.
+export async function ajouterBasiques(noms: string[]) {
+  const ajoutes: Article[] = [], avant = new Map<string, Habitude | undefined>();
+  await db.transaction("rw", db.cuisine_courses, db.cuisine_habitudes, db.reglages, async () => {
+    const par = await proprio();
+    const habitudes = await db.cuisine_habitudes.toArray();
+    const presents = new Set((await db.cuisine_courses.toArray()).map((a) => cleDe(a.nom)));
+    for (const [i, nom] of noms.entries()) {
+      const cle = cleDe(nom);
+      if (!cle || avant.has(cle)) continue;
+      const h = habitudes.find((x) => x.cle === cle);
+      const a = nouvelArticle({ nom, qte: h?.qte ?? "" }, par, habitudes, i);
+      avant.set(cle, h);
+      await db.cuisine_habitudes.put(versBasique(h, a));
+      if (!presents.has(cle)) ajoutes.push(a);
+    }
+    await db.cuisine_courses.bulkAdd(ajoutes);
+  });
+  if (!avant.size) return ajoutes;
+  toast(ajoutes.length > 1 ? `${ajoutes.length} basiques ajoutés. Echo les remettra tout seul.` : "Basique ajouté. Echo le remettra tout seul.", {
+    action: { label: "Annuler", onClick: () => db.transaction("rw", db.cuisine_courses, db.cuisine_habitudes, async () => {
+      await db.cuisine_courses.bulkDelete(ajoutes.map((a) => a.id));
+      for (const [cle, h] of avant) { if (h) await db.cuisine_habitudes.put(h); else await db.cuisine_habitudes.delete(cle); }
+    }) },
+  });
   return ajoutes;
 }
 

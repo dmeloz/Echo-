@@ -3,13 +3,13 @@ import { db } from "../../data/db";
 import { poserReglage, useReglage } from "../../data/hooks";
 import type { ContexteModule } from "../contrat";
 import { oublierHabitude } from "./actions";
-import { rythme } from "./donnees";
+import { rythmeDe } from "./donnees";
 import { GoutsReglages } from "./Gouts";
 
 // La sous-page « Cuisine » des Réglages : les achats habituels et les goûts de celui qui tient le téléphone.
 export function ReglagesCuisine({ proprio }: ContexteModule) {
   const actif = useReglage("cuisineHabituels", true);
-  const habituels = useLiveQuery(async () => (await db.cuisine_habitudes.toArray()).filter((h) => rythme(h.achats) && h.refus < 3), [], []);
+  const habituels = useLiveQuery(async () => (await db.cuisine_habitudes.toArray()).filter((h) => (rythmeDe(h) || h.base) && h.refus < 3), [], []);
   const jours = (ms: number) => Math.max(2, Math.round(ms / 86_400_000));
   return (
     <>
@@ -22,11 +22,11 @@ export function ReglagesCuisine({ proprio }: ContexteModule) {
         {habituels.length > 0 ? (
           <ul className="habituels">
             {habituels.map((h) => (
-              <li key={h.cle}><span><b>{h.nom}</b><small>environ tous les {jours(rythme(h.achats)!)} jours</small></span>
+              <li key={h.cle}><span><b>{h.nom}</b><small>{rythmeDe(h) ? `environ tous les ${jours(rythmeDe(h)!)} jours` : "basique : il reviendra une semaine après l'achat"}</small></span>
                 <button type="button" className="bouton-texte" onClick={() => oublierHabitude(h.cle)}>Oublier</button></li>
             ))}
           </ul>
-        ) : <p>Echo n'a pas encore repéré d'achat habituel. Il lui faut trois achats du même produit.</p>}
+        ) : <p>Echo n'a pas encore repéré d'achat habituel. Il lui faut trois achats du même produit, ou coche « Vos basiques » quand la liste de courses est vide.</p>}
       </section>
       <section className="g reglages">
         <span className="lab">Tes goûts</span>

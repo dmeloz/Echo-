@@ -4,6 +4,7 @@ import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { db } from "../../data/db";
 import { poserReglage } from "../../data/hooks";
 import { vibrer } from "../../lib/gestes";
+import { finirOuverture, lireOuverture } from "../../lib/ouverture";
 import type { ContexteModule } from "../contrat";
 import { auJour } from "../../lib/dates";
 import { rangerBoites, rangerFaits, remettreHabituels } from "./actions";
@@ -23,13 +24,16 @@ const Scanner = lazy(() => import("./Scanner").then((m) => ({ default: m.Scanner
 type Partie = "stock" | "courses" | "semaine";
 const PARTIES: Array<{ id: Partie; nom: string }> = [{ id: "stock", nom: "Stock" }, { id: "courses", nom: "Courses" }, { id: "semaine", nom: "Semaine" }];
 // L'onglet ouvert à l'arrivée : les courses le vendredi et le samedi (jours de courses), la semaine les autres jours.
+const partieDemandee = (): Partie | null => { const p = lireOuverture("cuisine"); return PARTIES.some((x) => x.id === p) ? (p as Partie) : null; };
 const ongletDuJour = (now: Date): Partie => ([5, 6].includes(now.getDay()) ? "courses" : "semaine");
 
 // La page Cuisine : trois mots en haut, comme l'Agenda (Stock, Courses, Semaine) avec une goutte de verre sous le mot choisi,
 // et un rond à droite pour le livre de recettes. « Ce soir » est en tête de la Semaine.
 export function PageCuisine(ctx: ContexteModule) {
   const { proprio, now } = ctx;
-  const [partie, setPartie] = useState<Partie>(() => ongletDuJour(now));
+  // Venu du rappel « On prévoit les repas ? » : la Semaine s'ouvre (src/lib/ouverture.ts).
+  const [demande] = useState(() => partieDemandee());
+  const [partie, setPartie] = useState<Partie>(() => demande ?? ongletDuJour(now));
   const [lieu, setLieu] = useState<Lieu | null>(null); // l'endroit du stock ouvert
   const [magasin, setMagasin] = useState(false);
   const [ticket, setTicket] = useState<LectureTicket | null>(null);
@@ -52,6 +56,19 @@ export function PageCuisine(ctx: ContexteModule) {
   useEffect(() => { rangerFaits().then(() => remettreHabituels()).catch(() => {}); }, []);
   useEffect(() => { rangerBoites(hier).catch(() => {}); }, [hier]);
   useEffect(() => { document.querySelector(".defile")?.scrollTo(0, 0); }, [partie, livre]);
+  // Le même rappel touché alors que Cuisine est déjà affichée : on quitte ce qui était ouvert par-dessus.
+  useEffect(() => {
+    finirOuverture("cuisine");
+    const ouvrir = () => {
+      const p = partieDemandee();
+      finirOuverture("cuisine");
+      if (!p) return;
+      setTicket(null); setScanner(false); setBatch(null); setMagasin(false); setLivre(false); setLieu(null);
+      setPartie(p);
+    };
+    addEventListener("echo-ouvrir", ouvrir);
+    return () => removeEventListener("echo-ouvrir", ouvrir);
+  }, []);
 
   if (ticket) return <ApercuTicket lu={ticket} now={now} onFini={fermerTicket} />;
   if (scanner) return <Suspense fallback={null}><Scanner onQuitter={fermerScanner} /></Suspense>;

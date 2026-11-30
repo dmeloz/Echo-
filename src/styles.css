@@ -760,7 +760,8 @@ details.faites summary { padding: 6px 4px; color: var(--discret); }
 .vac-echo { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
 
 /* Rappels */
-.saisie.heure-rappel { width: auto; flex: none; padding: 8px 12px; }
+.saisie.heure-rappel, .saisie.jour-rappel { width: auto; flex: none; padding: 8px 12px; }
+.saisie.jour-rappel { min-height: 44px; }
 
 /* ===== Réglages : sommaire et sous-pages ===== */
 .sommaire { display: flex; flex-direction: column; padding: var(--e2); }
@@ -847,6 +848,16 @@ button.case::after { content: ""; position: absolute; inset: -9px; } /* zone de 
 .art-plus .saisie { padding: 10px 12px; min-width: 0; }
 .art-plus .bouton-texte { grid-column: 1 / -1; justify-self: start; }
 .bouton-texte.danger { color: var(--urgent); }
+/* « Vos basiques » sous la liste vide : des puces à cocher, un bouton pour les mettre dans la liste. */
+.basiques { display: flex; flex-direction: column; gap: var(--e4); padding: var(--e5) var(--e5) var(--e6); }
+.basiques header { display: flex; align-items: center; justify-content: space-between; gap: var(--e3); }
+.basiques h2 { margin: 0; font-size: 17px; letter-spacing: -.01em; }
+.basiques p { margin: 0; color: var(--discret); font-size: 14px; text-wrap: pretty; }
+.basiques .puce { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+.basiques .puce.retirable { border-style: dashed; }
+.basiques .bouton:disabled { opacity: .5; }
+.basiques-ajout { display: flex; align-items: center; gap: var(--e3); }
+.basiques-ajout .saisie { flex: 1; min-width: 0; }
 .deja-pris { padding: 4px 16px; }
 .deja-pris ul { padding-bottom: var(--e3); }
 .deja-tete { display: flex; align-items: center; gap: var(--e5); width: 100%; min-height: 48px; border: 0; background: none; text-align: left; color: var(--discret); font-size: 15px; }

@@ -23,7 +23,8 @@ describe("les rappels après une reconnexion", () => {
     await rattacherRappels("nouveau-compte");
     // Le serveur redonne la ligne à ce téléphone (il vérifie les deux clés), puis les réglages sont réécrits.
     expect(repris).toEqual([{ p_endpoint: abonnement.endpoint, p_p256dh: "cle-publique", p_auth: "secret" }]);
-    expect(etat.abonnements).toMatchObject([{ endpoint: abonnement.endpoint, a_l_heure: false, matin: "06:45" }]);
+    // Des réglages d'avant le rappel des repas : dimanche (0), comme sur le serveur.
+    expect(etat.abonnements).toMatchObject([{ endpoint: abonnement.endpoint, a_l_heure: false, matin: "06:45", repas: 0 }]);
     expect(etat.appels).toEqual(["rpc:reprendre_abonnement", "ecrire:abonnements"]);
     expect((await db.reglages.get("rappelsCompte"))?.valeur).toBe("nouveau-compte");
 

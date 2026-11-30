@@ -265,3 +265,54 @@ describe("lien de recette", () => {
     expect(nettoyerRecette({ cle: cleDe("Lasagnes"), plat: "Lasagnes", avis: 1, fois: 1, dernier: "", lien: "data:text/html,x", maj: 1 })?.lien).toBeUndefined();
   });
 });
+
+describe("cuisine : vos basiques", () => {
+  it("les basiques cochés vont dans la liste et comptent tout de suite comme habituels", async () => {
+    const { ajouterBasiques } = await import("./actions");
+    const { rythmeDe } = await import("./donnees");
+    await ajouterBasiques(["Lait", "Pain", "lait"]);
+    expect((await db.cuisine_courses.toArray()).map((a) => a.nom).sort()).toEqual(["Lait", "Pain"]);
+    const lait = (await db.cuisine_habitudes.get("lait"))!;
+    expect(lait).toMatchObject({ base: true, achats: [], refus: 0 });
+    expect(rythmeDe(lait)).toBeNull(); // pas encore acheté : rien à remettre
+
+    // Acheté une fois : il revient une semaine après (sans attendre trois achats), pas avant.
+    const quand = Date.now();
+    await db.cuisine_courses.toCollection().modify({ fait: quand });
+    await rangerFaits(true);
+    const apres = (await db.cuisine_habitudes.get("lait"))!;
+    expect(apres).toMatchObject({ base: true, achats: [quand] });
+    expect(rythmeDe(apres)).toBe(7 * J);
+    expect(await remettreHabituels(quand + 3 * J)).toBe(0);
+    expect(await remettreHabituels(quand + 7 * J)).toBe(2);
+    expect((await db.cuisine_courses.toArray()).every((a) => a.par === "echo")).toBe(true);
+  });
+  it("un produit sans rythme qui n'est pas un basique ne revient pas", () => {
+    const h: Habitude = { cle: "sel", nom: "Sel", qte: "", rayon: "epicerie", achats: [1], refus: 0 };
+    expect(habituelsDus([h], [], 30 * J)).toEqual([]);
+    expect(habituelsDus([{ ...h, base: true }], [], 30 * J).map((a) => a.nom)).toEqual(["Sel"]);
+  });
+  it("« Annuler » retire les articles et rend aux habitudes leur état d'avant", async () => {
+    const { ajouterBasiques } = await import("./actions");
+    const avant: Habitude = { cle: "pain", nom: "Pain", qte: "1", rayon: "boulangerie", achats: [5], refus: 2, pause: 99 };
+    await db.cuisine_habitudes.put(avant);
+    await ajouterBasiques(["Pain", "Café"]);
+    expect(await db.cuisine_habitudes.get("pain")).toEqual({ cle: "pain", nom: "Pain", qte: "1", rayon: "boulangerie", achats: [5], refus: 0, base: true });
+    await (toast.mock.calls.at(-1)![1] as { action: { onClick: () => Promise<void> } }).action.onClick();
+    expect(await db.cuisine_courses.count()).toBe(0);
+    expect(await db.cuisine_habitudes.toArray()).toEqual([avant]);
+  });
+  it("un basique déjà dans la liste n'est pas doublé, et le marqueur traverse la synchro", async () => {
+    const { ajouterBasiques } = await import("./actions");
+    const { nettoyerHabitude, nettoyerBasiques, BASIQUES } = await import("./donnees");
+    await ajouterArticles([{ nom: "lait", qte: "2 l" }], true);
+    await ajouterBasiques(["Lait"]);
+    expect(await db.cuisine_courses.count()).toBe(1);
+    expect((await db.cuisine_habitudes.get("lait"))?.base).toBe(true);
+    expect(nettoyerHabitude({ cle: "lait", nom: "Lait", base: true })?.base).toBe(true);
+    expect(nettoyerHabitude({ cle: "lait", nom: "Lait", base: "oui" })).not.toHaveProperty("base");
+    expect(nettoyerBasiques(undefined)).toEqual(BASIQUES);
+    expect(nettoyerBasiques(["  thé  vert ", "Thé vert", "", 3, "oeufs", "Œufs"])).toEqual(["Thé vert", "Oeufs"]);
+    expect(nettoyerBasiques([])).toEqual([]);
+  });
+});
