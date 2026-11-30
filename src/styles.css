@@ -1410,3 +1410,14 @@ label.rond-champ:focus-within { outline: 2px solid var(--accent); outline-offset
 .jl-titre span { overflow-wrap: anywhere; }
 .jl-ramener { flex: none; min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--bleu-pale); color: var(--accent-texte); font-weight: 700; font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { .jour-libre { animation: none; } }
+
+/* Le point du soir (components/PointDuSoir) : une carte calme, en haut de l'accueil, le soir seulement. */
+.point-soir { animation: apparition var(--m-apparition) var(--douce) both; }
+.point-soir .taches-tete { align-items: center; }
+.point-soir .lab { display: inline-flex; align-items: center; gap: 6px; }
+.ps-fermer { width: 44px; height: 44px; margin: -10px -12px -10px 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--discret); }
+.ps-bilan { margin: var(--e2) 0 0; font-size: 17px; font-weight: 600; color: var(--encre); text-wrap: pretty; }
+.ps-actions { display: flex; flex-wrap: wrap; gap: var(--e3); margin-top: var(--e4); }
+.ps-actions:empty { display: none; }
+.ps-bouton { display: inline-flex; align-items: center; gap: var(--e2); min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--bleu-pale); color: var(--accent-texte); font-weight: 700; font-size: 15px; }
+@media (prefers-reduced-motion: reduce) { .point-soir { animation: none; } }

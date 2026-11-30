@@ -4,7 +4,7 @@
 // jamais dans l'app ni dans le dépôt.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
-import { aEnvoyer, type Abonne, type PapierLu, type TacheLue } from "./quoi.ts";
+import { aEnvoyer, type Abonne, type HoraireLu, type PapierLu, type TacheLue } from "./quoi.ts";
 
 interface Ligne { id: string; user_id: string; endpoint: string; p256dh: string; auth: string; fuseau: string; a_l_heure: boolean; matin: string | null; soir?: string | null }
 
@@ -68,12 +68,26 @@ Deno.serve(async (req) => {
     if (d && typeof d.id === "string") papiers.set(e.foyer_id, [...(papiers.get(e.foyer_id) ?? []), d]);
   }
 
+  // Mes horaires d'hier à demain (tous fuseaux) : le travail déjà écrit dans iCloud n'est pas compté deux fois.
+  const hier = new Date(now.getTime() - 86400_000).toISOString().slice(0, 10);
+  const horaires = new Map<string, HoraireLu[]>();
+  {
+    const { data: lus, error: e } = await base.from("elements").select("foyer_id, data")
+      .eq("genre", "horaire").eq("supprime", false).in("foyer_id", foyers)
+      .gte("data->>jour", hier).lte("data->>jour", demain);
+    if (e) console.warn("[rappels] horaires", e.message);
+    for (const x of lus ?? []) {
+      const d = x.data as HoraireLu | null;
+      if (d && typeof d.qui === "string" && typeof d.jour === "string") horaires.set(x.foyer_id, [...(horaires.get(x.foyer_id) ?? []), d]);
+    }
+  }
+
   let envoyes = 0;
   for (const l of abonnes as Ligne[]) {
     const m = parUser.get(l.user_id);
     if (!m) continue;
     const a: Abonne = { id: l.id, place: m.place, fuseau: l.fuseau, aLHeure: l.a_l_heure, matin: l.matin, soir: l.soir ?? null };
-    const envois = aEnvoyer(a, taches.get(m.foyer_id) ?? [], now, papiers.get(m.foyer_id) ?? []);
+    const envois = aEnvoyer(a, taches.get(m.foyer_id) ?? [], now, papiers.get(m.foyer_id) ?? [], horaires.get(m.foyer_id) ?? []);
     if (!envois.length) continue;
     // Une clé déjà notée = déjà envoyé : seules les nouvelles reviennent.
     const { data: nouvelles } = await base.from("rappels_envoyes").upsert(envois.map((e) => ({ cle: e.cle })), { onConflict: "cle", ignoreDuplicates: true }).select("cle");

@@ -18,7 +18,7 @@ export function PointDuSoir({ today, faites, reste, avecBudget, onDepense }: Pro
         <span className="lab" id="lab-soir"><Moon size={15} strokeWidth={1.6} animated={false} /> Le point du soir</span>
         <button type="button" className="ps-fermer" onClick={fermer} aria-label="Fermer le point du soir"><X size={18} strokeWidth={2} animated={false} /></button>
       </div>
-      <p className="ps-bilan">{faites ? <><Chiffre valeur={faites} /> chose{faites > 1 ? "s" : ""} faite{faites > 1 ? "s" : ""} aujourd'hui.</> : "Rien de coché aujourd'hui, ça arrive."}{reste.length ? ` Il en reste ${reste.length}.` : faites ? " Tout est fait." : ""}</p>
+      <p className="ps-bilan">{faites ? <><Chiffre valeur={faites} /> chose{faites > 1 ? "s" : ""} faite{faites > 1 ? "s" : ""} aujourd'hui.</> : "Rien de coché aujourd'hui, ça arrive."}{reste.length ? ` Il t'en reste ${reste.length}.` : " Plus rien d'ouvert pour aujourd'hui."}</p>
       <div className="ps-actions">
         {reste.length > 0 && (
           <button type="button" className="ps-bouton" onClick={() => toutADemain(reste).catch((e) => toast(echecEcriture(e), { duration: 7000 }))}>

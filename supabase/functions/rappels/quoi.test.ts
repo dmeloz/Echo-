@@ -89,3 +89,13 @@ describe("rappels : le point du soir", () => {
     expect(aEnvoyer(a, [t({ heure: "08:00" })], new Date("2026-11-27T07:00:00Z"))[0].texte).toBe("C'est l'heure : 8 h");
   });
 });
+
+describe("rappels : travail et repos d'iCloud pas comptés deux fois", () => {
+  it("le résumé du matin ignore « Travail — C5 » d'iCloud un jour d'horaire, et les Repos d'une journée", () => {
+    const l = [t({ id: "1", titre: "Travail — C5", heure: "08:00", evt: true, ical: { uid: "u" } }), t({ id: "2", titre: "Repos", evt: true, ical: { uid: "v" } }), t({ id: "3", titre: "Pain" })];
+    const r = aEnvoyer(a, l, a7h30, [], [{ qui: "moi", jour: "2026-11-27" }]);
+    expect(r[0].titre).toBe("Une chose à faire aujourd'hui");
+    // Sans horaire ce jour-là, l'événement Travail d'iCloud reste (c'est la seule trace du travail).
+    expect(aEnvoyer(a, l, a7h30)[0].titre).toBe("2 choses à faire aujourd'hui");
+  });
+});

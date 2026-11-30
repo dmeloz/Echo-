@@ -19,6 +19,7 @@ import { CODES, ligneAccueil, prochainDebut } from "../lib/horaires";
 import { departTravail, phraseDepart, type DepartTravail } from "../lib/trajet";
 import type { Module } from "../modules/contrat";
 import { tachesDuJour } from "../lib/journee";
+import { sansDoublons } from "../lib/doublons";
 import { JourLibre } from "../components/JourLibre";
 import { PointDuSoir } from "../components/PointDuSoir";
 import { RAPPELS_DEFAUT, soirDe, type Rappels } from "../data/rappels";
@@ -33,7 +34,9 @@ const SOIR_CARTE = "20:30"; // la carte du soir garde son heure même quand la n
 // Accueil : une phrase, UNE chose mise en avant (en premier), la suite en calme, demain, la semaine. Les modules s'ouvrent par le menu glissant, pas d'ici.
 type Filtre = "tout" | "moi" | "autre";
 
-export function Aujourdhui({ taches, noms, proprio, now, modules, onOuvrir, onAller, onCreer }: Props) {
+export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvrir, onAller, onCreer }: Props) {
+  // Le travail et les Repos d'iCloud ne sont pas montrés deux fois (lib/doublons) : Mes horaires passe devant.
+  const { taches, horaires } = sansDoublons(toutes, useHoraires());
   const today = auJour(0, now);
   const demain = auJour(1, now);
   const nowMin = now.getHours() * 60 + now.getMinutes();
@@ -76,7 +79,7 @@ export function Aujourdhui({ taches, noms, proprio, now, modules, onOuvrir, onAl
   const montres = toutVoir ? reste : reste.slice(0, VISIBLES);
   const avecPhoto = useAvecPhoto();
   // Une seule petite ligne pour le travail du jour ; elle disparaît une fois le travail fini.
-  const codeDuJour = useHoraires().find((h) => h.qui === proprio && h.jour === today)?.code;
+  const codeDuJour = horaires.find((h) => h.qui === proprio && h.jour === today)?.code;
   const travail = ligneAccueil(codeDuJour, nowMin);
   // « pars à 7 h 30 » : l'heure de départ pour le prochain début de travail (Réglages → Agenda → Trajets).
   const debut = prochainDebut(codeDuJour, nowMin);

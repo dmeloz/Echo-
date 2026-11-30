@@ -1,7 +1,9 @@
 // Quels rappels envoyer maintenant ? Fichier sans dépendance : il sert à la fonction du serveur et aux tests.
 
 export interface Abonne { id: string; place: "moi" | "elle"; fuseau: string; aLHeure: boolean; matin: string | null; soir?: string | null }
-export interface TacheLue { id: string; titre: string; jour: string; heure: string; qui: "moi" | "elle" | "nous"; fait: number | null; evt?: boolean }
+export interface TacheLue { id: string; titre: string; jour: string; heure: string; qui: "moi" | "elle" | "nous"; fait: number | null; evt?: boolean; ical?: unknown }
+// Un jour de Mes horaires (seuls qui et jour comptent ici).
+export interface HoraireLu { qui: string; jour: string }
 // Un papier du foyer (Maison → Papiers) : ce qu'il y a à faire, pour quand, et le montant en centimes s'il faut payer.
 export interface PapierLu { id: string; titre: string; quoi: string; echeance?: string; fait?: string; montant?: number }
 export interface Envoi { cle: string; titre: string; texte: string; tag: string }
@@ -25,9 +27,25 @@ const QUOI_PAPIER: Record<string, string> = { payer: "à payer", renouveler: "à
 const ecartJours = (de: string, a: string) => Math.round((Date.parse(`${a}T12:00:00Z`) - Date.parse(`${de}T12:00:00Z`)) / 86_400_000);
 const francs = (c: number) => `${Math.floor(c / 100)}.${String(c % 100).padStart(2, "0")} CHF`;
 
-export function aEnvoyer(a: Abonne, taches: TacheLue[], now: Date, papiers: PapierLu[] = []): Envoi[] {
+// La règle de src/lib/doublons.ts (même règle que l'app), recopiée ici car ce fichier reste sans dépendance :
+// un événement iCloud « Travail… » ou « Repos… » d'un jour qui a un horaire n'est pas compté, et un « Repos » ou « Congé » d'iCloud
+// d'une journée entière n'est jamais une chose à faire.
+const nomSimple = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+export function sansDoublons(taches: TacheLue[], horaires: HoraireLu[]): TacheLue[] {
+  const poses = new Set(horaires.map((h) => h.qui + "|" + h.jour));
+  return taches.filter((t) => {
+    if (!t.evt || !t.ical) return true;
+    const n = nomSimple(t.titre);
+    if (!t.heure && /^(repos|conges?)(?![a-z])/.test(n)) return false;
+    const qui = t.qui === "nous" ? ["moi", "elle"] : [t.qui];
+    return !(/^(travail|repos)(?![a-z])/.test(n) && qui.some((q) => poses.has(q + "|" + t.jour)));
+  });
+}
+
+export function aEnvoyer(a: Abonne, tachesLues: TacheLue[], now: Date, papiers: PapierLu[] = [], horaires: HoraireLu[] = []): Envoi[] {
   let ici: { jour: string; minutes: number };
   try { ici = chezLui(now, a.fuseau); } catch { ici = chezLui(now, "Europe/Zurich"); }
+  const taches = sansDoublons(tachesLues, horaires);
   const miennes = taches.filter((t) => !t.fait && (t.qui === a.place || t.qui === "nous"));
   const envois: Envoi[] = [];
 
