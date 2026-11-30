@@ -615,8 +615,8 @@ details.faites summary { padding: 6px 4px; color: var(--discret); }
 .jr-corps { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .jr-charge { display: flex; gap: 10px; font-size: var(--t-petit); color: var(--discret); font-variant-numeric: tabular-nums; }
 .jr-charge i { font-style: normal; display: inline-flex; align-items: center; gap: 4px; }
-.jr-charge em { font-style: normal; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--bleu); color: #fff; font-size: 11px; font-weight: 700; } /* exception : initiale dans une pastille */
-.jr-charge .elle em { background: var(--turquoise-texte); }
+.jr-charge i::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--bleu); flex: none; }
+.jr-charge .elle::before { background: var(--turquoise-texte); }
 .jr-puces { display: flex; flex-wrap: wrap; gap: 4px; }
 .jr-puce { font-size: var(--t-petit); font-weight: 600; padding: 3px 8px; border-radius: 8px; background: #dbe6ff; color: #163a8c; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .jr-puce.elle { background: #cfeee9; color: #085e54; }
@@ -1051,6 +1051,8 @@ button.jour-repas:active { background: rgb(255 255 255 / .55); }
 .mg-jour { position: relative; min-width: 0; overflow: hidden; min-height: 56px; border: 0; border-radius: 12px; background: rgb(255 255 255 / .6); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0 12px; font-variant-numeric: tabular-nums; }
 .mg-jour b { font-size: 15px; }
 .mg-jour.passe { opacity: .5; }
+.mg-jour.suivant { background: rgb(255 255 255 / .28); }
+.mg-jour.suivant b { color: var(--discret); font-weight: 600; }
 .mg-jour.auj { background: var(--bleu); color: #fff; }
 .mg-jour.auj .points i { background: #fff; }
 .points i.evt { background: var(--encre); }

@@ -1,15 +1,16 @@
 import { Sparkles } from "pulsoicon-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { auJour, heureFr, libelleJour, minutes } from "../../lib/dates";
 import { autre, type Personne, type Tache } from "../../lib/types";
 import { changerHeure, changerHoraire, deplacer } from "../../data/actions";
-import { initialeDe, nomDe, poserReglage, useHoraires, useReglage, useTaches } from "../../data/hooks";
+import { nomDe, poserReglage, useHoraires, useReglage, useTaches } from "../../data/hooks";
 import { useModulesActifs } from "../registre";
 import type { ContexteModule } from "../contrat";
 import { charge, duJour, faitesDuJour, joursAVenir, proposerDeplacement, proposerRepos, trous, hm } from "./semaine";
 import { CODES, heuresDe, phraseDe, type Code } from "../../lib/horaires";
 import { aHorairesFixes } from "../../lib/fixes";
+import { sansDoublons } from "../../lib/doublons";
 import { VueMois } from "./Mois";
 import { PageHoraires } from "../horaires/PageHoraires";
 import { ChoixCode } from "../horaires/Feuille";
@@ -26,7 +27,7 @@ const classeQui = (t: Tache) => (t.qui === "nous" ? "nous" : t.qui);
 // Le planning : aujourd'hui et les six jours suivants, jour par jour ou toute la semaine d'un coup.
 // Il lit les mêmes tâches que l'accueil (celles qui ont un jour, et une heure si on veut).
 export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: ContexteModule) {
-  const taches = useTaches() ?? [];
+  const toutes = useTaches();
   const choix = useReglage<string>("planningVue", "jour");
   const vue: Vue = choix === "semaine" || choix === "mois" ? choix : "jour";
   const [sousPage, setSousPage] = useState(false); // « Mes horaires » : une sous-page de l'Agenda
@@ -38,7 +39,9 @@ export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: Conte
   const jourVu = jour < today ? today : jour;
   const bande = jours.includes(jourVu) ? jours : joursAVenir(new Date(jourVu + "T12:00:00"));
   const lautre = autre(proprio);
-  const horaires = useHoraires();
+  const tousHoraires = useHoraires();
+  // Travail et repos écrits aussi dans iCloud : montrés une seule fois (voir src/lib/doublons.ts).
+  const { taches, horaires } = useMemo(() => sansDoublons(toutes ?? [], tousHoraires), [toutes, tousHoraires]);
   // Le code de travail de celui qui tient le téléphone, jour par jour.
   const travail = new Map(horaires.filter((h) => h.qui === proprio).map((h) => [h.jour, h.code]));
   // Les horaires de l'autre, partagés dans le foyer quand ils changent (ceux de Dany pour Sarah). Des horaires fixes, on les connaît : pas montrés.
@@ -289,8 +292,7 @@ function VueSemaine({ travail, travailAutre, nomAutre, taches, jours, today, now
                   {liste.length ? (
                     <>
                       <span className="jr-charge">
-                        <i className="moi"><em>{initialeDe(noms, "moi")}</em>{charge(liste, "moi")}</i>
-                        <i className="elle"><em>{initialeDe(noms, "elle")}</em>{charge(liste, "elle")}</i>
+                        {(["moi", "elle"] as Personne[]).filter((p) => charge(liste, p) > 0).map((p) => <i key={p} className={p}>{charge(liste, p)} pour {nomDe(noms, p)}</i>)}
                       </span>
                       <span className="jr-puces">
                         {montres.map((t) => <span key={t.id} className={`jr-puce ${classeQui(t)}`}>{t.heure && t.jour === j ? heureFr(t.heure) + " " : ""}{t.titre}</span>)}
@@ -304,7 +306,7 @@ function VueSemaine({ travail, travailAutre, nomAutre, taches, jours, today, now
           );
         })}
       </ul>
-      <p className="aide-champ">Les points sous chaque jour : bleu pour {noms.moi}, turquoise pour {noms.elle}. Ce qui est à deux compte pour les deux.</p>
+      <p className="aide-champ">Ce qui est à deux compte pour {nomDe(noms, "moi")} et pour {nomDe(noms, "elle")}.</p>
     </>
   );
 }
