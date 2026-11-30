@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aEnvoyer, chezLui, type Abonne, type PapierLu, type TacheLue } from "./quoi";
+import { aEnvoyer, chezLui, repasDu, type Abonne, type PapierLu, type TacheLue } from "./quoi";
 
 const a: Abonne = { id: "tel1", place: "moi", fuseau: "Europe/Zurich", aLHeure: true, matin: "07:30" };
 const t = (x: Partial<TacheLue>): TacheLue => ({ id: "a", titre: "Vétérinaire", jour: "2026-11-27", heure: "", qui: "moi", fait: null, ...x });
@@ -72,14 +72,46 @@ describe("rappels : les papiers à régler", () => {
   });
 });
 
+describe("rappels : « On prévoit les repas ? »", () => {
+  // Dimanche 29 novembre 2026, 17 h à Zurich = 16 h UTC.
+  const dim17h = new Date("2026-11-29T16:00:00Z"), dim17h06 = new Date("2026-11-29T16:06:00Z"), lun17h = new Date("2026-11-30T16:00:00Z");
+  const b: Abonne = { ...a, repas: 0 };
+  it("part le jour choisi à 17 h, une fois, et ouvre la Semaine de Cuisine", () => {
+    const r = aEnvoyer(b, [], dim17h);
+    expect(r).toEqual([{ cle: "r|tel1|2026-11-29", titre: "On prévoit les repas ?", texte: "Deux minutes pour la semaine qui vient. Echo peut proposer.", tag: "repas", ouvrir: "cuisine/semaine" }]);
+    expect(aEnvoyer(b, [], new Date("2026-11-29T16:03:00Z"))[0].cle).toBe(r[0].cle);
+    expect(aEnvoyer(b, [], dim17h06)).toEqual([]);
+    expect(aEnvoyer(b, [], lun17h)).toEqual([]);
+    expect(aEnvoyer({ ...b, repas: 1 }, [], lun17h)).toHaveLength(1);
+  });
+  it("rien sans jour choisi (ou pour un téléphone inscrit avant ce rappel)", () => {
+    expect(aEnvoyer({ ...b, repas: null }, [], dim17h)).toEqual([]);
+    expect(aEnvoyer(a, [], dim17h)).toEqual([]);
+    expect(repasDu(a, dim17h)).toBeNull();
+    expect(repasDu(b, dim17h)).toBe("2026-11-29");
+  });
+  it("rien si la semaine qui vient est déjà prévue (4 soirs), sans compter les propositions ni les jours passés", () => {
+    const j = (n: number, propose = false) => ({ jour: `2026-12-0${n}`, ...(propose ? { propose } : {}) });
+    expect(aEnvoyer(b, [], dim17h, [], [j(1), j(2), j(3), j(4)])).toEqual([]);
+    expect(aEnvoyer(b, [], dim17h, [], [j(1), j(2), j(3), j(4, true), { jour: "2026-11-29" }, { jour: "2026-11-28" }, j(7)])[0].texte).toBe("3 soirs sont déjà prévus. Echo peut proposer le reste.");
+    expect(aEnvoyer(b, [], dim17h, [], [j(1), j(1)])[0].texte).toBe("Un soir est déjà prévu. Echo peut proposer le reste.");
+  });
+  it("suit le fuseau de la personne", () => {
+    // Dimanche 17 h à Montréal = 22 h UTC : à Zurich on est déjà dimanche 23 h, rien ne part là-bas.
+    const soir = new Date("2026-11-29T22:00:00Z");
+    expect(aEnvoyer({ ...b, fuseau: "America/Toronto" }, [], soir)).toHaveLength(1);
+    expect(aEnvoyer(b, [], soir)).toEqual([]);
+  });
+});
+
 describe("rappels : le point du soir", () => {
   const a20h30 = new Date("2026-11-27T19:30:00Z");
   it("part à l'heure choisie, avec ce qui reste (sans les rendez-vous ni l'autre)", () => {
     const r = aEnvoyer({ ...a, soir: "20:30" }, [t({ id: "1" }), t({ id: "2", jour: "2026-11-25" }), t({ id: "3", evt: true, heure: "21:00" }), t({ id: "4", qui: "elle" }), t({ id: "5", jour: "2026-11-28" })], a20h30);
-    expect(r).toEqual([{ cle: "s|tel1|2026-11-27", titre: "Le point du soir", texte: "2 choses sont encore ouvertes. Tu peux tout remettre à demain d'un geste.", tag: "soir" }]);
+    expect(r).toEqual([{ cle: "s|tel1|2026-11-27", titre: "Le point du soir", texte: "2 choses sont encore ouvertes. Tu peux tout remettre à demain d'un geste.", tag: "soir", ouvrir: "aujourdhui/soir" }]);
   });
   it("tout est fait : il propose la dépense du jour", () => {
-    expect(aEnvoyer({ ...a, soir: "20:30" }, [], a20h30)[0].texte).toBe("Tout est fait. Une dépense à noter ?");
+    expect(aEnvoyer({ ...a, soir: "20:30" }, [], a20h30)[0].texte).toBe("Tout est fait pour aujourd'hui.");
   });
   it("éteint (null) ou absent : rien", () => {
     expect(aEnvoyer({ ...a, soir: null }, [t({})], a20h30)).toHaveLength(0);
@@ -93,9 +125,11 @@ describe("rappels : le point du soir", () => {
 describe("rappels : travail et repos d'iCloud pas comptés deux fois", () => {
   it("le résumé du matin ignore « Travail — C5 » d'iCloud un jour d'horaire, et les Repos d'une journée", () => {
     const l = [t({ id: "1", titre: "Travail — C5", heure: "08:00", evt: true, ical: { uid: "u" } }), t({ id: "2", titre: "Repos", evt: true, ical: { uid: "v" } }), t({ id: "3", titre: "Pain" })];
-    const r = aEnvoyer(a, l, a7h30, [], [{ qui: "moi", jour: "2026-11-27" }]);
+    const r = aEnvoyer(a, l, a7h30, [], [], { poses: [{ qui: "moi", jour: "2026-11-27" }] });
     expect(r[0].titre).toBe("Une chose à faire aujourd'hui");
     // Sans horaire ce jour-là, l'événement Travail d'iCloud reste (c'est la seule trace du travail).
     expect(aEnvoyer(a, l, a7h30)[0].titre).toBe("2 choses à faire aujourd'hui");
+    // Horaires fixes (Sarah) : un jour de semaine compte comme un jour d'horaire, même sans rien de posé.
+    expect(aEnvoyer({ ...a, place: "elle" }, l.map((x) => ({ ...x, qui: "elle" as const })), a7h30, [], [], { poses: [], fixes: ["elle"] })[0].titre).toBe("Une chose à faire aujourd'hui");
   });
 });

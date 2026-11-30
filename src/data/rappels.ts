@@ -4,12 +4,17 @@ import { db } from "./db";
 // Les rappels : le téléphone donne son accord, puis le serveur d'Echo envoie la notification à l'heure.
 // (Sur iPhone, ça marche seulement quand Echo est installé sur l'écran d'accueil.)
 
-// soir : l'heure du point du soir (notification et carte de l'accueil) ; null = pas de notification du soir.
-// Absent (réglages d'avant) : 20 h 30, comme sur le serveur.
-export interface Rappels { actif: boolean; aLHeure: boolean; matin: string | null; soir?: string | null }
+// repas : le jour du rappel « On prévoit les repas ? » (0 = dimanche … 6 = samedi), null = jamais.
+// Absent (réglages d'avant ce rappel) : dimanche, comme sur le serveur.
+// soir : l'heure du point du soir (notification) ; null = pas de notification du soir. Absent : 20 h 30, comme sur le serveur.
+// soirChoisi : la dernière heure choisie, gardée quand la notification du soir est coupée (elle revient à cette heure-là).
+export interface Rappels { actif: boolean; aLHeure: boolean; matin: string | null; repas?: number | null; soir?: string | null; soirChoisi?: string }
 export const SOIR_DEFAUT = "20:30";
-export const RAPPELS_DEFAUT: Rappels = { actif: false, aLHeure: true, matin: "07:30", soir: SOIR_DEFAUT };
+export const RAPPELS_DEFAUT: Rappels = { actif: false, aLHeure: true, matin: "07:30", repas: 0, soir: SOIR_DEFAUT };
 export const soirDe = (r: Rappels) => (r.soir === undefined ? SOIR_DEFAUT : r.soir);
+// L'heure du soir, notification coupée ou non (pour la carte de l'accueil et pour la rallumer).
+export const heureSoir = (r: Rappels) => soirDe(r) ?? r.soirChoisi ?? SOIR_DEFAUT;
+export const jourRepas = (r: Rappels): number | null => (r.repas === undefined ? 0 : r.repas);
 
 export const rappelsPossibles = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
@@ -47,17 +52,19 @@ export async function reglerRappels(r: Rappels) {
 async function inscrire(a: PushSubscriptionJSON, r: Rappels) {
   const repris = await (await serveur()).rpc("reprendre_abonnement", { p_endpoint: a.endpoint, p_p256dh: a.keys?.p256dh, p_auth: a.keys?.auth });
   if (repris.error) console.warn("[Echo rappels]", repris.error.message);
+  // Cuisine éteinte sur ce téléphone : pas de rappel des repas.
+  const sansCuisine = (((await db.reglages.get("modulesMasques"))?.valeur as string[] | undefined) ?? []).includes("cuisine");
   const ligne = {
     endpoint: a.endpoint, p256dh: a.keys?.p256dh, auth: a.keys?.auth,
     fuseau: Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Zurich",
-    a_l_heure: r.aLHeure, matin: r.matin, soir: soirDe(r), maj: new Date().toISOString(),
+    a_l_heure: r.aLHeure, matin: r.matin, maj: new Date().toISOString(),
   };
-  let { error } = await (await serveur()).from("abonnements").upsert(ligne, { onConflict: "endpoint" });
-  // Le serveur n'a pas encore la colonne du soir : on note le reste, le soir suivra à la mise à jour du serveur.
-  if (error && /soir/.test(error.message)) {
-    const { soir: _soir, ...sansSoir } = ligne;
-    ({ error } = await (await serveur()).from("abonnements").upsert(sansSoir, { onConflict: "endpoint" }));
-  }
+  const avecRepas = { ...ligne, repas: sansCuisine ? null : jourRepas(r) };
+  const ecrire = async (x: object) => (await (await serveur()).from("abonnements").upsert(x, { onConflict: "endpoint" })).error;
+  let error = await ecrire({ ...avecRepas, soir: soirDe(r) });
+  // Un serveur qui ne connaît pas encore le point du soir ou le rappel des repas (colonne absente) : les autres rappels s'inscrivent quand même.
+  if (error && /soir/.test(error.message)) error = await ecrire(avecRepas);
+  if (error && /repas/.test(error.message)) error = await ecrire(ligne);
   if (error) throw error;
 }
 

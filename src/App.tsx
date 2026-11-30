@@ -33,11 +33,13 @@ import { tachesDuJour } from "./lib/journee";
 import { Bientot } from "./pages/Bientot";
 import { useModulesActifs } from "./modules/registre";
 import { Reglages } from "./pages/Reglages";
+import { suivreOuvertures } from "./lib/ouverture";
 import { Secours } from "./components/Secours";
 import { HorsLigne } from "./components/HorsLigne";
 
 // Un lien d'invitation (#rejoindre=…) ouvre l'accueil : le code est lu à part (src/lib/invitation.ts).
-const depuisAdresse = () => (codeDuLien(location.hash) ? "" : location.hash.slice(1)) || "aujourdhui";
+// Une notification peut ouvrir une partie d'un module (#cuisine/semaine) : la page est le module (src/lib/ouverture.ts).
+const depuisAdresse = () => (codeDuLien(location.hash) ? "" : location.hash.slice(1).split("/")[0]) || "aujourdhui";
 const BORDS_MESSAGE = { bottom: "calc(env(safe-area-inset-bottom, 0px) + 17px)", left: "14px", right: "calc(env(safe-area-inset-right, 0px) + 84px)" };
 const BASE = [{ id: "aujourdhui", libelle: "Aujourd'hui" }, { id: "reglages", libelle: "Réglages" }];
 
@@ -93,10 +95,15 @@ export default function App() {
   const vuAstuce = () => { if (!astuceVue) poserReglage("astuceEcho", true); };
   // L'astuce passe au plus 3 fois (une par ouverture d'Echo, le compte reste sur ce téléphone), puis plus jamais.
   // Elle ne revient pas à chaque page : une fois son passage fini, elle est retirée jusqu'à la prochaine ouverture.
-  const [astuceIci, setAstuceIci] = useState(() => {
-    try { const n = Number(localStorage.getItem(ASTUCE_FOIS)) || 0; if (n >= 3) return false; localStorage.setItem(ASTUCE_FOIS, String(n + 1)); return true; } catch { return false; }
-  });
-  useEffect(() => { if (!astuceIci) return; const m = window.setTimeout(() => setAstuceIci(false), 9000); return () => clearTimeout(m); }, [astuceIci]);
+  const [astuceIci, setAstuceIci] = useState(() => { try { return (Number(localStorage.getItem(ASTUCE_FOIS)) || 0) < 3; } catch { return false; } });
+  const astuceComptee = useRef(false);
+  useEffect(() => {
+    if (!astuceIci || astuceVue) return;
+    // Comptée une fois par ouverture, et seulement quand elle se montre vraiment.
+    if (!astuceComptee.current) { astuceComptee.current = true; try { localStorage.setItem(ASTUCE_FOIS, String((Number(localStorage.getItem(ASTUCE_FOIS)) || 0) + 1)); } catch { /* rien */ } }
+    const m = window.setTimeout(() => setAstuceIci(false), 9000);
+    return () => clearTimeout(m);
+  }, [astuceIci, astuceVue]);
   const montrer = () => {
     // Le focus doit partir dans le même geste que le toucher, sinon l'iPhone n'ouvre pas le clavier.
     const champ = saisie.current;
@@ -136,6 +143,7 @@ export default function App() {
   useEffect(() => {
     baseOuverte().then((ok) => { setBaseOk(ok); if (ok) { premierLancement().catch(() => {}); garderLesDonnees(); viderVieilleCorbeille().catch(() => {}); viderVieuxJournal().catch(() => {}); suivre(); demarrerIcloud(); } });
   }, []);
+  useEffect(() => suivreOuvertures(), []);
   useEffect(() => {
     const suivre = () => setPage(depuisAdresse());
     addEventListener("hashchange", suivre);

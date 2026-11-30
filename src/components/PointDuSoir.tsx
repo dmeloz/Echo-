@@ -8,10 +8,10 @@ import type { Tache } from "../lib/types";
 
 // Le point du soir (à l'heure du soir des Réglages, 20 h 30 par défaut) : ce qui est fait aujourd'hui,
 // ce qui reste avec « Tout à demain » en un geste, et la dépense du jour (la feuille du Budget). Fermée, elle revient le lendemain soir.
-interface Props { today: string; faites: number; reste: Tache[]; avecBudget: boolean; onDepense: () => void }
+interface Props { today: string; faites: number; reste: Tache[]; avecBudget: boolean; onDepense: () => void; onFermer?: () => void }
 
-export function PointDuSoir({ today, faites, reste, avecBudget, onDepense }: Props) {
-  const fermer = () => poserReglage("soirVu", today);
+export function PointDuSoir({ today, faites, reste, avecBudget, onDepense, onFermer }: Props) {
+  const fermer = () => { onFermer?.(); poserReglage("soirVu", today); };
   return (
     <section className="g point-soir" aria-labelledby="lab-soir">
       <div className="taches-tete">

@@ -22,14 +22,14 @@ import { tachesDuJour } from "../lib/journee";
 import { sansDoublons } from "../lib/doublons";
 import { JourLibre } from "../components/JourLibre";
 import { PointDuSoir } from "../components/PointDuSoir";
-import { RAPPELS_DEFAUT, soirDe, type Rappels } from "../data/rappels";
+import { RAPPELS_DEFAUT, heureSoir, type Rappels } from "../data/rappels";
+import { finirOuverture, lireOuverture } from "../lib/ouverture";
 import { OUVRIR_DEPENSE } from "../modules/budget/donnees";
 import { aVenir } from "../lib/aVenir";
 
 interface Props { taches: Tache[]; noms: Noms; proprio: Personne; now: Date; modules: Module[]; onOuvrir: (t: Tache) => void; onAller: (id: string) => void; onCreer: () => void }
 
-const VISIBLES = 3;
-const SOIR_CARTE = "20:30"; // la carte du soir garde son heure même quand la notification du soir est coupée // « Ensuite » : trois lignes au plus, le reste se déplie.
+const VISIBLES = 3; // « Ensuite » : trois lignes au plus, le reste se déplie.
 
 // Accueil : une phrase, UNE chose mise en avant (en premier), la suite en calme, demain, la semaine. Les modules s'ouvrent par le menu glissant, pas d'ici.
 type Filtre = "tout" | "moi" | "autre";
@@ -105,9 +105,18 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
   // Plus affichée une fois l'heure de départ passée (ou si elle tombe la veille).
   const pars = debut && depart?.pour === `${today} ${debut}` && depart.d.depart < debut ? phraseDepart(depart.d, (h) => heureFr(h).replace(/^0/, ""), `${String(Math.floor(nowMin / 60)).padStart(2, "0")}:${String(nowMin % 60).padStart(2, "0")}`) || null : null;
   // Le point du soir : à l'heure du soir (Réglages → Notifications), jusqu'à ce qu'on le ferme. Seules mes tâches (et celles à deux) passent à demain.
-  const soir = soirDe(useReglage<Rappels>("rappels", RAPPELS_DEFAUT)) ?? SOIR_CARTE;
+  const soir = heureSoir(useReglage<Rappels>("rappels", RAPPELS_DEFAUT));
+  // La notification du soir touchée (« aujourdhui/soir ») : la carte revient, même déjà fermée ce soir.
+  const [soirDemande, setSoirDemande] = useState(() => lireOuverture("aujourdhui") === "soir");
+  useEffect(() => {
+    finirOuverture("aujourdhui");
+    const ouvrir = () => { if (lireOuverture("aujourdhui") === "soir") setSoirDemande(true); finirOuverture("aujourdhui"); };
+    addEventListener("echo-ouvrir", ouvrir);
+    return () => removeEventListener("echo-ouvrir", ouvrir);
+  }, []);
   const carteSoir = useReglage("pointSoir", true), soirVu = useReglage<string>("soirVu", "");
-  const pointSoir = carteSoir && soirVu !== today && nowMin >= minutes(soir);
+  const pointSoir = soirDemande || (carteSoir && soirVu !== today && nowMin >= minutes(soir));
+  const faitesMiennes = faites.filter((t) => t.qui === proprio || t.qui === "nous").length;
   const resteSoir = ouvertes.filter((t) => (t.qui === proprio || t.qui === "nous") && !t.ical);
   const avecBudget = modules.some((m) => m.id === "budget" && m.etat === "construit");
   const noterDepense = () => { try { sessionStorage.setItem(OUVRIR_DEPENSE, "1"); } catch { /* rien */ } onAller("budget"); };
@@ -145,7 +154,7 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
       {parLautre.length > 0 && (
         <p className="autre-fait" key={`${parLautre[0].id}-${parLautre.length}`}>{noms[lautre]} a fait « {parLautre[0].titre} »{parLautre.length > 1 ? ` et ${parLautre.length - 1} autre${parLautre.length > 2 ? "s" : ""} chose${parLautre.length > 2 ? "s" : ""}` : ""}.</p>
       )}
-      {pointSoir && <PointDuSoir today={today} faites={faites.length} reste={resteSoir} avecBudget={avecBudget} onDepense={noterDepense} />}
+      {pointSoir && <PointDuSoir today={today} faites={faitesMiennes} reste={resteSoir} avecBudget={avecBudget} onDepense={noterDepense} onFermer={() => setSoirDemande(false)} />}
       {travail && codeDuJour && <p className={`travail-accueil code-${codeDuJour.toLowerCase()}`}>{travail}{pars ? ` · ${pars}` : ""}</p>}
       <LigneDuTemps aHeure={aHeure} travail={codeDuJour} trajets={trajetsDuJour} nowMin={nowMin} onOuvrir={onOuvrir} />
       {taches.some((t) => t.ex) && (

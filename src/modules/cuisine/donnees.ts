@@ -26,7 +26,8 @@ export type Auteur = Personne | "echo"; // « echo » = un achat habituel remis 
 export interface Article { id: string; nom: string; qte: string; rayon: Rayon; par: Auteur; fait: number | null; faitPar?: Personne; cree: number; pour?: string[] }
 // Ce qu'Echo retient d'un produit : son rayon, et quand on l'a acheté (pour le remettre tout seul).
 // ou : dans quel magasin on l'achète, d'après les tickets (le nom de l'enseigne, et combien de fois).
-export interface Habitude { cle: string; nom: string; qte: string; rayon: Rayon; achats: number[]; refus: number; pause?: number; ou?: Record<string, number> }
+// base : un basique du foyer (coché dans « Vos basiques ») : il compte comme habituel dès le premier achat, sans attendre trois achats.
+export interface Habitude { cle: string; nom: string; qte: string; rayon: Rayon; achats: number[]; refus: number; pause?: number; ou?: Record<string, number>; base?: boolean }
 // Le repas du soir d'un jour. Quand Echo le propose : ses ingrédients, s'il vient du congélateur, la gamelle du midi.
 // propose = pas encore validé (la barre « Proposition d'Echo »).
 export interface Repas { jour: string; plat: string; ingredients?: Lu[]; duStock?: string[]; congele?: boolean; gamelle?: string; propose?: boolean }
@@ -148,13 +149,38 @@ export function rythme(achats: number[]): number | null {
   return m >= 2 * JOUR ? m : null;
 }
 
+// Le rythme d'une habitude : celui de ses achats, sinon une semaine pour un basique (en attendant de connaître le vrai).
+export const rythmeDe = (h: Habitude): number | null => rythme(h.achats) ?? (h.base && h.achats.length ? 7 * JOUR : null);
+
+// Les basiques proposés quand la liste est vide (le foyer peut changer cette liste : réglage « cuisineBasiques »).
+export const BASIQUES = ["Lait", "Pain", "Œufs", "Beurre", "Café", "Pâtes", "Riz", "Fromage", "Yaourts", "Bananes", "Tomates", "Oignons", "Papier toilette", "Liquide vaisselle"];
+export const MAX_BASIQUES = 30;
+// La liste des basiques, propre : des noms courts, sans doublon (« oeufs » et « Œufs » sont le même).
+export function nettoyerBasiques(x: unknown): string[] {
+  if (!Array.isArray(x)) return BASIQUES;
+  const vus = new Set<string>(), liste: string[] = [];
+  for (const v of x) {
+    const nom = typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, 40) : "", cle = cleDe(nom);
+    if (!cle || vus.has(cle)) continue;
+    vus.add(cle); liste.push(nom.charAt(0).toUpperCase() + nom.slice(1));
+    if (liste.length >= MAX_BASIQUES) break;
+  }
+  return liste;
+}
+// Un basique devient une habitude : Echo le remettra tout seul une semaine après l'achat, puis à son vrai rythme.
+export function versBasique(h: Habitude | undefined, a: Pick<Article, "nom" | "qte" | "rayon">): Habitude {
+  if (!h) return { cle: cleDe(a.nom), nom: a.nom, qte: a.qte, rayon: a.rayon, achats: [], refus: 0, base: true };
+  const { pause: _oubliee, ...reste } = h; // choisi de nouveau : les anciens refus ne comptent plus
+  return { ...reste, refus: 0, base: true };
+}
+
 // Ce qu'Echo remet tout seul dans la liste : un produit acheté régulièrement, dont c'est bientôt le moment.
 // L'id dépend du dernier achat : deux téléphones qui font le calcul en même temps créent la même ligne, pas deux.
 export function habituelsDus(habitudes: Habitude[], courses: Article[], now: number): Article[] {
   const presents = new Set(courses.map((a) => cleDe(a.nom)));
   const dus: Article[] = [];
   for (const h of habitudes) {
-    const r = rythme(h.achats);
+    const r = rythmeDe(h);
     if (!r || h.refus >= 3 || presents.has(h.cle) || (h.pause && h.pause > now)) continue;
     const dernier = Math.max(...h.achats);
     if (now - dernier < r * 0.9) continue;
@@ -166,12 +192,12 @@ export function habituelsDus(habitudes: Habitude[], courses: Article[], now: num
 // Après un achat : Echo s'en souvient (les huit derniers suffisent).
 export function apresAchat(h: Habitude | undefined, a: Article): Habitude {
   const achats = [...new Set([...(h?.achats ?? []), a.fait ?? Date.now()])].sort((x, y) => x - y).slice(-8);
-  return { cle: cleDe(a.nom), nom: a.nom, qte: a.qte, rayon: a.rayon, achats, refus: 0, ...(h?.ou ? { ou: h.ou } : {}) };
+  return { cle: cleDe(a.nom), nom: a.nom, qte: a.qte, rayon: a.rayon, achats, refus: 0, ...(h?.ou ? { ou: h.ou } : {}), ...(h?.base ? { base: true } : {}) };
 }
 // On retire un produit qu'Echo avait remis : il attend un tour de plus, et arrête au troisième refus.
 export function apresRefus(h: Habitude, now: number): Habitude {
   const refus = h.refus + 1;
-  return { ...h, refus, pause: now + (rythme(h.achats) ?? 7 * JOUR) * refus };
+  return { ...h, refus, pause: now + (rythmeDe(h) ?? 7 * JOUR) * refus };
 }
 
 /* ---------- La semaine de repas ---------- */
@@ -253,7 +279,7 @@ export function nettoyerHabitude(x: unknown): Habitude | null {
     const nom = nomMagasin(m), fois = nb(n);
     return nom && fois !== null && fois >= 1 ? [[nom, Math.min(999, Math.round(fois))]] : [];
   }));
-  return { cle, nom, qte: txt(o.qte, 20), rayon: estRayon(o.rayon) ? o.rayon : "autre", achats, refus: Math.max(0, Math.min(9, nb(o.refus) ?? 0)), ...(pause ? { pause } : {}), ...(Object.keys(ou).length ? { ou } : {}) };
+  return { cle, nom, qte: txt(o.qte, 20), rayon: estRayon(o.rayon) ? o.rayon : "autre", achats, refus: Math.max(0, Math.min(9, nb(o.refus) ?? 0)), ...(pause ? { pause } : {}), ...(Object.keys(ou).length ? { ou } : {}), ...(o.base === true ? { base: true } : {}) };
 }
 export function nettoyerRepas(x: unknown): Repas | null {
   const o = obj(x), jour = txt(o.jour, 10), plat = txt(o.plat, 80).trim(), gamelle = txt(o.gamelle, 80).trim();

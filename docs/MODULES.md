@@ -156,6 +156,14 @@ Donner des outils à un module :
 - **Code-barres** (`Scanner.tsx`, `codeBarres.ts`) : Stock → « Scanner un code-barres ». La caméra lit le code (lecteur du téléphone s'il existe, sinon la bibliothèque `barcode-detector`, chargée seulement ici, avec son fichier `.wasm` servi par l'app). Le nom vient d'Open Food Facts : seul le numéro du code part sur internet. Un code inconnu se nomme à la main et reste dans `cuisine_codes` (table gardée sur le téléphone, pas envoyée au foyer). Le même produit scanné deux fois compte pour deux.
 - **Plusieurs magasins** : en rangeant un ticket, Echo note l'enseigne de chaque produit dans son habitude (`Habitude.ou`, `nomMagasin()` = premier mot du magasin). Dès que deux enseignes sont connues, le mode « Au magasin » propose de dire où l'on est : ce qui s'achète d'habitude ailleurs passe en bas, sous « D'habitude ailleurs ».
 - Rien à changer côté serveur pour ce lot.
+## Cuisine · vos basiques et le rappel des repas (2026-11-30, audit UX)
+
+- **Vos basiques** (`Courses.tsx`, `Basiques`) : sous « La liste est vide », des puces à cocher (lait, pain, café, œufs…) et un bouton « Ajouter N à la liste ». « Modifier » change la liste proposée (réglage `cuisineBasiques`, gardé sur le téléphone, `nettoyerBasiques`).
+- **Comptés tout de suite comme habituels** : `ajouterBasiques` pose `base: true` sur l'habitude (`versBasique`). `rythmeDe` donne une semaine à un basique acheté au moins une fois, puis son vrai rythme dès trois achats. Les autres produits attendent toujours trois achats. Dans Réglages → Cuisine, un basique pas encore acheté s'affiche aussi, avec « Oublier ».
+- **Rappel « On prévoit les repas ? »** : colonne `abonnements.repas` (0 = dimanche … 6 = samedi, vide = jamais ; dimanche par défaut, migration `rappel_repas`). La fonction `rappels` l'envoie à 17 h le jour choisi (`quoi.ts`, `repasDu`, `HEURE_REPAS`), sauf si 4 soirs ou plus des sept jours suivants ont déjà un repas (`ASSEZ_DE_REPAS`). Réglage : Réglages → Notifications → « Prévoir les repas » (seulement si Cuisine est allumée).
+- **Une notification qui ouvre un endroit** : l'envoi porte `ouvrir: "cuisine/semaine"`. `public/push.js` ouvre Echo à `#cuisine/semaine`, ou prévient l'app déjà ouverte ; `src/lib/ouverture.ts` garde seulement `#cuisine` dans l'adresse (sans trace dans l'historique) et la page du module lit la partie (`lireOuverture`). Un autre module peut s'en servir de la même façon.
+- **Ordre de mise en ligne** : appliquer la migration, puis déployer la fonction `rappels`, puis l'app. (La fonction et l'app marchent aussi sans la colonne : les autres rappels partent quand même.)
+
 ## Maison · lot 1, les corvées (2026-11-27)
 
 Plan et maquette : voir le fil « Construire le module Maison ». Trois parties prévues (Corvées, Entretien, Papiers) ; seules les corvées sont construites, donc seules à l'écran.
