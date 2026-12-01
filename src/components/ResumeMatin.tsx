@@ -100,7 +100,7 @@ export function ResumeMatin({ taches: toutes, noms, proprio, now, modules = [] }
           <div className="resume-haut">
             <button ref={fermer} className="rond-fermer" aria-label="Fermer le résumé" onClick={terminer}><X size={20} strokeWidth={2.2} /></button>
           </div>
-          <div className="resume-corps">
+          <div className="resume-corps" tabIndex={0}>
             <span className="resume-date">{date}</span>
             <h2 id="resume-titre">{soir ? `Demain, ${noms[proprio]}` : `Bonjour ${noms[proprio]}`}</h2>
             <p className="resume-phrase">{sansProfite(r.phrase)}</p>

@@ -25,9 +25,9 @@
   --reflet-bleu: #dbe6ff;
   --reflet-turquoise: #c4eee6;
   --reflet-lavande: #e6e3f8;
-  --bleu: #2f6bff;
+  --bleu: #2c66f8; /* blanc dessus = 4,8 (AA) ; #2f6bff tombait à 4,49 */
   --bleu-pale: #e4ecff;
-  --bleu-texte: #2459e0; /* le bleu des mots posés sur le fond (contraste 5,4) ; #2f6bff reste pour les boutons pleins et les pastilles */
+  --bleu-texte: #2459e0; /* le bleu des mots posés sur le fond (contraste 5,4) ; --bleu reste pour les boutons pleins et les pastilles */
   --turquoise: #12a594;
   --turquoise-texte: #0b7d70;
   --turquoise-pale: #cfeee9;
@@ -58,7 +58,7 @@
   --police: "Figtree Variable", "Figtree", -apple-system, system-ui, sans-serif;
   --clavier: 0px;
   /* Les codes de travail (couleurs reprises de la fiche du chef, adoucies) : fond / texte */
-  --c1: #2f6bff; --c1-t: #fff;
+  --c1: #2c66f8; --c1-t: #fff;
   --c5: #1f6b4a; --c5-t: #fff;
   --c6: #1d8fb3; --c6-t: #fff;
   --c-repos: #e6ebef; --c-repos-t: #4a5a68;

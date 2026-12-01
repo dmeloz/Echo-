@@ -65,6 +65,12 @@ try {
   await fermerInvites();
   await lire("aujourdhui");
 
+  // Le résumé du matin (le petit soleil en haut de l'accueil) : une feuille à part, lue elle aussi.
+  await page.locator(".matin-bouton").click();
+  await page.locator(".resume").waitFor();
+  await lire("resume-matin");
+  await page.getByRole("button", { name: "Fermer le résumé" }).click();
+
   const aller = async (id) => {
     await page.evaluate((h) => history.replaceState(null, "", "#" + h), id);
     await page.reload({ waitUntil: "networkidle" });
