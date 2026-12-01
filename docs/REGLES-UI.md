@@ -39,8 +39,12 @@ Courbe de référence : `cubic-bezier(0.32, 0.72, 0, 1)` (`--douce`). Mouvements
 | barre | une barre de progression | 500 ms |
 | chiffre | un chiffre qui roule | 550 ms |
 
-- Les cartes arrivent **en cascade**, 70 ms d'écart.
-- **Moins d'animations** (réglage de l'iPhone) : fondu ou rien, et l'action se fait tout de suite.
+- Les cartes arrivent **en cascade**, 45 ms d'écart (UI UX Pro Max : 30 à 50 ms).
+- **Deux ressorts, pas plus** (`src/lib/ressorts.ts`, réglés comme sur l'iPhone par une réponse et un amorti) : `--ressort` pour les petites choses (interrupteur, coche, point du menu, goutte des onglets, bulles, appui relâché ; un léger rebond d'environ 8 %) et `--ressort-doux` pour les grandes (barre d'écriture, loupe, bandeau de mise à jour ; à peine 1 %). Toujours avec leur durée (`--ressort-duree`, `--ressort-doux-duree`). Le menu glissant garde son ressort « panneau », calculé image par image avec l'élan du doigt. On n'écrit plus de `cubic-bezier` à rebond dans un module.
+- **Ce qui s'en va part plus vite qu'il n'est venu** : `--m-sortie` (260 ms) avec `--sortie` (accélère). Feuilles du bas, résumé du matin, barre d'écriture. La fermeture ne dépend jamais de la fin d'une animation (minuteur).
+- **L'appui** : sous le doigt en `--m-presse` (100 ms), relâché en `--ressort`. Trois tailles : `--presse` 0,97 (bouton, carte), `--presse-fort` 0,95 (petit rond, pastille), `--presse-ligne` 0,98 (ligne large). Rien sous 0,95.
+- **Ce qui bouge passe par `transform`, `translate`, `scale` ou `opacity`** (la goutte des onglets, la lumière du menu). Exceptions gardées : les barres de chiffres (leur largeur change une fois, quand le chiffre change) et la capsule qui se replie quand le menu s'ouvre.
+- **Moins d'animations** (réglage de l'iPhone) : fondu ou rien, et l'action se fait tout de suite. Les feuilles du bas apparaissent en fondu au lieu de monter.
 - **La vibration vient sous le doigt**, au toucher, pas à la fin de l'animation.
 
 ### Les quatre gestes

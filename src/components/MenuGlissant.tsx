@@ -2,6 +2,7 @@ import { vibrer as vibrerPartout } from "../lib/gestes";
 import { useEffect, useRef, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Settings } from "pulsoicon-react";
+import { RESSORTS, frottement, raideur } from "../lib/ressorts";
 
 // Le menu glissant : la page vit devant, le menu derrière, en coulisses.
 // Ouvrir le menu = pousser la page vers la gauche ; elle recule, pivote et devient une carte.
@@ -10,30 +11,11 @@ import { Settings } from "pulsoicon-react";
 export interface EntreeMenu { id: string; libelle: string; bientot?: boolean; pastille?: number }
 
 const MOUVEMENT = {
-  panneau: { reponse: 0.52, amorti: 0.88 },
-  details: { reponse: 0.5, amorti: 0.62 },
+  panneau: RESSORTS.panneau,
   carte: { decalage: 0.75, echelle: 0.8, pivot: 14 },
   elan: 0.2,
 };
 const S = -1; // menu à droite, pour le pouce droit
-type Ressort = { reponse: number; amorti: number };
-const raideur = (r: Ressort) => (2 * Math.PI / r.reponse) ** 2;
-const frottement = (r: Ressort) => 4 * Math.PI * r.amorti / r.reponse;
-
-// Le ressort des petits détails, en courbe CSS linear().
-(function () {
-  if (typeof CSS === "undefined" || !CSS.supports("transition-timing-function", "linear(0, 1)")) return;
-  const r = MOUVEMENT.details, k = raideur(r), c = frottement(r), h = 1 / 600;
-  let x = 0, v = 0, t = 0; const pts = ["0"];
-  while (t < 2) {
-    for (let i = 0; i < 10; i++) { v += (-k * (x - 1) - c * v) * h; x += v * h; t += h; }
-    pts.push(x.toFixed(4));
-    if (Math.abs(x - 1) < 0.002 && Math.abs(v) < 0.05) break;
-  }
-  pts[pts.length - 1] = "1";
-  document.documentElement.style.setProperty("--ressort", `linear(${pts.join(", ")})`);
-  document.documentElement.style.setProperty("--ressort-duree", `${t.toFixed(2)}s`);
-})();
 
 interface Props {
   entrees: EntreeMenu[];
@@ -161,7 +143,7 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
     // Parcourir le menu au doigt : la ligne sous le doigt grossit, la carte montre la page en aperçu.
     let parcours: { vise: HTMLAnchorElement | null; bouge: boolean } | null = null;
     const ligneA = (y: number) => lignes().find((l) => { const b = l.getBoundingClientRect(); return y >= b.top - 4 && y <= b.bottom + 4; }) || null;
-    const allumer = (t: Touch) => { lumiere.style.left = t.clientX + "px"; lumiere.style.top = t.clientY + "px"; lumiere.style.opacity = "1"; };
+    const allumer = (t: Touch) => { lumiere.style.translate = `calc(${t.clientX}px - 50%) calc(${t.clientY}px - 50%)`; lumiere.style.opacity = "1"; }; // translate : rien ne se recalcule
     const eteindre = () => { lumiere.style.opacity = ""; };
     function viser(a: HTMLAnchorElement | null) {
       if (!parcours || a === parcours.vise) return;
