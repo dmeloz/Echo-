@@ -52,30 +52,52 @@ export async function reglerRappels(r: Rappels) {
 async function inscrire(a: PushSubscriptionJSON, r: Rappels) {
   const repris = await (await serveur()).rpc("reprendre_abonnement", { p_endpoint: a.endpoint, p_p256dh: a.keys?.p256dh, p_auth: a.keys?.auth });
   if (repris.error) console.warn("[Echo rappels]", repris.error.message);
-  // Cuisine éteinte sur ce téléphone : pas de rappel des repas.
-  const sansCuisine = (((await db.reglages.get("modulesMasques"))?.valeur as string[] | undefined) ?? []).includes("cuisine");
   const ligne = {
     endpoint: a.endpoint, p256dh: a.keys?.p256dh, auth: a.keys?.auth,
     fuseau: Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Zurich",
     a_l_heure: r.aLHeure, matin: r.matin, maj: new Date().toISOString(),
   };
-  const avecRepas = { ...ligne, repas: sansCuisine ? null : jourRepas(r) };
+  const repas = await repasVoulu(r);
   const ecrire = async (x: object) => (await (await serveur()).from("abonnements").upsert(x, { onConflict: "endpoint" })).error;
-  let error = await ecrire({ ...avecRepas, soir: soirDe(r) });
-  // Un serveur qui ne connaît pas encore le point du soir ou le rappel des repas (colonne absente) : les autres rappels s'inscrivent quand même.
-  if (error && /soir/.test(error.message)) error = await ecrire(avecRepas);
-  if (error && /repas/.test(error.message)) error = await ecrire(ligne);
+  let error = await ecrire({ ...ligne, repas, soir: soirDe(r) });
+  // Un serveur qui ne connaît pas encore le point du soir ou le rappel des repas (colonne absente, et seulement ça) : les autres rappels s'inscrivent quand même.
+  if (error && colonneSoirAbsente(error)) error = await ecrire({ ...ligne, repas });
+  if (error && colonneAbsente(error)) error = await ecrire(ligne);
+  else if (!error) await db.reglages.put({ cle: REPAS, valeur: repas });
   if (error) throw error;
+}
+
+// Le jour du rappel des repas à noter sur le serveur : aucun quand Cuisine est éteinte sur ce téléphone.
+const REPAS = "rappelsRepas"; // ce que le serveur sait déjà (le dernier jour noté, null = aucun ; absent = jamais noté)
+async function repasVoulu(r: Rappels): Promise<number | null> {
+  const sansCuisine = (((await db.reglages.get("modulesMasques"))?.valeur as string[] | undefined) ?? []).includes("cuisine");
+  return sansCuisine ? null : jourRepas(r);
+}
+const colonneAbsente = (e: { code?: string; message: string }) => e.code === "PGRST204" || /Could not find the 'repas' column/.test(e.message);
+const colonneSoirAbsente = (e: { code?: string; message: string }) => /Could not find the 'soir' column/.test(e.message);
+
+// Le serveur doit connaître le jour du rappel des repas : après avoir allumé ou masqué Cuisine, et à chaque démarrage
+// (un téléphone inscrit avant ce rappel reçoit ainsi son dimanche sans rien toucher). Ne fait rien si le serveur le sait déjà.
+export async function suivreRepas() {
+  const r = (await db.reglages.get("rappels"))?.valeur as Rappels | undefined;
+  if (!r?.actif || !rappelsPossibles()) return;
+  const voulu = await repasVoulu(r), note = await db.reglages.get(REPAS);
+  if (note && note.valeur === voulu) return;
+  const a = (await abonnement(false))?.toJSON();
+  if (!a?.endpoint) return;
+  const { error } = await (await serveur()).from("abonnements").update({ repas: voulu, maj: new Date().toISOString() }).eq("endpoint", a.endpoint);
+  if (error) { if (!colonneAbsente(error)) console.warn("[Echo rappels] repas", error.message); return; } // refait au prochain lancement
+  await db.reglages.put({ cle: REPAS, valeur: voulu });
 }
 
 // Après une reconnexion au foyer, le téléphone a un nouveau compte : ses rappels doivent le suivre,
 // sinon le serveur continue de chercher les tâches de l'ancien compte (qui n'est plus dans le foyer) et n'envoie plus rien.
-// Appelé à chaque démarrage de la synchro ; ne fait rien tant que le compte n'a pas changé.
+// Appelé à chaque démarrage de la synchro ; tant que le compte n'a pas changé, il vérifie seulement le jour du rappel des repas.
 const COMPTE = "rappelsCompte";
 export async function rattacherRappels(compte: string) {
   const r = (await db.reglages.get("rappels"))?.valeur as Rappels | undefined;
   if (!r?.actif || !rappelsPossibles()) return;
-  if ((await db.reglages.get(COMPTE))?.valeur === compte) return;
+  if ((await db.reglages.get(COMPTE))?.valeur === compte) return suivreRepas();
   const a = (await abonnement(false))?.toJSON();
   if (!a?.endpoint) return;
   await inscrire(a, r);

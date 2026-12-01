@@ -28,8 +28,8 @@ Deno.serve(async (req) => {
   const champs = "id, user_id, endpoint, p256dh, auth, fuseau, a_l_heure, matin";
   const lire = async (c: string) => { const { data, error } = await base.from("abonnements").select(c); return { abonnes: data as unknown as Ligne[] | null, error }; };
   let { abonnes, error } = await lire(`${champs}, repas, soir`);
-  if (error) ({ abonnes, error } = await lire(`${champs}, repas`));
-  if (error) ({ abonnes, error } = await lire(champs));
+  if (error?.code === "42703") ({ abonnes, error } = await lire(`${champs}, repas`)); // colonne absente, et seulement ça
+  if (error?.code === "42703") ({ abonnes, error } = await lire(champs));
   if (error) return Response.json({ erreur: error.message }, { status: 500 });
   if (!abonnes?.length) return Response.json({ envoyes: 0 });
 
@@ -77,14 +77,21 @@ Deno.serve(async (req) => {
   // Les repas prévus des jours qui viennent, lus seulement quand c'est l'heure du rappel des repas pour quelqu'un.
   // Une erreur ici n'empêche pas les autres rappels (et le rappel des repas part quand même).
   const repas = new Map<string, RepasLu[]>();
-  if (abonnes.some((l) => repasDu({ id: l.id, place: "moi", fuseau: l.fuseau, aLHeure: false, matin: null, repas: l.repas }, now))) {
-    const de = new Date(now.getTime() - 86400_000).toISOString().slice(0, 10), a = new Date(now.getTime() + 9 * 86400_000).toISOString().slice(0, 10);
-    const { data: lus, error: e } = await base.from("elements").select("foyer_id, data")
-      .eq("genre", "repas").eq("supprime", false).in("foyer_id", foyers).gte("data->>jour", de).lte("data->>jour", a).limit(1000);
-    if (e) console.warn("[rappels] repas", e.message);
-    for (const x of lus ?? []) {
-      const d = x.data as RepasLu | null;
-      if (d && typeof d.jour === "string") repas.set(x.foyer_id, [...(repas.get(x.foyer_id) ?? []), d]);
+  // Seulement les foyers dont le rappel tombe maintenant, lus par pages comme les tâches.
+  const foyersRepas = [...new Set(abonnes.filter((l) => repasDu({ id: l.id, place: "moi", fuseau: l.fuseau, aLHeure: false, matin: null, repas: l.repas }, now))
+    .map((l) => parUser.get(l.user_id)?.foyer_id).filter((f): f is string => !!f))];
+  if (foyersRepas.length) {
+    const depuisR = new Date(now.getTime() - 86400_000).toISOString().slice(0, 10), jusquA = new Date(now.getTime() + 9 * 86400_000).toISOString().slice(0, 10);
+    for (let de = 0; ; de += 1000) {
+      const { data: page, error: e } = await base.from("elements").select("foyer_id, data")
+        .eq("genre", "repas").eq("supprime", false).in("foyer_id", foyersRepas).gte("data->>jour", depuisR).lte("data->>jour", jusquA)
+        .order("foyer_id").order("cle").range(de, de + 999);
+      if (e) { console.warn("[rappels] repas", e.message); break; }
+      for (const x of page ?? []) {
+        const d = x.data as RepasLu | null;
+        if (d && typeof d.jour === "string") repas.set(x.foyer_id, [...(repas.get(x.foyer_id) ?? []), d]);
+      }
+      if (!page || page.length < 1000) break;
     }
   }
 

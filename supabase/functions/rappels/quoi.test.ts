@@ -110,7 +110,7 @@ describe("rappels : le point du soir", () => {
     const r = aEnvoyer({ ...a, soir: "20:30" }, [t({ id: "1" }), t({ id: "2", jour: "2026-11-25" }), t({ id: "3", evt: true, heure: "21:00" }), t({ id: "4", qui: "elle" }), t({ id: "5", jour: "2026-11-28" })], a20h30);
     expect(r).toEqual([{ cle: "s|tel1|2026-11-27", titre: "Le point du soir", texte: "2 choses sont encore ouvertes. Tu peux tout remettre à demain d'un geste.", tag: "soir", ouvrir: "aujourdhui/soir" }]);
   });
-  it("tout est fait : il propose la dépense du jour", () => {
+  it("tout est fait : il le dit", () => {
     expect(aEnvoyer({ ...a, soir: "20:30" }, [], a20h30)[0].texte).toBe("Tout est fait pour aujourd'hui.");
   });
   it("éteint (null) ou absent : rien", () => {

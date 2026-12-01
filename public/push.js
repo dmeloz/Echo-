@@ -1,6 +1,7 @@
 // Ajouté au service worker d'Echo : afficher un rappel reçu, et ouvrir Echo quand on le touche.
-// d.ouvrir (« cuisine/semaine ») : l'endroit d'Echo où mène le rappel. Seules des lettres et un « / » passent.
-const endroit = (x) => (typeof x === "string" && /^[a-z]{1,20}(\/[a-z]{1,20})?$/.test(x) ? x : "");
+// d.ouvrir (« cuisine/semaine ») : l'endroit d'Echo où mène le rappel, toujours « module/partie » en lettres
+// (la même forme que dans src/lib/ouverture.ts).
+const endroit = (x) => (typeof x === "string" && /^[a-z]{1,20}\/[a-z]{1,20}$/.test(x) ? x : "");
 self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data.json(); } catch { /* message vide */ }

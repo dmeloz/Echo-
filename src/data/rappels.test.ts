@@ -10,7 +10,7 @@ vi.stubGlobal("window", { PushManager: {}, Notification: {} });
 vi.stubGlobal("navigator", { onLine: true, serviceWorker: { ready: Promise.resolve({ pushManager: { getSubscription: async () => ({ toJSON: () => abonnement }) } }) } });
 
 import { db } from "./db";
-import { rattacherRappels } from "./rappels";
+import { rattacherRappels, suivreRepas } from "./rappels";
 
 beforeEach(async () => { await db.reglages.clear(); etat.appels.length = 0; etat.abonnements.length = 0; });
 
@@ -45,5 +45,50 @@ describe("les rappels après une reconnexion", () => {
     etat.panne = false;
     await rattacherRappels("nouveau-compte");
     expect((await db.reglages.get("rappelsCompte"))?.valeur).toBe("nouveau-compte");
+  });
+});
+
+describe("le jour du rappel des repas suit ce téléphone", () => {
+  const ligne = () => etat.abonnements[0];
+  beforeEach(async () => {
+    etat.abonnements.push({ endpoint: abonnement.endpoint, repas: null });
+    await db.reglages.bulkPut([{ cle: "rappels", valeur: { actif: true, aLHeure: true, matin: "07:30" } }, { cle: "rappelsCompte", valeur: "compte" }]);
+  });
+  it("au démarrage, un téléphone inscrit avant ce rappel pose son dimanche, une seule fois", async () => {
+    await rattacherRappels("compte");
+    expect(ligne().repas).toBe(0);
+    expect(etat.appels).toEqual(["changer:abonnements"]);
+    etat.appels.length = 0;
+    await rattacherRappels("compte");
+    expect(etat.appels).toEqual([]);
+  });
+  it("masquer Cuisine retire le rappel, la rallumer le remet au jour choisi", async () => {
+    await db.reglages.put({ cle: "rappels", valeur: { actif: true, aLHeure: true, matin: "07:30", repas: 5 } });
+    await suivreRepas();
+    expect(ligne().repas).toBe(5);
+    await db.reglages.put({ cle: "modulesMasques", valeur: ["cuisine"] });
+    await suivreRepas();
+    expect(ligne().repas).toBeNull();
+    await db.reglages.put({ cle: "modulesMasques", valeur: [] });
+    await suivreRepas();
+    expect(ligne().repas).toBe(5);
+  });
+  it("Cuisine masquée dès le départ : le serveur garde « aucun », et rien si les rappels sont éteints", async () => {
+    await db.reglages.put({ cle: "modulesMasques", valeur: ["cuisine"] });
+    await suivreRepas();
+    expect(ligne().repas).toBeNull();
+    await db.reglages.put({ cle: "rappels", valeur: { actif: false, aLHeure: true, matin: null } });
+    await db.reglages.put({ cle: "modulesMasques", valeur: [] });
+    etat.appels.length = 0;
+    await suivreRepas();
+    expect(etat.appels).toEqual([]);
+  });
+  it("le serveur en panne : rien n'est noté, ce sera refait au prochain lancement", async () => {
+    etat.panne = true;
+    await suivreRepas();
+    etat.panne = false;
+    expect(await db.reglages.get("rappelsRepas")).toBeUndefined();
+    await suivreRepas();
+    expect(ligne().repas).toBe(0);
   });
 });

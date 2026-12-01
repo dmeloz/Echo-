@@ -15,7 +15,7 @@ import { NOUVEAUTES } from "../lib/echo/nouveautes";
 import { estConnecte, inviter, type Foyer, type Membre } from "../sync/moteur";
 import { MODULES, basculerModule, useModulesActifs } from "../modules/registre";
 import { exporter, importer } from "../data/sauvegarde";
-import { RAPPELS_DEFAUT, SOIR_DEFAUT, jourRepas, reglerRappels, soirDe, type Rappels } from "../data/rappels";
+import { RAPPELS_DEFAUT, SOIR_DEFAUT, jourRepas, reglerRappels, soirDe, suivreRepas, type Rappels } from "../data/rappels";
 import { VERSION, mettreAJour, useMiseAJour } from "../data/miseAJour";
 import type { Manque } from "../lib/echo/outils";
 import { oublier, retenir, type Refus } from "../lib/echo/memoire";
@@ -189,7 +189,7 @@ function SectionModules({ masques }: { masques: string[] }) {
           return (
             <label key={m.id} className="module-ligne">
               <span><b>{m.libelle}</b><small>{m.etat === "bientot" ? "Pas encore construit · " : ""}{m.resume}</small></span>
-              <input type="checkbox" role="switch" className="interrupteur" checked={actif} onChange={() => basculerModule(m.id, masques)} />
+              <input type="checkbox" role="switch" className="interrupteur" checked={actif} onChange={() => basculerModule(m.id, masques).then(() => { if (m.id === "cuisine") suivreRepas().catch(() => {}); })} />
             </label>
           );
         })}

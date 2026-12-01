@@ -8,7 +8,7 @@ const etat = vi.hoisted(() => {
   return etat;
 });
 
-import { finirOuverture, lireOuverture, noterOuverture } from "./ouverture";
+import { DUREE, finirOuverture, lireOuverture, noterOuverture } from "./ouverture";
 
 describe("ouvrir Echo à un endroit depuis une notification", () => {
   afterEach(() => { finirOuverture("cuisine"); });
@@ -25,5 +25,14 @@ describe("ouvrir Echo à un endroit depuis une notification", () => {
     expect(lireOuverture("cuisine")).toBeNull();
     expect(noterOuverture("cuisine/courses")).toBe("cuisine");
     expect(lireOuverture("cuisine")).toBe("courses");
+  });
+  it("une ouverture que personne ne prend s'oublie au bout d'une demi-minute", () => {
+    vi.useFakeTimers();
+    noterOuverture("cuisine/semaine");
+    vi.advanceTimersByTime(DUREE - 1);
+    expect(lireOuverture("cuisine")).toBe("semaine");
+    vi.advanceTimersByTime(2);
+    expect(lireOuverture("cuisine")).toBeNull();
+    vi.useRealTimers();
   });
 });
