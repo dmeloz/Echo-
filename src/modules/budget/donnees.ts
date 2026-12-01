@@ -483,6 +483,56 @@ export function pointDuMois(postes: Poste[], depenses: Depense[], apayer: APayer
   };
 }
 
+/* ---------- La clôture d'une année ---------- */
+
+// L'année du budget va de Janvier à Décembre (du 25 décembre de l'année d'avant au 24 décembre) : Janvier ouvre l'année.
+// La clôture résume les mois de l'année depuis le début du budget, jusqu'à aujourd'hui.
+export interface Cloture {
+  annee: string; mois: string[]; du: string; au: string; fini: boolean;
+  depense: number; cats: Array<{ cat: string; c: number }>;
+  revenu: number; epargne: number; plaisir: number;
+  enveloppes: Array<{ cat: string; nom: string; tenus: number; mois: number }>; // les vraies enveloppes : combien de mois elles ont tenu
+  plusCher: { mois: string; c: number } | null;
+}
+export function clotureAnnee(postes: Poste[], depenses: Depense[], annee: string, today: string, categories: Categorie[] = []): Cloture | null {
+  const debut = debutBudget(postes);
+  if (!debut) return null;
+  const mois = Array.from({ length: 12 }, (_, i) => `${annee}-${z(i + 1)}`).filter((m) => bornes(m).au >= debut && bornes(m).du <= today);
+  if (!mois.length) return null;
+  const cats = new Map<string, number>(), env = new Map<string, { nom: string; tenus: number; mois: number }>();
+  let depense = 0, revenu = 0, epargne = 0, plaisir = 0, finis = 0, plusCher: Cloture["plusCher"] = null;
+  for (const m of mois) {
+    const ds = duMois(depenses, m), c = somme(ds), b = bilan(postes, m), fini = today > bornes(m).au;
+    depense += c; revenu += b.revenu.moi + b.revenu.elle; epargne += b.epargne; plaisir += b.plaisir;
+    for (const d of ds) cats.set(d.cat, (cats.get(d.cat) ?? 0) + d.c);
+    // Un demi 13e salaire mis de côté compte dans ce qui a été mis de côté.
+    for (const p of postes) if (estTreizieme(p) && p.sorte === "perso") epargne += parMois(p, m) ?? 0;
+    if (fini) finis++;
+    if (fini && (!plusCher || c > plusCher.c)) plusCher = { mois: m, c };
+    // Un mois à zéro (budget et dépense) ne compte pas ; un budget passé sous zéro par un dépassement reporté, si (et il n'a pas tenu).
+    if (fini) for (const e of enveloppes(postes, depenses, m, categories)) {
+      if (e.sansBudget || (e.budget === 0 && e.depense === 0)) continue;
+      const x = env.get(e.cat) ?? { nom: e.nom, tenus: 0, mois: 0 };
+      x.mois++; if (e.reste >= 0) x.tenus++;
+      env.set(e.cat, x);
+    }
+  }
+  // Les restes d'enveloppes envoyés à l'épargne (ou un dépassement pris dessus) à la fin des mois de l'année.
+  // Le reste du plaisir envoyé à l'épargne n'est plus « pour le plaisir » : il ne compte qu'une fois.
+  for (const p of postes) for (const [m, f] of Object.entries(p.fins ?? {})) {
+    if (f.choix !== "epargne" || !mois.includes(m)) continue;
+    epargne += f.c;
+    if (f.c > 0 && (p.id === PART_PLAISIR || p.cat === "plaisir")) plaisir -= f.c; // un dépassement pris sur l'épargne ne gonfle pas le plaisir
+  }
+  const au = bornes(mois[mois.length - 1]).au;
+  return {
+    annee, mois, du: bornes(mois[0]).du, au, fini: today > au, depense,
+    cats: [...cats].map(([cat, c]) => ({ cat, c })).sort((x, y) => y.c - x.c),
+    revenu, epargne, plaisir, enveloppes: [...env].map(([cat, x]) => ({ cat, ...x })).sort((x, y) => y.mois - x.mois || x.nom.localeCompare(y.nom)),
+    plusCher: finis > 1 ? plusCher : null,
+  };
+}
+
 /* ---------- Echo prévient : le rythme des enveloppes, la fin du mois, Entre nous ---------- */
 
 // Ce qu'une enveloppe aura dépensé à la fin du mois si le rythme continue. null : trop tôt (moins de 5 jours), mois fini, ou pas de budget.
