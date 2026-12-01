@@ -146,4 +146,9 @@ describe("rappels : la règle anti-doublon suit celle de l'app", () => {
     expect(aEnvoyer(a, l, a7h30, [], [], { poses: [{ qui: "moi", jour: "2026-11-27", code: "R" }] })).toHaveLength(0);
     expect(aEnvoyer({ ...a, place: "elle" }, [{ ...l[0], qui: "elle" }], a7h30, [], [], { poses: [], fixes: ["elle"] })).toHaveLength(0);
   });
+  it("horaires fixes : le week-end aussi (repos calculé), un « Repos » d'iCloud à heure n'est pas compté", () => {
+    const samedi = new Date("2026-11-28T06:30:00Z");
+    const l = [t({ id: "1", titre: "Repos", jour: "2026-11-28", heure: "08:00", evt: true, ical: ic, qui: "elle" })];
+    expect(aEnvoyer({ ...a, place: "elle" }, l, samedi, [], [], { poses: [], fixes: ["elle"] })).toHaveLength(0);
+  });
 });

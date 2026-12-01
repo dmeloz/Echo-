@@ -59,11 +59,17 @@ async function inscrire(a: PushSubscriptionJSON, r: Rappels) {
   };
   const repas = await repasVoulu(r);
   const ecrire = async (x: object) => (await (await serveur()).from("abonnements").upsert(x, { onConflict: "endpoint" })).error;
-  let error = await ecrire({ ...ligne, repas, soir: soirDe(r) });
-  // Un serveur qui ne connaît pas encore le point du soir ou le rappel des repas (colonne absente, et seulement ça) : les autres rappels s'inscrivent quand même.
-  if (error && colonneSoirAbsente(error)) error = await ecrire({ ...ligne, repas });
-  if (error && colonneAbsente(error)) error = await ecrire(ligne);
-  else if (!error) await db.reglages.put({ cle: REPAS, valeur: repas });
+  // Un serveur qui ne connaît pas encore le point du soir ou le rappel des repas : on retire seulement la colonne que l'erreur nomme,
+  // et les autres rappels s'inscrivent quand même (deux essais de plus au plus).
+  const x: Record<string, unknown> = { ...ligne, repas, soir: soirDe(r) };
+  let error = await ecrire(x);
+  for (let i = 0; error && i < 2; i++) {
+    if (colonneSoirAbsente(error) && "soir" in x) delete x.soir;
+    else if (colonneAbsente(error) && "repas" in x) delete x.repas;
+    else break;
+    error = await ecrire(x);
+  }
+  if (!error && "repas" in x) await db.reglages.put({ cle: REPAS, valeur: repas });
   if (error) throw error;
 }
 

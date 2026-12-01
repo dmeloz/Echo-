@@ -18,7 +18,8 @@ export function LigneDuTemps({ aHeure, travail, trajets = [], nowMin, onOuvrir }
   const tous = [...aHeure.map((t) => minutes(t.heure)), ...plages.flat().map(minutes), ...trajets.flat(), nowMin];
   const debut = Math.min(6 * 60, Math.floor(Math.min(...tous) / 60) * 60), fin = Math.max(23 * 60, Math.ceil(Math.max(...aHeure.map((t) => minutes(t.fin || t.heure)), ...plages.flat().map(minutes), ...trajets.flat()) / 60) * 60);
   const pos = (m: number) => `${((Math.min(fin, Math.max(debut, m)) - debut) / (fin - debut)) * 100}%`;
-  // Deux points trop proches pour deux doigts (moins de 44 px sur une frise d'environ 340 px) n'en font qu'un : il ouvre le premier.
+  // Deux points trop proches pour deux doigts (moins de 44 px sur une frise d'environ 340 px) n'en font qu'un : il ouvre le premier,
+  // et les suivants restent dans la liste de la journée (le point le dit).
   const seuil = ((fin - debut) * 44) / 340;
   const groupes: Tache[][] = [];
   for (const t of [...aHeure].sort((x, y) => minutes(x.heure) - minutes(y.heure))) {
@@ -34,7 +35,7 @@ export function LigneDuTemps({ aHeure, travail, trajets = [], nowMin, onOuvrir }
         <span className="fr-maintenant" style={{ left: pos(nowMin) }} aria-hidden="true" />
         {groupes.map((g) => (
           <button key={g[0].id} type="button" className={`fr-point${g.some((t) => t.evt) ? " evt" : ""}${g.every((t) => minutes(t.fin || t.heure) < nowMin) ? " passe" : ""}${g.length > 1 ? " groupe" : ""}`} style={{ left: pos(minutes(g[0].heure)) }}
-            aria-label={g.map((t) => `${t.titre}, ${heureFr(t.heure)}`).join(" ; ")} onClick={() => onOuvrir(g[0])} />
+            aria-label={`${g[0].titre}, ${heureFr(g[0].heure)}${g.length > 1 ? ` (et ${g.length - 1} autre${g.length > 2 ? "s" : ""} juste après, dans la liste)` : ""}`} onClick={() => onOuvrir(g[0])} />
         ))}
       </div>
       <div className="fr-reperes" aria-hidden="true">

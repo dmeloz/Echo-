@@ -49,13 +49,13 @@ const francs = (c: number) => `${Math.floor(c / 100)}.${String(c % 100).padStart
 // 1. un événement iCloud « Travail », « Travail — C5 » ou « Repos » d'un jour qui a un horaire n'est pas compté ;
 // 2. un « Repos » ou « Congé » d'iCloud d'une journée entière n'est pas une chose à faire, sauf si un horaire saisi à la main
 //    dit qu'on travaille ce jour-là (les deux se contredisent : la ligne reste).
-// Une personne aux horaires fixes (calculés, pas saisis) a un horaire du lundi au vendredi.
+// Une personne aux horaires fixes (calculés, pas saisis) a un horaire tous les jours, comme completer (lib/fixes.ts) :
+// travail en semaine, repos le week-end.
 const TRAVAIL = new Set(["C1", "C2", "C3", "C4", "C5", "C6", "FIX"]); // les codes de travail de lib/horaires.ts
 const nomSimple = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-const enSemaine = (jour: string) => { const j = new Date(jour + "T12:00:00Z").getUTCDay(); return j >= 1 && j <= 5; };
 export function sansDoublons(taches: TacheLue[], h: HorairesLus = { poses: [] }): TacheLue[] {
   const poses = new Map(h.poses.map((x) => [x.qui + "|" + x.jour, x.code ?? ""]));
-  const aHoraire = (qui: string, jour: string) => poses.has(qui + "|" + jour) || (!!h.fixes?.includes(qui) && enSemaine(jour));
+  const aHoraire = (qui: string, jour: string) => poses.has(qui + "|" + jour) || !!h.fixes?.includes(qui);
   return taches.filter((t) => {
     if (!t.evt || !t.ical) return true;
     const n = nomSimple(t.titre);
