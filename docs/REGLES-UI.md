@@ -1,7 +1,7 @@
 # Les règles d'interface d'Echo
 
 Reprises du document « Les axes UI/UX de Kora », sans ses couleurs : Echo garde son thème clair **Givre lagon**.
-Le **bleu** (`--accent`, #2f6bff) joue le rôle que le laiton joue dans Kora : *la chose de maintenant*.
+Le **bleu** (`--accent`, #2c66f8 ; #2f6bff jusqu'au 1/12, trop pâle sous un texte blanc : 4,49) joue le rôle que le laiton joue dans Kora : *la chose de maintenant*.
 
 Ce fichier fait foi pour toute nouvelle page et pour chaque module. Les mesures vivent à un seul endroit : le haut de `src/styles.css` (jetons).
 
@@ -112,7 +112,7 @@ Aussi : rien sous 13 px (sauf une initiale dans une pastille, marquée « except
 2. **Ce fichier de règles** est relu avant chaque nouveau module.
 3. **Vérification automatique avant chaque version** : `npm run verifier` (rien sous 13 px, pas d'emoji), lancée par la mise en ligne avec les tests.
    Puis `npm run accessibilite` (après le build) : axe-core lit 8 écrans dans un iPhone simulé (WCAG 2.2 AA + bonnes pratiques). Une faute bloque la mise en ligne ; captures et détail dans `essais/accessibilite/`. Une règle ne s'écarte qu'avec sa raison écrite dans `ECARTEES` du script.
-   Un mot bleu sur le fond prend `var(--accent-texte)` (contraste AA), jamais `var(--bleu)` : #2f6bff reste pour les boutons pleins, les icônes et les bords.
+   Un mot bleu sur le fond prend `var(--accent-texte)` (contraste AA), jamais `var(--bleu)` : #2c66f8 reste pour les boutons pleins (blanc dessus = 4,8), les icônes et les bords.
 4. **Corbeille de 30 jours** (Réglages → Données et app) : ce qu'on efface reste récupérable, avec qui l'a effacé et quand, sur chaque téléphone.
 5. **Le guide** ne se remontre que si l'allure de l'app change vraiment.
 6. **Chaque module** suit `docs/MODULES.md` et ces règles.

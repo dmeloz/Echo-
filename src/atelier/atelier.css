@@ -1,7 +1,7 @@
 /* L'atelier de design. Mise en page : l'app dans un téléphone à gauche, le panneau de réglages à droite ;
    sur un téléphone, l'app prend tout l'écran et le panneau monte du bas. Mêmes couleurs que l'app (Givre lagon). */
 :root {
-  --fond: #f2f6f8; --bleu: #2f6bff; --bleu-pale: #e4ecff; --turquoise: #12a594; --encre: #12283a; --discret: #5a6b7a;
+  --fond: #f2f6f8; --bleu: #2c66f8; --bleu-pale: #e4ecff; --turquoise: #12a594; --encre: #12283a; --discret: #5a6b7a;
   --trait: rgb(18 40 58 / .1); --verre: rgb(255 255 255 / .72); --bord: rgb(255 255 255 / .95); --ombre: rgb(20 70 110 / .12);
   --douce: cubic-bezier(.32, .72, 0, 1);
   --police: "Figtree Variable", "Figtree", -apple-system, system-ui, sans-serif;

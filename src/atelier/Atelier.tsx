@@ -140,8 +140,8 @@ export function Atelier() {
     const direct = d.createElement("style"); direct.id = "atelier-direct"; direct.textContent = vif.current.avant ? "" : cssDe(vif.current.etat, true);
     const outil = d.createElement("style"); outil.id = "atelier-outil";
     outil.textContent = `.atelier-boite{position:fixed;z-index:2147483647;pointer-events:none;display:none;border-radius:6px}
-#atelier-choix{border:2px solid #2f6bff;box-shadow:0 0 0 4px rgb(47 107 255 / .18)}
-#atelier-survol{border:1.5px dashed rgb(47 107 255 / .7)}
+#atelier-choix{border:2px solid #2c66f8;box-shadow:0 0 0 4px rgb(44 102 248 / .18)}
+#atelier-survol{border:1.5px dashed rgb(44 102 248 / .7)}
 html.atelier-choisir, html.atelier-choisir *{cursor:crosshair !important}`;
     d.head.append(direct, outil);
     for (const id of ["atelier-survol", "atelier-choix"]) { const b = d.createElement("div"); b.id = id; b.className = "atelier-boite"; d.body.append(b); }
@@ -286,7 +286,7 @@ html.atelier-choisir, html.atelier-choisir *{cursor:crosshair !important}`;
               <div className="pastilles">
                 {TEINTES.map((t) => {
                   const active = (etat.jetons["--bleu"] ?? "") === t.hex;
-                  return <button key={t.nom} className="pastille" aria-pressed={active} aria-label={t.nom} title={t.nom} style={{ background: t.hex || "#2f6bff" }}
+                  return <button key={t.nom} className="pastille" aria-pressed={active} aria-label={t.nom} title={t.nom} style={{ background: t.hex || "#2c66f8" }}
                     onClick={() => poserJetons({ "--bleu": t.hex || null, "--bleu-pale": t.hex ? `color-mix(in srgb, ${t.hex} 13%, #fff)` : null })}>{active && <Check size={18} />}</button>;
                 })}
               </div>

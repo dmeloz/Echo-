@@ -116,20 +116,20 @@ function Sommaire({ taches, noms, masques, proprio, onOuvrir }: { taches: Tache[
   const affiches = MODULES.filter((m) => !masques.includes(m.id)).length;
   const nb = taches.length;
 
-  const lignes: Array<{ id: Theme; Icone: typeof Users; etat: string; turquoise?: boolean }> = [
+  const lignes: Array<{ id: Theme; Icone: typeof Users; etat: string }> = [
     { id: "foyer", Icone: Users, etat: !foyer ? "Seulement sur ce téléphone" : membres.length > 1 ? membres.map((m) => m.prenom).join(" et ") : `Invite ${lautre}` },
-    { id: "echo", Icone: Sparkles, turquoise: true, etat: !assistant ? "Éteint · l'app comprend seule" : codeEcho || foyer ? "Regarde, prépare, te demande" : "Relie le foyer ou mets le code" },
+    { id: "echo", Icone: Sparkles, etat: !assistant ? "Éteint · l'app comprend seule" : codeEcho || foyer ? "Regarde, prépare, te demande" : "Relie le foyer ou mets le code" },
     { id: "notifications", Icone: Bell, etat: !foyer || !r.actif ? "Éteintes sur ce téléphone" : r.matin ? `Allumées · résumé à ${r.matin.replace(":", " h ")}` : "Allumées" },
-    { id: "agenda", Icone: Calendar, turquoise: true, etat: icloud ? "Relié à iCloud" : "iCloud pas relié" },
+    { id: "agenda", Icone: Calendar, etat: icloud ? "Relié à iCloud" : "iCloud pas relié" },
     { id: "modules", Icone: LayoutGrid, etat: `${affiches} affiché${affiches > 1 ? "s" : ""} sur ${MODULES.length}` },
-    { id: "app", Icone: HardDrive, turquoise: true, etat: `${nb} tâche${nb > 1 ? "s" : ""} · sauvegarde, guide, version` },
+    { id: "app", Icone: HardDrive, etat: `${nb} tâche${nb > 1 ? "s" : ""} · sauvegarde, guide, version` },
   ];
   return (
     <>
       <nav className="g sommaire" aria-label="Réglages">
-        {lignes.map(({ id, Icone, etat, turquoise }) => (
+        {lignes.map(({ id, Icone, etat }) => (
           <button key={id} type="button" className="sommaire-ligne" onClick={() => onOuvrir(id)}>
-            <span className={`sommaire-ico${turquoise ? " t" : ""}`}><Icone size={19} strokeWidth={2} /></span>
+            <span className="sommaire-ico"><Icone size={19} strokeWidth={2} /></span>
             <span className="sommaire-txt"><b>{TITRES[id]}</b><small>{etat}</small></span>
             <ChevronRight size={18} strokeWidth={2} className="sommaire-chev" />
           </button>
@@ -139,11 +139,11 @@ function Sommaire({ taches, noms, masques, proprio, onOuvrir }: { taches: Tache[
       {avecReglages(masques).length > 0 && <>
         <span className="lab sommaire-groupe" id="lab-reglages-modules">Modules</span>
         <nav className="g sommaire" aria-labelledby="lab-reglages-modules">
-          {avecReglages(masques).map((m, i) => {
+          {avecReglages(masques).map((m) => {
             const Icone = ICONE_MODULE[m.id] ?? SlidersHorizontal;
             return (
               <button key={m.id} type="button" className="sommaire-ligne" onClick={() => onOuvrir(m.id)}>
-                <span className={`sommaire-ico${i % 2 ? " t" : ""}`}><Icone size={19} strokeWidth={2} /></span>
+                <span className="sommaire-ico"><Icone size={19} strokeWidth={2} /></span>
                 <span className="sommaire-txt"><b>{m.libelle}</b><small>{m.resume}</small></span>
                 <ChevronRight size={18} strokeWidth={2} className="sommaire-chev" />
               </button>
