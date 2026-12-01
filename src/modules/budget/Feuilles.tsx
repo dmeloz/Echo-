@@ -58,7 +58,7 @@ type Quand = "ce-mois" | "suivant" | "une-fois";
 export function FeuilleChanger({ poste, postes, mois, noms, proprio, onFermer }: { poste: Poste; postes: Poste[]; mois: string; noms: Noms; proprio: Personne; onFermer: () => void }) {
   const part = poste.sorte === "part";
   const actuel = valeurDe(poste, mois) ?? 0;
-  const [texte, setTexte] = useState(actuel ? (part ? String(actuel) : chf(actuel).replace(/ /g, "")) : "");
+  const [texte, setTexte] = useState(actuel ? (part ? String(actuel) : chf(actuel).replace(/\s/g, "")) : "");
   const [quand, setQuand] = useState<Quand>("ce-mois");
   const [sur, setSur] = useState(false);
   const lu = part ? (/^\d{1,3}$/.test(texte.trim()) && Number(texte) <= 100 ? Number(texte) : null) : lireMontant(texte);

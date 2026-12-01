@@ -483,6 +483,32 @@ export function pointDuMois(postes: Poste[], depenses: Depense[], apayer: APayer
   };
 }
 
+/* ---------- Ce qu'on peut encore dépenser par jour ---------- */
+
+// Le reste d'une enveloppe divisé par les jours qui restent (aujourd'hui compris), au franc en dessous.
+// null : rien à diviser (dépassée, vide, dernier jour, ou moins d'un franc par jour : on dit alors ce qui reste).
+export function parJour(e: Enveloppe, restants: number): number | null {
+  if (e.sansBudget || e.reste <= 0 || restants < 2) return null;
+  const c = Math.floor(e.reste / restants / 100) * 100;
+  return c > 0 ? c : null;
+}
+// La phrase du haut du mois en cours : « Courses : 16 par jour, Plaisir : 8 par jour, jusqu'au 24 décembre ».
+// Les Courses d'abord, puis le Plaisir, puis les autres enveloppes ; deux au plus. Une enveloppe dépassée le dit.
+export interface ParJour { cat: string; nom: string; c: number | null; reste: number }
+export function parJourDuMois(postes: Poste[], depenses: Depense[], mois: string, today: string, categories: Categorie[] = []): { lignes: ParJour[]; au: string } | null {
+  const { du, au } = bornes(mois);
+  if (today < du || today > au) return null;
+  const { restants } = avancee(mois, today);
+  const ordre = (cat: string) => (cat === "courses" ? 0 : cat === "plaisir" ? 1 : 2);
+  // Une enveloppe passée sous zéro par un dépassement reporté reste là : c'est quand elle va mal qu'on doit la voir.
+  // Pas les enveloppes à l'année (Vacances : ce n'est pas un budget de tous les jours) ni celles encore à remplir.
+  const auQuotidien = (cat: string) => { const p = porteur(postes, cat, mois); return !p || (p.rythme !== "an" && !aRemplir(p, mois)); };
+  const lignes = enveloppes(postes, depenses, mois, categories).filter((e) => !e.sansBudget && (e.budget > 0 || e.reste < 0) && auQuotidien(e.cat))
+    .sort((a, b) => ordre(a.cat) - ordre(b.cat) || b.budget - a.budget).slice(0, 2)
+    .map((e) => ({ cat: e.cat, nom: e.nom, c: parJour(e, restants), reste: e.reste }));
+  return lignes.length ? { lignes, au } : null;
+}
+
 /* ---------- La clôture d'une année ---------- */
 
 // L'année du budget va de Janvier à Décembre (du 25 décembre de l'année d'avant au 24 décembre) : Janvier ouvre l'année.
@@ -622,11 +648,15 @@ const MAX = 100_000_000; // un million de francs : au-delà, ce n'est pas un mon
 export const ecrire = (p: Pick<Poste, "sorte">, c: number) => (p.sorte === "part" ? `${c} %` : chf(c));
 
 // 200000 → « 2 000 », 983 → « 9.83 » (les centimes seulement quand il y en a).
+// Une seule façon d'écrire un montant : l'espace des milliers partout (une espace insécable normale : la fine se voyait à peine,
+// « 3300 »), le point avant les centimes. chf : le montant exact, pour le détail (les centimes seulement s'il y en a).
+// chfRond : les francs ronds, pour les grands chiffres (« Il te reste », le commun, les totaux).
 export function chf(c: number): string {
   const n = Math.abs(Math.round(c)), francs = Math.floor(n / 100), cts = n % 100;
-  const milliers = String(francs).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
-  return (c < 0 ? "−" : "") + milliers + (cts ? "." + z(cts) : "");
+  const milliers = String(francs).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
+  return (c < 0 && n > 0 ? "−" : "") + milliers + (cts ? "." + z(cts) : "");
 }
+export const chfRond = (c: number) => chf(Math.sign(c) * Math.round(Math.abs(c) / 100) * 100); // .5 s'arrondit pareil des deux côtés
 // « 32.50 », « 32,5 », « 1'870 », « 2 000 » → des centimes. null si ce n'est pas un montant.
 export function lireMontant(texte: string): number | null {
   const t = texte.replace(/[\s'’  ]/g, "").replace(",", ".").replace(/(chf|fr\.?|francs?)$/i, "");
