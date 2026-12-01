@@ -1,14 +1,16 @@
 // L'heure de départ : combien de temps pour aller d'une adresse à une autre, et quand partir pour arriver à l'heure.
 // POST { de, a, jour: AAAA-MM-JJ, arrivee: HH:MM, mode: "moto" | "transports" } → { depart, minutes, mode, ... }.
-// Le calcul est dans ../_shared/trajet-calcul.ts. Services gratuits, sans clé : Nominatim (adresses), OSRM (route),
-// transport.opendata.ch (CFF). Qui peut l'appeler : comme l'IA (../_shared/garde.ts), avec ses appels comptés.
+// Le calcul est dans ../_shared/trajet-calcul.ts. Services gratuits, sans clé : Photon puis geo.admin.ch (adresses),
+// OSRM puis Valhalla (route), transport.opendata.ch (CFF). Si un service refuse ou se tait, on passe au suivant.
+// (Nominatim refusait le serveur d'Echo : 403 à chaque demande, le 30/11.)
+// Qui peut l'appeler : comme l'IA (../_shared/garde.ts), avec ses appels comptés.
 import { garder } from "../_shared/garde.ts";
-import { departMoto, departTransports, lireLieu, lireRoute, urlCorrespondances, urlLieu, urlRoute, type Point } from "../_shared/trajet-calcul.ts";
+import { departMoto, departTransports, lireLieu, lireRoute, urlCorrespondances, urlRoute, urlRouteValhalla, urlsLieu, type Point } from "../_shared/trajet-calcul.ts";
 
 const ORIGINES = ["https://dmeloz.github.io", "http://localhost:5173", "http://localhost:4173"];
 const JOUR = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const HEURE = /^([01]\d|2[0-3]):[0-5]\d$/;
-// Nominatim demande un nom d'app (pas de données de la personne).
+// Un nom d'app, comme les services le demandent (pas de données de la personne).
 const ENTETES = { "User-Agent": "Echo-foyer/1.0 (app de foyer)", "Accept-Language": "fr" };
 
 function cors(origine: string | null) {
@@ -24,16 +26,33 @@ const repondre = (corps: unknown, statut: number, origine: string | null) =>
 const court = (s: unknown) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, 200) : "");
 
 async function lireJson(url: string) {
-  const r = await fetch(url, { headers: ENTETES, signal: AbortSignal.timeout(8000) });
+  const r = await fetch(url, { headers: ENTETES, signal: AbortSignal.timeout(5000) });
   if (!r.ok) throw new Error(`${new URL(url).host} ${r.status}`);
   return r.json();
+}
+// Le premier service qui répond par un résultat l'emporte, sinon le suivant. Si tous ont échoué, l'erreur remonte (502) ;
+// s'ils ont tous répondu sans rien trouver : null (404, « écris l'adresse avec la rue et la ville »).
+async function premier<T>(urls: string[], lire: (r: unknown) => T | null): Promise<T | null> {
+  let erreur: unknown = null, reponse = false;
+  for (const url of urls) {
+    try {
+      const x = lire(await lireJson(url));
+      reponse = true;
+      if (x !== null) return x;
+    } catch (e) {
+      erreur = e;
+      console.error("[trajet]", e instanceof Error ? e.message : e);
+    }
+  }
+  if (!reponse && erreur) throw erreur;
+  return null;
 }
 // Les adresses reviennent souvent (la maison, le travail) : gardées le temps que la fonction reste chaude.
 const lieux = new Map<string, Point>();
 async function lieu(q: string) {
   const k = q.toLowerCase();
   if (lieux.has(k)) return lieux.get(k)!;
-  const p = lireLieu(await lireJson(urlLieu(q)));
+  const p = await premier(urlsLieu(q), lireLieu);
   if (p) {
     if (lieux.size >= 100) lieux.delete(lieux.keys().next().value!);
     lieux.set(k, p);
@@ -57,11 +76,9 @@ Deno.serve(async (req) => {
       const r = departTransports(await lireJson(urlCorrespondances(de, a, d.jour, d.arrivee)), d.jour, d.arrivee);
       return r ? repondre({ mode, ...r }, 200, origine) : repondre({ erreur: "introuvable" }, 404, origine);
     }
-    // L'une après l'autre : le service d'adresses n'accepte qu'une demande à la fois.
-    const p1 = await lieu(de);
-    const p2 = await lieu(a);
+    const [p1, p2] = await Promise.all([lieu(de), lieu(a)]);
     if (!p1 || !p2) return repondre({ erreur: "adresse" }, 404, origine);
-    const s = lireRoute(await lireJson(urlRoute(p1, p2)));
+    const s = await premier([urlRoute(p1, p2), urlRouteValhalla(p1, p2)], lireRoute);
     if (!s) return repondre({ erreur: "introuvable" }, 404, origine);
     return repondre({ mode, ...departMoto(d.arrivee, s) }, 200, origine);
   } catch (e) {

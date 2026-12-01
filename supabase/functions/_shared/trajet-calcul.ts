@@ -1,31 +1,42 @@
 // L'heure de départ, sans réseau : les adresses des services, la lecture de leurs réponses et le calcul.
 // Lu par la fonction serveur « trajet » et par les tests de l'app (aucun import ici).
 //
-// Moto : le temps de route en voiture (OSRM, gratuit, sans trafic en direct) + 10 % + une marge fixe (casque, parking).
+// Moto : le temps de route en voiture (OSRM, sinon Valhalla ; gratuits, sans trafic en direct) + 10 % + une marge fixe (casque, parking).
 // Transports (s'il neige) : les horaires CFF (transport.opendata.ch), la dernière correspondance qui arrive à temps.
+// Les adresses : Photon (OpenStreetMap), sinon la recherche de la Confédération (geo.admin.ch).
 
 export type Mode = "moto" | "transports";
 export const MARGE_MOTO = 10; // minutes : s'équiper, se garer, marcher jusqu'à la porte
 export const MARGE_TRANSPORTS = 5; // minutes : arriver à l'arrêt
 
-export const urlLieu = (q: string) =>
-  `https://nominatim.openstreetmap.org/search?${new URLSearchParams({ q, format: "json", limit: "1", countrycodes: "ch" })}`;
+const SUISSE = "5.95,45.81,10.50,47.81"; // ouest, sud, est, nord
+const urlPhoton = (q: string) => `https://photon.komoot.io/api/?${new URLSearchParams({ q, limit: "1", lang: "fr", bbox: SUISSE })}`;
+const urlGeoAdmin = (q: string) =>
+  `https://api3.geo.admin.ch/rest/services/api/SearchServer?${new URLSearchParams({ searchText: q, type: "locations", sr: "4326", limit: "1" })}`;
+// Photon d'abord : il trouve aussi bien une adresse qu'un nom (« Hôtel de Ville, Lausanne »). geo.admin.ch ensuite, s'il se tait
+// ou refuse : bon pour une adresse avec le code postal ou une commune, mais il devine large pour un nom (une rue au hasard).
+export const urlsLieu = (q: string) => [urlPhoton(q), urlGeoAdmin(q)];
 export const urlRoute = (de: Point, a: Point) =>
   `https://router.project-osrm.org/route/v1/driving/${de.lon},${de.lat};${a.lon},${a.lat}?overview=false`;
+export const urlRouteValhalla = (de: Point, a: Point) =>
+  `https://valhalla1.openstreetmap.de/route?json=${encodeURIComponent(JSON.stringify({ locations: [de, a].map(({ lat, lon }) => ({ lat, lon })), costing: "motorcycle", directions_type: "none" }))}`;
 export const urlCorrespondances = (de: string, a: string, jour: string, heure: string) =>
   `https://transport.opendata.ch/v1/connections?${new URLSearchParams({ from: de, to: a, date: jour, time: heure, isArrivalTime: "1", limit: "4" })}`;
 
 export interface Point { lat: number; lon: number }
+// Une réponse de geo.admin.ch ({ results: [{ attrs: { lat, lon } }] }) ou de Photon ({ features: [{ geometry: { coordinates: [lon, lat] } }] }).
 // deno-lint-ignore no-explicit-any
 export function lireLieu(r: any): Point | null {
-  const p = Array.isArray(r) ? r[0] : null;
-  const lat = Number(p?.lat), lon = Number(p?.lon);
-  return Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
+  const f = r?.features?.[0];
+  const [lon, lat] = f ? [Number(f.geometry?.coordinates?.[0]), Number(f.geometry?.coordinates?.[1])] : [Number(r?.results?.[0]?.attrs?.lon), Number(r?.results?.[0]?.attrs?.lat)];
+  // En Suisse ou tout près (la frontière) : un lieu ailleurs serait une erreur de nom.
+  return Number.isFinite(lat) && Number.isFinite(lon) && lat > 45.5 && lat < 48.1 && lon > 5.6 && lon < 10.8 ? { lat, lon } : null;
 }
+// OSRM ({ code: "Ok", routes: [{ duration }] }) ou Valhalla ({ trip: { status: 0, summary: { time } } }), en secondes.
 // deno-lint-ignore no-explicit-any
 export function lireRoute(r: any): number | null {
-  const s = Number(r?.routes?.[0]?.duration);
-  return r?.code === "Ok" && Number.isFinite(s) && s > 0 ? s : null;
+  const s = r?.trip ? (r.trip.status === 0 ? Number(r.trip.summary?.time) : NaN) : r?.code === "Ok" ? Number(r?.routes?.[0]?.duration) : NaN;
+  return Number.isFinite(s) && s > 0 ? s : null;
 }
 
 const versMin = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
