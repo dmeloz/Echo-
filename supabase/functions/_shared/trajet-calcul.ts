@@ -1,7 +1,7 @@
 // L'heure de départ, sans réseau : les adresses des services, la lecture de leurs réponses et le calcul.
 // Lu par la fonction serveur « trajet » et par les tests de l'app (aucun import ici).
 //
-// Moto : le temps de route en voiture (OSRM, sinon Valhalla ; gratuits, sans trafic en direct) + 10 % + une marge fixe (casque, parking).
+// Moto : le temps de route en voiture (OSRM, sinon Valhalla en secours ; gratuits, sans trafic en direct) + 10 % + une marge fixe (casque, parking).
 // Transports (s'il neige) : les horaires CFF (transport.opendata.ch), la dernière correspondance qui arrive à temps.
 // Les adresses : Photon (OpenStreetMap), sinon la recherche de la Confédération (geo.admin.ch).
 
@@ -13,13 +13,13 @@ const SUISSE = "5.95,45.81,10.50,47.81"; // ouest, sud, est, nord
 const urlPhoton = (q: string) => `https://photon.komoot.io/api/?${new URLSearchParams({ q, limit: "1", lang: "fr", bbox: SUISSE })}`;
 const urlGeoAdmin = (q: string) =>
   `https://api3.geo.admin.ch/rest/services/api/SearchServer?${new URLSearchParams({ searchText: q, type: "locations", sr: "4326", limit: "1" })}`;
-// Photon d'abord : il trouve aussi bien une adresse qu'un nom (« Hôtel de Ville, Lausanne »). geo.admin.ch ensuite, s'il se tait
-// ou refuse : bon pour une adresse avec le code postal ou une commune, mais il devine large pour un nom (une rue au hasard).
+// Photon d'abord : il trouve aussi bien une adresse qu'un nom (« Hôtel de Ville, Lausanne »). geo.admin.ch en secours, seulement
+// si Photon refuse ou se tait : bon pour une adresse avec le code postal ou une commune, mais il devine large pour un nom.
 export const urlsLieu = (q: string) => [urlPhoton(q), urlGeoAdmin(q)];
 export const urlRoute = (de: Point, a: Point) =>
   `https://router.project-osrm.org/route/v1/driving/${de.lon},${de.lat};${a.lon},${a.lat}?overview=false`;
 export const urlRouteValhalla = (de: Point, a: Point) =>
-  `https://valhalla1.openstreetmap.de/route?json=${encodeURIComponent(JSON.stringify({ locations: [de, a].map(({ lat, lon }) => ({ lat, lon })), costing: "motorcycle", directions_type: "none" }))}`;
+  `https://valhalla1.openstreetmap.de/route?json=${encodeURIComponent(JSON.stringify({ locations: [de, a].map(({ lat, lon }) => ({ lat, lon })), costing: "auto", directions_type: "none" }))}`;
 export const urlCorrespondances = (de: string, a: string, jour: string, heure: string) =>
   `https://transport.opendata.ch/v1/connections?${new URLSearchParams({ from: de, to: a, date: jour, time: heure, isArrivalTime: "1", limit: "4" })}`;
 

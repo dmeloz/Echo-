@@ -8,7 +8,7 @@ describe("l'heure de départ", () => {
     expect(departMoto("00:10", 15 * 60).depart).toBe("23:40");
   });
   it("lit les réponses des services, et refuse ce qui ne va pas", () => {
-    // geo.admin.ch, puis Photon (longitude d'abord).
+    // Les deux formes de réponse : geo.admin.ch, et Photon (longitude d'abord).
     expect(lireLieu({ results: [{ attrs: { lat: 46.5166, lon: 6.6373, label: "Avenue de la Gare 1" } }] })).toEqual({ lat: 46.5166, lon: 6.6373 });
     expect(lireLieu({ features: [{ geometry: { type: "Point", coordinates: [6.6327, 46.5217] } }] })).toEqual({ lat: 46.5217, lon: 6.6327 });
     expect(lireLieu({ results: [] })).toBeNull();
@@ -18,12 +18,12 @@ describe("l'heure de départ", () => {
     expect(lireLieu({ features: [{ geometry: { coordinates: [-73.98, 40.75] } }] })).toBeNull();
     expect(lireRoute({ code: "Ok", routes: [{ duration: 900 }] })).toBe(900);
     expect(lireRoute({ code: "NoRoute" })).toBeNull();
-    // Valhalla, le second service de route.
+    // Valhalla, le service de route de secours.
     expect(lireRoute({ trip: { status: 0, summary: { time: 840.5 } } })).toBe(840.5);
     expect(lireRoute({ trip: { status: 442, summary: { time: 10 } } })).toBeNull();
     expect(lireRoute({ error_code: 171 })).toBeNull();
   });
-  it("cherche le lieu chez Photon, puis chez geo.admin.ch", () => {
+  it("cherche le lieu chez Photon, et chez geo.admin.ch en secours", () => {
     const u = urlsLieu("Hôtel de Ville, Lausanne").map((x) => new URL(x));
     expect(u.map((x) => x.host)).toEqual(["photon.komoot.io", "api3.geo.admin.ch"]);
     expect(u[0].searchParams.get("q")).toBe("Hôtel de Ville, Lausanne");
