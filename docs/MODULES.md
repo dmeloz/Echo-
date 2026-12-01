@@ -271,3 +271,11 @@ Demande de Dany après l'essai de Sarah : tout ce qui se modifie se touche, sans
 - **En haut du mois en cours** (`parJourDuMois`, `parJour`) : « Courses : 16 par jour · Plaisir : 8 par jour, jusqu'au 24 décembre ». Les Courses d'abord, puis le Plaisir, puis les autres enveloppes avec un budget ; deux au plus. Une enveloppe dépassée (même sous zéro par un report) dit « dépassé de … » ; moins d'un franc par jour ou le dernier jour, elle dit ce qui reste. Le même calcul (`parJour`) sert sous chaque enveloppe.
 - **Une seule forme pour les montants** : `chf` écrit le montant exact (centimes seulement s'il y en a) avec une espace insécable normale pour les milliers (l'espace fine se voyait à peine : « 3300 ») ; `chfRond` donne les francs ronds. Les grands chiffres (`Chf grand`) sont en francs ronds, sauf Entre nous (`exact` : c'est ce qu'on vire). Le détail garde les centimes.
 
+## Budget · des graphiques lisibles (2026-12-01, UI UX Pro Max, partie graphiques)
+
+- **Le bon type** : chaque barre d'enveloppe est une barre de progression (dépensé sur budget) ; « le reste du commun » et « les charges par compte » sont des barres à 100 % en deux parts ; la mosaïque des charges est une carte proportionnelle (la taille suit le poids). Pas de camembert (deux parts se lisent mieux en barre), pas de bibliothèque : du CSS.
+- **Pas la couleur seule** : la 2e part d'une barre est rayée et son point de légende est carré (plaisir, compte facture) ; une enveloppe dépassée est rayée en plus d'être rouge, et le texte le dit.
+- **Libellés** : la légende redit chaque part en mots, en % et en francs, juste sous la barre.
+- **Contraste** : les tracés sont en turquoise foncé (`--turquoise-texte`, 4,5:1) au lieu du turquoise clair (2,8:1 sur le fond).
+- **VoiceOver** : chaque barre en deux parts a une phrase (« Le reste du commun se partage : 75 % à l'épargne… ») ; la barre d'une enveloppe est cachée (son texte dit déjà tout) ; chaque bulle des charges se lit en une phrase (nom, montant, compte, part des charges).
+

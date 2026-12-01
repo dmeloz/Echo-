@@ -57,7 +57,8 @@ function CarteEnveloppe({ e, nom, enCours, restants, vite, onOuvrir }: { e: Enve
   const corps = (
     <>
       <div className="budget-tete"><b>{nom}</b><span className={!e.sansBudget && e.reste < 0 ? "depasse" : ""}>{e.sansBudget ? <>dépensé <b>{chf(e.depense)}</b></> : e.reste < 0 ? `dépassé de ${chf(-e.reste)}` : <>reste <b>{chf(e.reste)}</b></>}</span></div>
-      {!e.sansBudget && <div className="barre"><i style={{ width: `${part(e.depense, e.budget)}%` }} className={e.reste < 0 ? "depasse" : ""} /></div>}
+      {/* La barre redit le texte (dépensé sur budget) : VoiceOver lit le texte, pas la barre. Dépassée : rayée en plus d'être rouge. */}
+      {!e.sansBudget && <div className="barre" aria-hidden="true"><i style={{ width: `${part(e.depense, e.budget)}%` }} className={e.reste < 0 ? "depasse" : ""} /></div>}
       {/* Echo prévient avant le dépassement : la fin de mois prévue, si le rythme continue. */}
       {vite != null && <small className="budget-rythme">À ce rythme, environ {chf(vite)} à la fin du mois</small>}
       <small>{e.sansBudget ? "Pas de budget pour cette catégorie" : `${chf(e.depense)} sur ${chf(e.budget)}${pj !== null ? ` · environ ${chf(pj)} par jour pendant ${restants} jours` : ""}`}</small>
@@ -162,12 +163,14 @@ function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, ap
         <button type="button" className="bouton-texte gauche budget-lien" onClick={() => onPartie("charges")}>{chf(b.entree)} versés au compte commun, {chf(b.foyer)} de charges</button>
         {b.resteCommun > 0 && (
           <>
-            <div className="budget-partage" role="img" aria-label={`Épargne ${chf(b.epargne)}, plaisir ${chf(b.plaisir)}`}>
+            {/* Une barre à 100 % en deux parts : la légende juste dessous redit chaque part en mots, en % et en francs ;
+                la 2e part est rayée et son point est carré, pour ne pas compter sur la couleur seule. */}
+            <div className="budget-partage" role="img" aria-label={`Le reste du commun se partage : ${100 - b.pctPlaisir} % à l'épargne, ${chf(b.epargne)} francs ; ${b.pctPlaisir} % au plaisir, ${chf(b.plaisir)} francs`}>
               <i style={{ flexGrow: Math.max(4, 100 - b.pctPlaisir) }} /><i style={{ flexGrow: Math.max(4, b.pctPlaisir) }} />
             </div>
             <div className="budget-legende">
-              <button type="button" onClick={() => onPartie("comptes")}><i className="pt epargne" />Épargne <b>{chf(b.epargne)}</b></button>
-              <button type="button" onClick={() => onEnveloppe("plaisir")}><i className="pt plaisir" />Plaisir <b>{chf(b.plaisir)}</b></button>
+              <button type="button" onClick={() => onPartie("comptes")}><i className="pt epargne" aria-hidden="true" />Épargne {100 - b.pctPlaisir} % <b>{chf(b.epargne)}</b></button>
+              <button type="button" onClick={() => onEnveloppe("plaisir")}><i className="pt plaisir" aria-hidden="true" />Plaisir {b.pctPlaisir} % <b>{chf(b.plaisir)}</b></button>
             </div>
           </>
         )}
@@ -443,26 +446,28 @@ function Charges({ postes, b, mois, noms, proprio, ouvrir, onChacun, onNouveau, 
         <Chf c={b.foyer} grand />
         {b.foyer > 0 && (
           <>
-            <div className="budget-partage comptes" role="img" aria-label={`Compte commun ${chf(b.parCompte.commun)}, compte facture ${chf(b.parCompte.facture)}`}>
+            <div className="budget-partage comptes" role="img" aria-label={`Les charges se partagent : ${part(b.parCompte.commun, b.foyer)} % sur le compte commun, ${chf(b.parCompte.commun)} francs ; ${100 - part(b.parCompte.commun, b.foyer)} % sur le compte facture, ${chf(b.parCompte.facture)} francs`}>
               <i style={{ flexGrow: Math.max(4, part(b.parCompte.commun, b.foyer)) }} /><i style={{ flexGrow: Math.max(4, part(b.parCompte.facture, b.foyer)) }} />
             </div>
             <div className="budget-legende">
-              <span><i className="pt commun" />Compte commun <b>{chf(b.parCompte.commun)}</b></span>
-              <span><i className="pt facture" />Compte facture <b>{chf(b.parCompte.facture)}</b></span>
+              <span><i className="pt commun" aria-hidden="true" />Compte commun {part(b.parCompte.commun, b.foyer)} % <b>{chf(b.parCompte.commun)}</b></span>
+              <span><i className="pt facture" aria-hidden="true" />Compte facture {100 - part(b.parCompte.commun, b.foyer)} % <b>{chf(b.parCompte.facture)}</b></span>
             </div>
           </>
         )}
       </section>
 
-      {/* La taille d'une bulle suit son poids dans le total. */}
+      {/* La taille d'une bulle suit son poids dans le total. Le point dit le compte (rond : commun, carré : facture, comme la légende du dessus) ;
+          VoiceOver lit le tout en une phrase : nom, montant, compte, part des charges. */}
       <div className="budget-mosaique">
         {liste.map((x, i) => {
           const poids = part(x.c, b.foyer);
           const taille = poids >= 40 ? "large" : poids >= 8 ? "moyenne" : "petite";
           const seul = x.postes.length === 1 && !x.postes[0].groupe ? x.postes[0] : null;
           return (
-            <button key={x.cle} type="button" className={`g budget-bulle ${taille}`} style={{ "--rang": i } as React.CSSProperties} onClick={() => { vibrer(4); if (seul) ouvrir(seul.id); else onGroupe(x.nom); }}>
-              <span className="budget-bulle-tete"><i className={`pt ${x.compte}`} /><b>{x.nom}</b></span>
+            <button key={x.cle} type="button" className={`g budget-bulle ${taille}`} style={{ "--rang": i } as React.CSSProperties}
+              aria-label={`${x.nom}, ${x.postes.every((p) => aRemplir(p, mois)) ? "à remplir" : `${chf(x.c)} francs par mois`}, compte ${x.compte === "facture" ? "facture" : "commun"}, ${poids} % des charges${seul ? "" : `, ${x.postes.length} lignes`}`} onClick={() => { vibrer(4); if (seul) ouvrir(seul.id); else onGroupe(x.nom); }}>
+              <span className="budget-bulle-tete"><i className={`pt ${x.compte}`} aria-hidden="true" /><b>{x.nom}</b></span>
               <span className="budget-bulle-pied">{x.postes.every((p) => aRemplir(p, mois)) ? <em>À remplir</em> : <Chf c={x.c} />}{seul?.rythme === "an" && x.c > 0 && <small>{chf(valeurDe(seul, mois) ?? 0)} par an</small>}{!seul && <small>{x.postes.length} lignes</small>}</span>
             </button>
           );
