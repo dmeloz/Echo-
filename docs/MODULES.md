@@ -277,5 +277,5 @@ Demande de Dany après l'essai de Sarah : tout ce qui se modifie se touche, sans
 - **Pas la couleur seule** : la 2e part d'une barre est rayée et son point de légende est carré (plaisir, compte facture) ; une enveloppe dépassée est rayée en plus d'être rouge, et le texte le dit.
 - **Libellés** : la légende redit chaque part en mots, en % et en francs, juste sous la barre.
 - **Contraste** : les tracés sont en turquoise foncé (`--turquoise-texte`, 4,5:1) au lieu du turquoise clair (2,8:1 sur le fond).
-- **VoiceOver** : les barres sont cachées à VoiceOver, qui lit leur légende (mots, %, francs) ou le texte de l enveloppe ; une part à 0 % n est pas dessinée ; chaque bulle des charges se lit en une phrase (nom, montant, compte, part des charges).
+- **VoiceOver** : les barres sont cachées à VoiceOver, qui lit leur légende (mots, %, francs) ou le texte de l'enveloppe ; une part à 0 % n'est pas dessinée ; chaque bulle des charges se lit en une phrase (nom, montant, compte, part des charges).
 

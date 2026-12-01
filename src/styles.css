@@ -1226,12 +1226,12 @@ button.budget-reste:active { scale: .97; }
 .budget-tete .depasse { color: var(--urgent); font-weight: 700; }
 /* Le reste du commun, partagé en deux : épargne et plaisir. */
 /* Les barres du Budget (règles « graphiques » d'UI UX Pro Max) : des tracés à 3:1 au moins sur la carte (turquoise foncé),
-   la 2e part rayée et son point carré, pour ne pas porter le sens par la couleur seule. */
+   la 2e part rayée de clair (on voit les rayures, pas une teinte de plus) et son point carré, pour ne pas porter le sens par la couleur seule. */
 .budget-partage { display: flex; gap: 3px; height: 10px; margin-top: var(--e2); }
 .budget-partage i { flex: 0 1 0; border-radius: 5px; background: var(--turquoise-texte); transition: flex-grow var(--m-barre) var(--douce); }
-.budget-partage i + i { background: repeating-linear-gradient(-45deg, var(--bleu) 0 4px, #4f7ef6 4px 6px); }
+.budget-partage i.deuxieme { background: repeating-linear-gradient(-45deg, var(--bleu) 0 4px, rgb(255 255 255 / .55) 4px 7px); }
 .budget-partage.comptes i { background: var(--encre); }
-.budget-partage.comptes i + i { background: repeating-linear-gradient(-45deg, var(--turquoise-texte) 0 4px, #2f8f84 4px 6px); }
+.budget-partage.comptes i.deuxieme { background: repeating-linear-gradient(-45deg, var(--turquoise-texte) 0 4px, rgb(255 255 255 / .55) 4px 7px); }
 .budget-legende { display: flex; flex-wrap: wrap; gap: var(--e2) var(--e6); font-size: 14px; color: var(--discret); }
 .budget-legende span, .budget-legende button { display: inline-flex; align-items: center; gap: var(--e3); }
 /* Les parts du commun se touchent : Épargne mène aux Comptes, Plaisir à son enveloppe. */
@@ -1260,7 +1260,7 @@ button.budget-enveloppe { width: 100%; text-align: left; font: inherit; color: i
 .budget-categories-boutons { display: flex; align-items: center; gap: var(--e4); margin-top: var(--e2); }
 .budget-actions .bouton { display: inline-flex; align-items: center; gap: var(--e3); }
 .budget-enveloppe .barre i { background: var(--turquoise-texte); }
-.budget-enveloppe .barre i.depasse { background: repeating-linear-gradient(-45deg, var(--urgent) 0 4px, #d46a57 4px 6px); }
+.budget-enveloppe .barre i.depasse { background: repeating-linear-gradient(-45deg, var(--urgent) 0 4px, rgb(255 255 255 / .55) 4px 7px); }
 .budget-a-remplir { display: flex; flex-direction: column; gap: 2px; text-align: left; border: 0; border-radius: var(--r3); padding: 12px 16px; background: var(--bleu-pale); color: var(--encre); font: inherit; }
 .budget-a-remplir span { font-size: 14px; color: var(--discret); }
 /* « Un autre jour » : le champ date couvre toute la puce (le calendrier du téléphone s'ouvre au toucher). */

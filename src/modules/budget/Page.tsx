@@ -168,11 +168,11 @@ function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, ap
             {/* Une barre à 100 % en deux parts : la légende juste dessous redit chaque part en mots, en % et en francs (c'est elle que VoiceOver lit) ;
                 la 2e part est rayée et son point est carré, pour ne pas compter sur la couleur seule. */}
             <div className="budget-partage" aria-hidden="true">
-              <i style={{ flexGrow: largeur(100 - b.pctPlaisir) }} /><i style={{ flexGrow: largeur(b.pctPlaisir) }} />
+              {b.pctPlaisir < 100 && <i style={{ flexGrow: largeur(100 - b.pctPlaisir) }} />}{b.pctPlaisir > 0 && <i className="deuxieme" style={{ flexGrow: largeur(b.pctPlaisir) }} />}
             </div>
             <div className="budget-legende">
-              <button type="button" onClick={() => onPartie("comptes")}><i className="pt epargne" aria-hidden="true" />Épargne {100 - b.pctPlaisir} % <b>{chf(b.epargne)}</b></button>
-              <button type="button" onClick={() => onEnveloppe("plaisir")}><i className="pt plaisir" aria-hidden="true" />Plaisir {b.pctPlaisir} % <b>{chf(b.plaisir)}</b></button>
+              <button type="button" onClick={() => onPartie("comptes")}><i className="pt epargne" aria-hidden="true" />Épargne {100 - b.pctPlaisir} % <b>{chf(b.epargne)}</b></button>
+              <button type="button" onClick={() => onEnveloppe("plaisir")}><i className="pt plaisir" aria-hidden="true" />Plaisir {b.pctPlaisir} % <b>{chf(b.plaisir)}</b></button>
             </div>
           </>
         )}
@@ -450,11 +450,11 @@ function Charges({ postes, b, mois, noms, proprio, ouvrir, onChacun, onNouveau, 
         {b.foyer > 0 && (
           <>
             <div className="budget-partage comptes" aria-hidden="true">
-              <i style={{ flexGrow: largeur(part(b.parCompte.commun, b.foyer)) }} /><i style={{ flexGrow: largeur(100 - part(b.parCompte.commun, b.foyer)) }} />
+              {b.parCompte.commun > 0 && <i style={{ flexGrow: largeur(part(b.parCompte.commun, b.foyer)) }} />}{b.parCompte.facture > 0 && <i className="deuxieme" style={{ flexGrow: largeur(100 - part(b.parCompte.commun, b.foyer)) }} />}
             </div>
             <div className="budget-legende">
-              <span><i className="pt commun" aria-hidden="true" />Compte commun {part(b.parCompte.commun, b.foyer)} % <b>{chf(b.parCompte.commun)}</b></span>
-              <span><i className="pt facture" aria-hidden="true" />Compte facture {100 - part(b.parCompte.commun, b.foyer)} % <b>{chf(b.parCompte.facture)}</b></span>
+              <span><i className="pt commun" aria-hidden="true" />Compte commun {part(b.parCompte.commun, b.foyer)} % <b>{chf(b.parCompte.commun)}</b></span>
+              <span><i className="pt facture" aria-hidden="true" />Compte facture {100 - part(b.parCompte.commun, b.foyer)} % <b>{chf(b.parCompte.facture)}</b></span>
             </div>
           </>
         )}
@@ -570,6 +570,7 @@ function Comptes({ postes, mois, ouvrir, soldes, depenses, apayer, today, onSold
   const groupes = [...new Set(annuels.map((p) => p.groupe ?? ""))].sort();
   // Chaque compte : le solde estimé aujourd'hui (depuis le dernier solde noté), puis le vrai chiffre noté.
   const duFacture = bulles(postes.filter((p) => p.sorte === "foyer" && p.compte === "facture"), mois);
+  const groupesMixtes = new Set(bulles(postes, mois).filter((x) => x.compte === "mixte").map((x) => x.nom));
   const carte = (compte: CompteSolde, nom: string) => {
     const s = dernierSolde(soldes, compte), e = soldeEstime(compte, soldes, postes, depenses, apayer, today);
     const ecart = e && s ? e.c - s.c : 0;
@@ -579,8 +580,9 @@ function Comptes({ postes, mois, ouvrir, soldes, depenses, apayer, today, onSold
         {s && <small>Noté {chf(s.c)} le {jourLong(s.jour)}{ecart !== 0 ? ` · ${ecart > 0 ? "+" : "−"} ${chf(Math.abs(ecart))} depuis, d'après ce qui est noté dans Budget` : ""}</small>}
         {/* Seulement les lignes du compte facture (un groupe sur les deux comptes n'y montre que sa part facture). */}
         {compte === "facture" && duFacture.length > 0 && <div className="budget-puces">{duFacture.map((x) => {
-          const seul = x.postes.length === 1 && !x.postes[0].groupe ? x.postes[0] : null;
-          return <button key={x.cle} type="button" onClick={() => { vibrer(4); if (seul) ouvrir(seul.id); else onGroupe(x.nom); }}>{x.nom} {chf(x.c)}</button>;
+          // Une seule ligne facture (même dans un groupe) : elle s'ouvre directement. Un groupe sur les deux comptes dit que c'est sa part facture.
+          const seul = x.postes.length === 1 ? x.postes[0] : null, mixte = groupesMixtes.has(x.nom);
+          return <button key={x.cle} type="button" onClick={() => { vibrer(4); if (seul) ouvrir(seul.id); else onGroupe(x.nom); }}>{seul && mixte ? seul.nom : x.nom}{mixte && !seul ? " (part facture)" : ""} {chf(x.c)}</button>;
         })}</div>}
         <button type="button" className="bouton-texte gauche" onClick={() => onSolde(compte)}>{s ? "Noter le solde d'aujourd'hui" : "Noter le solde"}</button>
       </section>
