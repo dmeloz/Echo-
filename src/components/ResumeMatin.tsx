@@ -23,8 +23,12 @@ export function ResumeMatin({ taches: toutes, noms, proprio, now, modules = [] }
   const actif = useReglage("resumeMatin", true);
   const luLe = useReglage<string | null>("resumeLu", null);
   const [ouvert, setOuvert] = useState(false);
+  const [part, setPart] = useState(false); // il s'efface vers son bouton (plus vite qu'il n'est venu), puis disparaît
+  const sortie = useRef(0);
   const [lecture, setLecture] = useState(false);
   const fermer = useRef<HTMLButtonElement>(null);
+  const bouton = useRef<HTMLButtonElement>(null);
+  useEffect(() => () => clearTimeout(sortie.current), []);
   const [dits, setDits] = useState<DitModule[] | null>(null); // null : pas encore lu
   const today = auJour(0, now);
   const lu = luLe === today;
@@ -73,9 +77,21 @@ export function ResumeMatin({ taches: toutes, noms, proprio, now, modules = [] }
   function terminer() {
     if (parle()) speechSynthesis.cancel();
     setLecture(false);
-    setOuvert(false);
     if (!lu) poserReglage("resumeLu", today);
+    // La fermeture ne dépend pas de la fin de l'animation : un minuteur de la durée de sortie (--m-sortie) la termine.
+    // Le focus revient au bouton seulement s'il n'est pas déjà ailleurs (on a pu toucher la barre d'écriture pendant la sortie).
+    const fin = () => {
+      const ici = document.activeElement;
+      setOuvert(false); setPart(false);
+      if (!ici || ici === document.body || ici.closest(".resume")) bouton.current?.focus({ preventScroll: true });
+    };
+    clearTimeout(sortie.current);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { fin(); return; }
+    setPart(true);
+    sortie.current = window.setTimeout(fin, parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--m-sortie")) || 260);
   }
+  // Rouvert pendant sa sortie : il reste là, et le focus revient dedans (l'effet d'ouverture ne rejoue pas).
+  const ouvrir = () => { clearTimeout(sortie.current); setPart(false); if (ouvert) fermer.current?.focus(); else setOuvert(true); };
   const ecouter = () => {
     if (!parle()) return;
     if (speechSynthesis.speaking) { speechSynthesis.cancel(); setLecture(false); return; }
@@ -89,14 +105,14 @@ export function ResumeMatin({ taches: toutes, noms, proprio, now, modules = [] }
 
   return (
     <>
-      <button type="button" className={`matin-bouton${!lu && now.getHours() < 12 ? " nouveau" : ""}`} aria-label={soir ? "Ta journée de demain" : lu ? "Revoir le résumé du matin" : "Ouvrir ton résumé du matin"} onClick={() => setOuvert(true)}>
+      <button type="button" className={`matin-bouton${!lu && now.getHours() < 12 ? " nouveau" : ""}`} aria-label={soir ? "Ta journée de demain" : lu ? "Revoir le résumé du matin" : "Ouvrir ton résumé du matin"} ref={bouton} onClick={ouvrir}>
         {soir ? <Moon size={20} strokeWidth={2} /> : <Sunrise size={20} strokeWidth={2} />}
       </button>
 
       {ouvert && createPortal(
         <>
-        <div className="resume-fond" aria-hidden="true" onClick={terminer} />
-        <div className="resume" role="dialog" aria-modal="true" aria-labelledby="resume-titre">
+        <div className={`resume-fond${part ? " part" : ""}`} aria-hidden="true" onClick={terminer} />
+        <div className={`resume${part ? " part" : ""}`} role="dialog" aria-modal="true" aria-labelledby="resume-titre">
           <div className="resume-haut">
             <button ref={fermer} className="rond-fermer" aria-label="Fermer le résumé" onClick={terminer}><X size={20} strokeWidth={2.2} /></button>
           </div>
@@ -107,7 +123,7 @@ export function ResumeMatin({ taches: toutes, noms, proprio, now, modules = [] }
             {r.sections.map((s, i) => {
               const Icone = ICONES[s.id];
               return (
-                <section key={s.id} className={`resume-bloc${s.id === "autre" ? " elle" : ""}`} style={{ animationDelay: `${120 + i * 70}ms` }}>
+                <section key={s.id} className={`resume-bloc${s.id === "autre" ? " elle" : ""}`} style={{ animationDelay: `${120 + i * 45}ms` }}>
                   <span className="resume-icone" aria-hidden="true"><Icone size={18} strokeWidth={1.8} /></span>
                   <div>
                     <h3>{s.titre}</h3>
@@ -118,7 +134,7 @@ export function ResumeMatin({ taches: toutes, noms, proprio, now, modules = [] }
               );
             })}
             {modulesDits.map((d, i) => (
-              <section key={d.id} className="resume-bloc" style={{ animationDelay: `${120 + (r.sections.length + i) * 70}ms` }}>
+              <section key={d.id} className="resume-bloc" style={{ animationDelay: `${120 + (r.sections.length + i) * 45}ms` }}>
                 <span className="resume-icone" aria-hidden="true"><LayoutGrid size={18} strokeWidth={1.8} /></span>
                 <div>
                   <h3>{d.libelle}</h3>

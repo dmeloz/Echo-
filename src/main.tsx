@@ -5,6 +5,7 @@ import "@fontsource-variable/figtree"; // la police est dans l'app : rien n'est 
 import App from "./App";
 import { suivreClavier } from "./lib/clavier";
 import { suivreMouvement } from "./lib/mouvement";
+import { poserRessorts } from "./lib/ressorts";
 import "./styles.css";
 import "./finitions.css";
 
@@ -16,5 +17,6 @@ addEventListener("unhandledrejection", (e) => {
 
 suivreClavier();
 suivreMouvement();
+poserRessorts();
 
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
