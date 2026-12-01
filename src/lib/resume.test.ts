@@ -23,4 +23,9 @@ describe("le résumé du soir (demain)", () => {
     const r = construireResume([], noms, "moi", new Date("2026-11-28T08:00:00"));
     expect(r.phrase).toBe("Rien de prévu aujourd'hui. Profite.");
   });
+  it("ne compte comme rendez-vous que les événements, et écrit « 8 h »", () => {
+    const r = construireResume([t({ titre: "Faire une bolo", heure: "18:00" }), t({ titre: "Pain" }), t({ titre: "Dentiste", heure: "08:00", evt: true, fin: "09:00" })], noms, "moi", new Date("2026-11-28T07:00:00"));
+    expect(r.phrase).toBe("Journée plutôt calme : 2 choses pour toi et 1 rendez-vous à 8 h.");
+    expect(r.sections.find((s) => s.id === "agenda")?.lignes.map((l) => l.heure)).toEqual(["8 h", "18 h"]);
+  });
 });

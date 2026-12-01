@@ -43,6 +43,7 @@ const depuisAdresse = () => (codeDuLien(location.hash) ? "" : location.hash.slic
 const BORDS_MESSAGE = { bottom: "calc(env(safe-area-inset-bottom, 0px) + 17px)", left: "14px", right: "calc(env(safe-area-inset-right, 0px) + 84px)" };
 const BASE = [{ id: "aujourdhui", libelle: "Aujourd'hui" }, { id: "reglages", libelle: "Réglages" }];
 
+const ASTUCE_FOIS = "echo-astuce-fois";
 export default function App() {
   const taches = useTaches();
   const noms = useNoms();
@@ -92,6 +93,10 @@ export default function App() {
   const arretVoix = useRef<(() => void) | null>(null);
   const astuceVue = useReglage("astuceEcho", false);
   const vuAstuce = () => { if (!astuceVue) poserReglage("astuceEcho", true); };
+  // L'astuce passe au plus 3 fois (une par ouverture d'Echo, le compte reste sur ce téléphone), puis plus jamais.
+  // Elle ne revient pas à chaque page : une fois son passage fini, elle est retirée jusqu'à la prochaine ouverture.
+  const [astuceIci, setAstuceIci] = useState(() => { try { return (Number(localStorage.getItem(ASTUCE_FOIS)) || 0) < 3; } catch { return false; } });
+  const astuceComptee = useRef(false);
   const montrer = () => {
     // Le focus doit partir dans le même geste que le toucher, sinon l'iPhone n'ouvre pas le clavier.
     const champ = saisie.current;
@@ -156,6 +161,17 @@ export default function App() {
   const module = actifs.find((m) => m.id === id);
   const vue = module ?? BASE.find((p) => p.id === id) ?? BASE[0];
   const bienvenue = proprioBrut !== undefined && (proprioBrut === null || (!guideVu && !guideFerme));
+  // Ce qui passe par-dessus la page (guide, nouveau départ, relier le foyer) : l'astuce attend que ce soit fermé.
+  const departVisible = !accueilSafari && !bienvenue && !!proprioBrut && baseOk && !!depart && !(relier || (guideVu && aProposer) || codeRecu);
+  const relierVisible = !accueilSafari && !bienvenue && !!proprioBrut && !!(relier || (guideVu && aProposer) || codeRecu);
+  const astuceVisible = !astuceVue && astuceIci && !accueilSafari && !bienvenue && !departVisible && !relierVisible && !feuille.ouverte && barre === "ferme";
+  useEffect(() => {
+    if (!astuceVisible) return;
+    // Comptée une fois par ouverture, et seulement quand elle se voit vraiment ; le minuteur ne part qu'à ce moment-là.
+    if (!astuceComptee.current) { astuceComptee.current = true; try { localStorage.setItem(ASTUCE_FOIS, String((Number(localStorage.getItem(ASTUCE_FOIS)) || 0) + 1)); } catch { /* rien */ } }
+    const m = window.setTimeout(() => setAstuceIci(false), 9000);
+    return () => clearTimeout(m);
+  }, [astuceVisible]);
   const liste = taches ?? [];
   const reste = tachesDuJour(liste, now).ouvertes.length;
   // La date s'écrit en court (« ven. 27 nov. ») : elle tient sur une ligne à côté de la salutation ou d'un bouton de module.
@@ -202,13 +218,13 @@ export default function App() {
         </main>
       </MenuGlissant>
 
-      {!astuceVue && <span className="astuce" aria-hidden="true">Touche pour écrire · maintiens pour parler</span>}
+      {astuceVisible && <span className="astuce" aria-hidden="true">Touche pour écrire · maintiens pour parler</span>}
       <BarreAjout noms={noms} proprio={proprio} ouverte={barre !== "ferme"} ecoute={barre === "voix"} texte={texte} saisie={saisie}
         onTexte={setTexte} onRanger={ranger} onFinEcoute={finEcoute} onPlusOptions={(pre) => { ranger(); ouvrir(null, pre); }} />
       <FeuilleTache {...feuille} noms={noms} proprio={proprio} onFermer={() => setFeuille((f) => ({ ...f, ouverte: false }))} />
       <MiseAJour />
       {!accueilSafari && bienvenue && <Bienvenue noms={noms} proprio={proprioBrut} codeRecu={codeRecu} onFini={() => setGuideFerme(true)} />}
-      {!accueilSafari && !bienvenue && proprioBrut && baseOk && depart && !(relier || (guideVu && aProposer) || codeRecu) && (
+      {departVisible && proprioBrut && (
         <NouveauDepart noms={noms} proprio={proprioBrut} actifs={actifs} now={now} onRelier={() => setRelier(true)} onFini={() => aller("aujourdhui")} />
       )}
       {!accueilSafari && !bienvenue && proprioBrut && (relier || (guideVu && aProposer) || codeRecu) && (

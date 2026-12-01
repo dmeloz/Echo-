@@ -6,8 +6,14 @@ import { db } from "./db";
 
 // repas : le jour du rappel « On prévoit les repas ? » (0 = dimanche … 6 = samedi), null = jamais.
 // Absent (réglages d'avant ce rappel) : dimanche, comme sur le serveur.
-export interface Rappels { actif: boolean; aLHeure: boolean; matin: string | null; repas?: number | null }
-export const RAPPELS_DEFAUT: Rappels = { actif: false, aLHeure: true, matin: "07:30", repas: 0 };
+// soir : l'heure du point du soir (notification) ; null = pas de notification du soir. Absent : 20 h 30, comme sur le serveur.
+// soirChoisi : la dernière heure choisie, gardée quand la notification du soir est coupée (elle revient à cette heure-là).
+export interface Rappels { actif: boolean; aLHeure: boolean; matin: string | null; repas?: number | null; soir?: string | null; soirChoisi?: string }
+export const SOIR_DEFAUT = "20:30";
+export const RAPPELS_DEFAUT: Rappels = { actif: false, aLHeure: true, matin: "07:30", repas: 0, soir: SOIR_DEFAUT };
+export const soirDe = (r: Rappels) => (r.soir === undefined ? SOIR_DEFAUT : r.soir);
+// L'heure du soir, notification coupée ou non (pour la carte de l'accueil et pour la rallumer).
+export const heureSoir = (r: Rappels) => soirDe(r) ?? r.soirChoisi ?? SOIR_DEFAUT;
 export const jourRepas = (r: Rappels): number | null => (r.repas === undefined ? 0 : r.repas);
 
 export const rappelsPossibles = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
@@ -52,10 +58,18 @@ async function inscrire(a: PushSubscriptionJSON, r: Rappels) {
     a_l_heure: r.aLHeure, matin: r.matin, maj: new Date().toISOString(),
   };
   const repas = await repasVoulu(r);
-  let { error } = await (await serveur()).from("abonnements").upsert({ ...ligne, repas }, { onConflict: "endpoint" });
-  // Un serveur qui ne connaît pas encore le rappel des repas (colonne absente, et seulement ça) : les autres rappels s'inscrivent quand même.
-  if (error && colonneAbsente(error)) ({ error } = await (await serveur()).from("abonnements").upsert(ligne, { onConflict: "endpoint" }));
-  else if (!error) await db.reglages.put({ cle: REPAS, valeur: repas });
+  const ecrire = async (x: object) => (await (await serveur()).from("abonnements").upsert(x, { onConflict: "endpoint" })).error;
+  // Un serveur qui ne connaît pas encore le point du soir ou le rappel des repas : on retire seulement la colonne que l'erreur nomme,
+  // et les autres rappels s'inscrivent quand même (deux essais de plus au plus).
+  const x: Record<string, unknown> = { ...ligne, repas, soir: soirDe(r) };
+  let error = await ecrire(x);
+  for (let i = 0; error && i < 2; i++) {
+    if (colonneSoirAbsente(error) && "soir" in x) delete x.soir;
+    else if (colonneAbsente(error) && "repas" in x) delete x.repas;
+    else break;
+    error = await ecrire(x);
+  }
+  if (!error && "repas" in x) await db.reglages.put({ cle: REPAS, valeur: repas });
   if (error) throw error;
 }
 
@@ -66,6 +80,7 @@ async function repasVoulu(r: Rappels): Promise<number | null> {
   return sansCuisine ? null : jourRepas(r);
 }
 const colonneAbsente = (e: { code?: string; message: string }) => e.code === "PGRST204" || /Could not find the 'repas' column/.test(e.message);
+const colonneSoirAbsente = (e: { code?: string; message: string }) => /Could not find the 'soir' column/.test(e.message);
 
 // Le serveur doit connaître le jour du rappel des repas : après avoir allumé ou masqué Cuisine, et à chaque démarrage
 // (un téléphone inscrit avant ce rappel reçoit ainsi son dimanche sans rien toucher). Ne fait rien si le serveur le sait déjà.

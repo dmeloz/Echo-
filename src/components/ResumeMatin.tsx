@@ -7,6 +7,7 @@ import { meteo, phraseMeteo, type Meteo } from "../lib/meteo";
 import type { Noms, Personne, Tache } from "../lib/types";
 import type { Module } from "../modules/contrat";
 import { poserReglage, useHoraires, useReglage } from "../data/hooks";
+import { sansDoublons } from "../lib/doublons";
 
 interface Props { taches: Tache[]; noms: Noms; proprio: Personne; now: Date; modules?: Module[] }
 interface DitModule { id: string; libelle: string; phrases: string[] }
@@ -16,7 +17,9 @@ const parle = () => typeof window !== "undefined" && "speechSynthesis" in window
 
 // Le résumé du matin : un petit bouton soleil en haut de l'accueil, à côté de la loupe, qui ouvre la journée racontée
 // dans une fenêtre. Un point orange le signale le matin tant qu'il n'est pas lu. On peut le couper dans les Réglages.
-export function ResumeMatin({ taches, noms, proprio, now, modules = [] }: Props) {
+export function ResumeMatin({ taches: toutes, noms, proprio, now, modules = [] }: Props) {
+  // Le travail et les Repos d'iCloud ne sont pas dits deux fois (lib/doublons) : Mes horaires passe devant.
+  const { taches, horaires } = sansDoublons(toutes, useHoraires());
   const actif = useReglage("resumeMatin", true);
   const luLe = useReglage<string | null>("resumeLu", null);
   const [ouvert, setOuvert] = useState(false);
@@ -28,7 +31,7 @@ export function ResumeMatin({ taches, noms, proprio, now, modules = [] }: Props)
   // Après 18 h, le soleil devient une lune : le résumé raconte demain (on prépare la journée la veille au soir).
   const soir = now.getHours() >= 18;
   const jourResume = soir ? auJour(1, now) : today;
-  const travail = useHoraires().find((h) => h.qui === proprio && h.jour === jourResume)?.code;
+  const travail = horaires.find((h) => h.qui === proprio && h.jour === jourResume)?.code;
   // Le temps qu'il fait, lu à l'ouverture (rien si on ne l'a pas).
   const [ciel, setCiel] = useState<Meteo | null>(null);
   useEffect(() => { if (!ouvert) return; let vivant = true; meteo().then((m) => { if (vivant) setCiel(m); }); return () => { vivant = false; }; }, [ouvert]);

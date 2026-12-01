@@ -103,3 +103,52 @@ describe("rappels : « On prévoit les repas ? »", () => {
     expect(aEnvoyer(b, [], soir)).toEqual([]);
   });
 });
+
+describe("rappels : le point du soir", () => {
+  const a20h30 = new Date("2026-11-27T19:30:00Z");
+  it("part à l'heure choisie, avec ce qui reste (sans les rendez-vous ni l'autre)", () => {
+    const r = aEnvoyer({ ...a, soir: "20:30" }, [t({ id: "1" }), t({ id: "2", jour: "2026-11-25" }), t({ id: "3", evt: true, heure: "21:00" }), t({ id: "4", qui: "elle" }), t({ id: "5", jour: "2026-11-28" })], a20h30);
+    expect(r).toEqual([{ cle: "s|tel1|2026-11-27", titre: "Le point du soir", texte: "2 choses sont encore ouvertes. Tu peux tout remettre à demain d'un geste.", tag: "soir", ouvrir: "aujourdhui/soir" }]);
+  });
+  it("tout est fait : il le dit", () => {
+    expect(aEnvoyer({ ...a, soir: "20:30" }, [], a20h30)[0].texte).toBe("Tout est fait pour aujourd'hui.");
+  });
+  it("éteint (null) ou absent : rien", () => {
+    expect(aEnvoyer({ ...a, soir: null }, [t({})], a20h30)).toHaveLength(0);
+    expect(aEnvoyer(a, [t({})], a20h30)).toHaveLength(0);
+  });
+  it("les heures s'écrivent sans zéro devant", () => {
+    expect(aEnvoyer(a, [t({ heure: "08:00" })], new Date("2026-11-27T07:00:00Z"))[0].texte).toBe("C'est l'heure : 8 h");
+  });
+});
+
+describe("rappels : travail et repos d'iCloud pas comptés deux fois", () => {
+  it("le résumé du matin ignore « Travail — C5 » d'iCloud un jour d'horaire, et les Repos d'une journée", () => {
+    const l = [t({ id: "1", titre: "Travail — C5", heure: "08:00", evt: true, ical: { uid: "u" } }), t({ id: "2", titre: "Repos", evt: true, ical: { uid: "v" } }), t({ id: "3", titre: "Pain" })];
+    const r = aEnvoyer(a, l, a7h30, [], [], { poses: [{ qui: "moi", jour: "2026-11-27" }] });
+    expect(r[0].titre).toBe("Une chose à faire aujourd'hui");
+    // Sans horaire ce jour-là, l'événement Travail d'iCloud reste (c'est la seule trace du travail).
+    expect(aEnvoyer(a, l, a7h30)[0].titre).toBe("2 choses à faire aujourd'hui");
+    // Horaires fixes (Sarah) : un jour de semaine compte comme un jour d'horaire, même sans rien de posé.
+    expect(aEnvoyer({ ...a, place: "elle" }, l.map((x) => ({ ...x, qui: "elle" as const })), a7h30, [], [], { poses: [], fixes: ["elle"] })[0].titre).toBe("Une chose à faire aujourd'hui");
+  });
+});
+
+describe("rappels : la règle anti-doublon suit celle de l'app", () => {
+  const ic = { uid: "u" };
+  it("seules les formes courtes sont reconnues", () => {
+    const l = [t({ id: "1", titre: "Travail — réunion parents", heure: "18:00", evt: true, ical: ic }), t({ id: "2", titre: "Travail", heure: "08:00", evt: true, ical: ic })];
+    expect(aEnvoyer(a, l, a7h30, [], [], { poses: [{ qui: "moi", jour: "2026-11-27", code: "C5" }] })[0].titre).toBe("Une chose à faire aujourd'hui");
+  });
+  it("un Repos d'iCloud reste visible si un horaire saisi dit travail", () => {
+    const l = [t({ id: "1", titre: "Repos", evt: true, ical: ic })];
+    expect(aEnvoyer(a, l, a7h30, [], [], { poses: [{ qui: "moi", jour: "2026-11-27", code: "C5" }] })).toHaveLength(1);
+    expect(aEnvoyer(a, l, a7h30, [], [], { poses: [{ qui: "moi", jour: "2026-11-27", code: "R" }] })).toHaveLength(0);
+    expect(aEnvoyer({ ...a, place: "elle" }, [{ ...l[0], qui: "elle" }], a7h30, [], [], { poses: [], fixes: ["elle"] })).toHaveLength(0);
+  });
+  it("horaires fixes : le week-end aussi (repos calculé), un « Repos » d'iCloud à heure n'est pas compté", () => {
+    const samedi = new Date("2026-11-28T06:30:00Z");
+    const l = [t({ id: "1", titre: "Repos", jour: "2026-11-28", heure: "08:00", evt: true, ical: ic, qui: "elle" })];
+    expect(aEnvoyer({ ...a, place: "elle" }, l, samedi, [], [], { poses: [], fixes: ["elle"] })).toHaveLength(0);
+  });
+});

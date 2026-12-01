@@ -15,7 +15,7 @@ import { NOUVEAUTES } from "../lib/echo/nouveautes";
 import { estConnecte, inviter, type Foyer, type Membre } from "../sync/moteur";
 import { MODULES, basculerModule, useModulesActifs } from "../modules/registre";
 import { exporter, importer } from "../data/sauvegarde";
-import { RAPPELS_DEFAUT, jourRepas, reglerRappels, suivreRepas, type Rappels } from "../data/rappels";
+import { RAPPELS_DEFAUT, SOIR_DEFAUT, jourRepas, reglerRappels, soirDe, suivreRepas, type Rappels } from "../data/rappels";
 import { VERSION, mettreAJour, useMiseAJour } from "../data/miseAJour";
 import type { Manque } from "../lib/echo/outils";
 import { oublier, retenir, type Refus } from "../lib/echo/memoire";
@@ -159,6 +159,7 @@ function Sommaire({ taches, noms, masques, proprio, onOuvrir }: { taches: Tache[
 // Notifications : « Le matin » (le soleil de l'accueil) et les rappels envoyés par le serveur, au même endroit.
 export function SectionNotifications({ noms, proprio }: { noms: Noms; proprio: Personne }) {
   const resume = useReglage("resumeMatin", true);
+  const pointSoir = useReglage("pointSoir", true);
   const relie = !!useReglage<Foyer | null>("foyer", null);
   return (
     <>
@@ -167,6 +168,10 @@ export function SectionNotifications({ noms, proprio }: { noms: Noms; proprio: P
         <label className="module-ligne">
           <span><b>Résumé du matin</b><small>Le petit soleil en haut de l'accueil : ta journée, celle de {noms[proprio === "moi" ? "elle" : "moi"]}, et ce qui arrive dans la semaine.</small></span>
           <input type="checkbox" role="switch" className="interrupteur" checked={resume} onChange={() => poserReglage("resumeMatin", !resume)} />
+        </label>
+        <label className="module-ligne">
+          <span><b>Le point du soir</b><small>Une carte le soir sur l'accueil : ce qui est fait, « Tout à demain » en un geste, et la dépense du jour. À l'heure du point du soir des rappels, 20 h 30 sinon.</small></span>
+          <input type="checkbox" role="switch" className="interrupteur" checked={pointSoir} onChange={() => poserReglage("pointSoir", !pointSoir)} />
         </label>
       </section>
       <SectionRappels relie={relie} />
@@ -304,7 +309,7 @@ export function SectionFoyer({ noms, proprio, onRelier }: { noms: Noms; proprio:
   );
 }
 
-// Les rappels : une notification à l'heure d'une tâche, et le résumé du matin. Le serveur d'Echo les envoie.
+// Les rappels : une notification à l'heure d'une tâche, le résumé du matin, le point du soir et les repas. Le serveur d'Echo les envoie.
 const JOURS_REPAS: Array<[number | "non", string]> = [[0, "Dimanche"], [1, "Lundi"], [2, "Mardi"], [3, "Mercredi"], [4, "Jeudi"], [5, "Vendredi"], [6, "Samedi"], ["non", "Jamais"]];
 function SectionRappels({ relie }: { relie: boolean }) {
   const r = useReglage<Rappels>("rappels", RAPPELS_DEFAUT);
@@ -338,6 +343,16 @@ function SectionRappels({ relie }: { relie: boolean }) {
             <label className="module-ligne">
               <span><b>Heure du résumé</b></span>
               <input type="time" className="saisie heure-rappel" value={r.matin} disabled={occupe} onChange={(e) => e.target.value && regler({ matin: e.target.value })} />
+            </label>
+          )}
+          <label className="module-ligne">
+            <span><b>Le point du soir</b><small>Une notification avec ce qui reste. Elle ouvre la carte du soir de l'accueil.</small></span>
+            <input type="checkbox" role="switch" className="interrupteur" checked={!!soirDe(r)} disabled={occupe} onChange={() => regler(soirDe(r) ? { soir: null, soirChoisi: soirDe(r)! } : { soir: r.soirChoisi ?? SOIR_DEFAUT })} />
+          </label>
+          {soirDe(r) && (
+            <label className="module-ligne">
+              <span><b>Heure du point du soir</b></span>
+              <input type="time" className="saisie heure-rappel" value={soirDe(r)!} disabled={occupe} onChange={(e) => e.target.value && regler({ soir: e.target.value, soirChoisi: e.target.value })} />
             </label>
           )}
           {cuisine && (

@@ -1,8 +1,11 @@
 // Quels rappels envoyer maintenant ? Fichier sans dépendance : il sert à la fonction du serveur et aux tests.
 
 // repas : le jour de la semaine du rappel « On prévoit les repas ? » (0 = dimanche … 6 = samedi), absent ou null = pas de rappel.
-export interface Abonne { id: string; place: "moi" | "elle"; fuseau: string; aLHeure: boolean; matin: string | null; repas?: number | null }
-export interface TacheLue { id: string; titre: string; jour: string; heure: string; qui: "moi" | "elle" | "nous"; fait: number | null; evt?: boolean }
+// soir : l'heure du point du soir (« 20:30 »), absent ou null = pas de notification du soir.
+export interface Abonne { id: string; place: "moi" | "elle"; fuseau: string; aLHeure: boolean; matin: string | null; repas?: number | null; soir?: string | null }
+export interface TacheLue { id: string; titre: string; jour: string; heure: string; qui: "moi" | "elle" | "nous"; fait: number | null; evt?: boolean; ical?: unknown }
+// Mes horaires du foyer : les jours posés (seuls qui et jour comptent ici), et qui a des horaires fixes (lundi à vendredi, comme lib/fixes.ts).
+export interface HorairesLus { poses: Array<{ qui: string; jour: string; code?: string }>; fixes?: string[] }
 // Un papier du foyer (Maison → Papiers) : ce qu'il y a à faire, pour quand, et le montant en centimes s'il faut payer.
 export interface PapierLu { id: string; titre: string; quoi: string; echeance?: string; fait?: string; montant?: number }
 // ouvrir : où Echo s'ouvre quand on touche la notification (« module/partie »). Absent : là où il était.
@@ -13,7 +16,7 @@ export interface RepasLu { jour: string; propose?: boolean }
 export const FENETRE = 5; // minutes : un rappel part dans les 5 minutes qui suivent son heure (si un passage a été manqué)
 
 const min = (h: string) => { const [a, b] = h.split(":").map(Number); return a * 60 + b; };
-const heureFr = (h: string) => h.replace(":", " h ").replace(" h 00", " h");
+const heureFr = (h: string) => h.replace(":", " h ").replace(" h 00", " h").replace(/^0(?=\d)/, "");
 
 // Le jour et l'heure chez la personne (son fuseau), pas ceux du serveur.
 export function chezLui(now: Date, fuseau: string): { jour: string; minutes: number } {
@@ -42,9 +45,30 @@ const QUOI_PAPIER: Record<string, string> = { payer: "à payer", renouveler: "à
 const ecartJours = (de: string, a: string) => Math.round((Date.parse(`${a}T12:00:00Z`) - Date.parse(`${de}T12:00:00Z`)) / 86_400_000);
 const francs = (c: number) => `${Math.floor(c / 100)}.${String(c % 100).padStart(2, "0")} CHF`;
 
-export function aEnvoyer(a: Abonne, taches: TacheLue[], now: Date, papiers: PapierLu[] = [], repas: RepasLu[] = []): Envoi[] {
+// La règle de src/lib/doublons.ts (même règle que l'app), recopiée ici car ce fichier reste sans dépendance :
+// 1. un événement iCloud « Travail », « Travail — C5 » ou « Repos » d'un jour qui a un horaire n'est pas compté ;
+// 2. un « Repos » ou « Congé » d'iCloud d'une journée entière n'est pas une chose à faire, sauf si un horaire saisi à la main
+//    dit qu'on travaille ce jour-là (les deux se contredisent : la ligne reste).
+// Une personne aux horaires fixes (calculés, pas saisis) a un horaire tous les jours, comme completer (lib/fixes.ts) :
+// travail en semaine, repos le week-end.
+const TRAVAIL = new Set(["C1", "C2", "C3", "C4", "C5", "C6", "FIX"]); // les codes de travail de lib/horaires.ts
+const nomSimple = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+export function sansDoublons(taches: TacheLue[], h: HorairesLus = { poses: [] }): TacheLue[] {
+  const poses = new Map(h.poses.map((x) => [x.qui + "|" + x.jour, x.code ?? ""]));
+  const aHoraire = (qui: string, jour: string) => poses.has(qui + "|" + jour) || !!h.fixes?.includes(qui);
+  return taches.filter((t) => {
+    if (!t.evt || !t.ical) return true;
+    const n = nomSimple(t.titre);
+    const qui = t.qui === "nous" ? ["moi", "elle"] : [t.qui];
+    if (!t.heure && /^(repos|conges?)$/.test(n)) return qui.some((q) => TRAVAIL.has(poses.get(q + "|" + t.jour) ?? "") && poses.get(q + "|" + t.jour) !== "FIX");
+    return !(/^(travail|repos)(\s*[-–—:]?\s*[a-z]{0,3}\d{0,2})?$/.test(n) && qui.some((q) => aHoraire(q, t.jour)));
+  });
+}
+
+export function aEnvoyer(a: Abonne, tachesLues: TacheLue[], now: Date, papiers: PapierLu[] = [], repas: RepasLu[] = [], horaires: HorairesLus = { poses: [] }): Envoi[] {
   let ici: { jour: string; minutes: number };
   try { ici = chezLui(now, a.fuseau); } catch { ici = chezLui(now, "Europe/Zurich"); }
+  const taches = sansDoublons(tachesLues, horaires);
   const miennes = taches.filter((t) => !t.fait && (t.qui === a.place || t.qui === "nous"));
   const envois: Envoi[] = [];
 
@@ -68,6 +92,16 @@ export function aEnvoyer(a: Abonne, taches: TacheLue[], now: Date, papiers: Papi
         tag: "matin",
       });
     }
+  }
+  // Le point du soir : ce qui reste ouvert ; la notification ouvre la carte du soir de l'accueil (Tout à demain, dépense du jour).
+  if (a.soir && due(a.soir, ici.minutes)) {
+    const reste = miennes.filter((t) => !t.evt && t.jour <= ici.jour).length;
+    envois.push({
+      cle: `s|${a.id}|${ici.jour}`,
+      titre: "Le point du soir",
+      texte: reste ? `${reste === 1 ? "Une chose est encore ouverte" : `${reste} choses sont encore ouvertes`}. Tu peux tout remettre à demain d'un geste.` : "Tout est fait pour aujourd'hui.",
+      tag: "soir", ouvrir: "aujourdhui/soir",
+    });
   }
   if (a.matin && due(a.matin, ici.minutes)) {
     for (const p of papiers) {

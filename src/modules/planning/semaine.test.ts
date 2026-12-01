@@ -43,14 +43,15 @@ describe("planning de la semaine", () => {
 describe("résumé du matin", () => {
   it("raconte la journée de celui qui tient le téléphone", () => {
     const liste = [
-      t({ titre: "Vétérinaire", qui: "nous", heure: "10:00" }),
+      t({ titre: "Vétérinaire", qui: "nous", heure: "10:00", evt: true, fin: "11:00" }),
       t({ titre: "Payer la facture", niveau: 2 }),
+      t({ titre: "Faire une bolo", heure: "18:00" }),
       t({ titre: "Arroser les plantes", qui: "elle" }),
       t({ titre: "Dentiste", jour: auJour(2, now), heure: "09:00" }),
     ];
     const r = construireResume(liste, noms, "moi", now);
     expect(r.sections.map((s) => s.id)).toEqual(["agenda", "important", "autre", "semaine"]);
-    expect(r.phrase).toContain("2 choses pour toi, dont 1 rendez-vous, le premier à 10 h");
+    expect(r.phrase).toContain("2 choses pour toi et 1 rendez-vous à 10 h");
     expect(r.sections[2].titre).toBe("Sarah aujourd'hui");
     expect(r.texteLu.startsWith("Bonjour Melo.")).toBe(true);
   });

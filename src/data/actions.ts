@@ -194,6 +194,17 @@ export async function aDemain(t: Tache) {
   toast("Remis à demain", { action: { label: "Annuler", onClick: () => db.taches.update(t.id, { jour: avant }) } });
 }
 
+// « Tout à demain » (le point du soir) : tout ce qui reste passe à demain en un geste, avec un seul Annuler.
+export async function toutADemain(liste: Tache[], now = new Date()) {
+  if (!liste.length) return;
+  const avant = liste.map((t) => [t.id, t.jour] as const);
+  const demain = auJour(1, now);
+  await db.transaction("rw", db.taches, () => Promise.all(liste.map((t) => db.taches.update(t.id, { jour: demain }))));
+  toast(liste.length === 1 ? "Remis à demain" : `${liste.length} choses remises à demain`, {
+    action: { label: "Annuler", onClick: () => db.transaction("rw", db.taches, () => Promise.all(avant.map(([id, jour]) => db.taches.update(id, { jour })))) },
+  });
+}
+
 // « Pour l'autre » (dos de la carte En premier) : la tâche change de main, sans être perdue.
 export async function donnerA(t: Tache, qui: Qui, nom: string) {
   const avant = t.qui;
