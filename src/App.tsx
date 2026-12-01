@@ -33,11 +33,13 @@ import { tachesDuJour } from "./lib/journee";
 import { Bientot } from "./pages/Bientot";
 import { useModulesActifs } from "./modules/registre";
 import { Reglages } from "./pages/Reglages";
+import { suivreOuvertures } from "./lib/ouverture";
 import { Secours } from "./components/Secours";
 import { HorsLigne } from "./components/HorsLigne";
 
 // Un lien d'invitation (#rejoindre=…) ouvre l'accueil : le code est lu à part (src/lib/invitation.ts).
-const depuisAdresse = () => (codeDuLien(location.hash) ? "" : location.hash.slice(1)) || "aujourdhui";
+// Une notification peut ouvrir une partie d'un module (#cuisine/semaine) : la page est le module (src/lib/ouverture.ts).
+const depuisAdresse = () => (codeDuLien(location.hash) ? "" : location.hash.slice(1).split("/")[0]) || "aujourdhui";
 const BORDS_MESSAGE = { bottom: "calc(env(safe-area-inset-bottom, 0px) + 17px)", left: "14px", right: "calc(env(safe-area-inset-right, 0px) + 84px)" };
 const BASE = [{ id: "aujourdhui", libelle: "Aujourd'hui" }, { id: "reglages", libelle: "Réglages" }];
 
@@ -129,6 +131,7 @@ export default function App() {
   useEffect(() => {
     baseOuverte().then((ok) => { setBaseOk(ok); if (ok) { premierLancement().catch(() => {}); garderLesDonnees(); viderVieilleCorbeille().catch(() => {}); viderVieuxJournal().catch(() => {}); suivre(); demarrerIcloud(); } });
   }, []);
+  useEffect(() => suivreOuvertures(), []);
   useEffect(() => {
     const suivre = () => setPage(depuisAdresse());
     addEventListener("hashchange", suivre);

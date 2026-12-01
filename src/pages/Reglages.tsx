@@ -13,9 +13,9 @@ import { SectionTrajets } from "../components/Trajets";
 import { annulables, annulerDuJournal } from "../lib/echo/retour";
 import { NOUVEAUTES } from "../lib/echo/nouveautes";
 import { estConnecte, inviter, type Foyer, type Membre } from "../sync/moteur";
-import { MODULES, basculerModule } from "../modules/registre";
+import { MODULES, basculerModule, useModulesActifs } from "../modules/registre";
 import { exporter, importer } from "../data/sauvegarde";
-import { RAPPELS_DEFAUT, reglerRappels, type Rappels } from "../data/rappels";
+import { RAPPELS_DEFAUT, jourRepas, reglerRappels, suivreRepas, type Rappels } from "../data/rappels";
 import { VERSION, mettreAJour, useMiseAJour } from "../data/miseAJour";
 import type { Manque } from "../lib/echo/outils";
 import { oublier, retenir, type Refus } from "../lib/echo/memoire";
@@ -184,7 +184,7 @@ function SectionModules({ masques }: { masques: string[] }) {
           return (
             <label key={m.id} className="module-ligne">
               <span><b>{m.libelle}</b><small>{m.etat === "bientot" ? "Pas encore construit · " : ""}{m.resume}</small></span>
-              <input type="checkbox" role="switch" className="interrupteur" checked={actif} onChange={() => basculerModule(m.id, masques)} />
+              <input type="checkbox" role="switch" className="interrupteur" checked={actif} onChange={() => basculerModule(m.id, masques).then(() => { if (m.id === "cuisine") suivreRepas().catch(() => {}); })} />
             </label>
           );
         })}
@@ -305,8 +305,10 @@ export function SectionFoyer({ noms, proprio, onRelier }: { noms: Noms; proprio:
 }
 
 // Les rappels : une notification à l'heure d'une tâche, et le résumé du matin. Le serveur d'Echo les envoie.
+const JOURS_REPAS: Array<[number | "non", string]> = [[0, "Dimanche"], [1, "Lundi"], [2, "Mardi"], [3, "Mercredi"], [4, "Jeudi"], [5, "Vendredi"], [6, "Samedi"], ["non", "Jamais"]];
 function SectionRappels({ relie }: { relie: boolean }) {
   const r = useReglage<Rappels>("rappels", RAPPELS_DEFAUT);
+  const cuisine = useModulesActifs().actifs.some((m) => m.id === "cuisine");
   const [occupe, setOccupe] = useState(false);
   const regler = async (x: Partial<Rappels>) => {
     if (occupe) return;
@@ -336,6 +338,14 @@ function SectionRappels({ relie }: { relie: boolean }) {
             <label className="module-ligne">
               <span><b>Heure du résumé</b></span>
               <input type="time" className="saisie heure-rappel" value={r.matin} disabled={occupe} onChange={(e) => e.target.value && regler({ matin: e.target.value })} />
+            </label>
+          )}
+          {cuisine && (
+            <label className="module-ligne">
+              <span><b>Prévoir les repas</b><small>Une fois par semaine à 17 h : « On prévoit les repas ? ». Rien si la semaine est déjà prévue.</small></span>
+              <select className="saisie jour-rappel" aria-label="Jour du rappel des repas" value={jourRepas(r) ?? "non"} disabled={occupe} onChange={(e) => regler({ repas: e.target.value === "non" ? null : Number(e.target.value) })}>
+                {JOURS_REPAS.map(([v, nom]) => <option key={v} value={v}>{nom}</option>)}
+              </select>
             </label>
           )}
         </>}

@@ -52,6 +52,10 @@ export function fauxServeur() {
       etat.appels.push(quoi);
       if (enPanne(quoi)) return PANNE;
       if (this.ecriture || this.changement) { const f = etat.juste_avant_ecriture; etat.juste_avant_ecriture = null; f?.(); }
+      if (this.changement && this.table === "abonnements") {
+        for (const l of etat.abonnements.filter((x) => this.filtres.every((f) => f(x)))) Object.assign(l, this.changement);
+        return { data: null, error: null, status: 204 };
+      }
       if (this.changement) {
         const visees = etat.elements.filter((l) => this.filtres.every((f) => f(l as unknown as Record<string, unknown>)));
         if (visees.some((l) => etat.refuser({ ...l, ...this.changement }))) return { data: null, error: { message: "new row violates check constraint", code: "23514" }, status: 400 };
