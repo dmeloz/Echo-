@@ -48,6 +48,7 @@
   box-shadow: 0 4px 14px var(--ombre), inset 0 1px 0 #fff; transition: translate var(--ressort-duree) var(--ressort); }
 .vue-choix.petit:not(:has(> :nth-child(3))):has(> :last-child[aria-pressed="true"])::before { translate: 100% 0; }
 .vue-choix.petit:not(:has(> :nth-child(3))) button, .vue-choix.petit:not(:has(> :nth-child(3))) button[aria-pressed="true"] { position: relative; min-height: 44px; padding: 0 10px; background: none; box-shadow: none; }
+.vue-choix button:active { transition-duration: var(--m-presse); }
 .vue-choix.petit button:active { scale: var(--presse-fort); }
 
 /* 4. Le givre autour de la capsule : ce qui défile dessous s'efface au lieu de se glisser sous les boutons
@@ -106,7 +107,7 @@ html[data-sens="droite"] .arrivee > .agenda-barre, html[data-sens="gauche"] .arr
 :where(button:active, [role="button"]:active, a.duo:active) { transition-duration: var(--m-presse); transition-timing-function: var(--douce); } /* appuyé : tout de suite */
 :where(button:active, [role="button"]:active, a.duo:active):where(:not(:disabled, .ombrage, .corps, .tuile, .jour-rang, .stock-ligne, .sommaire-ligne, .art-nom, .art-magasin, .deja-tete, .res, .jour-repas, .etape-batch, .lt-ajout, .tourner, .focus-titre)) { scale: var(--presse); }
 .lt-libre button:active { scale: none; }
-.puce:active, .case:active, .retirer:active, .ray:active { scale: var(--presse-fort); }
+.puce:active, .case:active, .retirer:active, .ray:active { scale: var(--presse-fort); transition-duration: var(--m-presse); } /* leurs propres transitions passent devant :where */
 /* Ce qui se touche sans être un <button> (lien, pastille, carte) revient lui aussi en ressort. */
 :where(a.ligne-journee, .dossier, .barre-echo.lien, .photo-echo, span.puce, label.puce) { transition: scale var(--ressort-duree) var(--ressort); }
 :where(a.ligne-journee, .dossier, .barre-echo.lien, .photo-echo, span.puce, label.puce):active { transition-duration: var(--m-presse); transition-timing-function: var(--douce); }

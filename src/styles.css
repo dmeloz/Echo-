@@ -56,7 +56,7 @@
   --m-respire: 420ms; --m-tremble: 320ms; --m-sceau: 450ms; --m-cascade: 45ms;
   /* Le mouvement en un seul langage (UI UX Pro Max, « Animation ») : deux ressorts, une sortie, un appui.
      Les ressorts sont calculés au lancement par src/lib/ressorts.ts (courbes linear()) ; ces valeurs-ci servent sans linear(). */
-  --ressort: cubic-bezier(.34, 1.45, .5, 1); --ressort-duree: .55s;          /* petites choses : un léger rebond */
+  --ressort: cubic-bezier(.34, 1.45, .5, 1); --ressort-duree: .55s;          /* petites choses : un léger rebond (calculé : 0,78 s, mais à 95 % dès 0,22 s) */
   --ressort-doux: cubic-bezier(.25, 1.1, .4, 1); --ressort-doux-duree: .5s;   /* grandes choses : arrivent sans vague */
   --sortie: cubic-bezier(.3, 0, .8, .15); --m-sortie: 260ms;                 /* ce qui s'en va accélère et part plus vite qu'il n'est venu */
   --m-etat: 200ms;                                                           /* une couleur, un fond qui change */
@@ -1140,7 +1140,7 @@ button.jour-repas:active { background: rgb(255 255 255 / .55); }
 .vues { --i: 0; --n: 3; position: relative; display: grid; grid-template-columns: repeat(var(--n), 1fr); width: min(calc(var(--n) * 90px), 72%); }
 .vues button { position: relative; z-index: 1; border: 0; background: none; min-height: 38px; padding: 0 6px; font-size: 15px; font-weight: 700; color: var(--discret); transition: color .3s var(--douce), scale var(--ressort-duree) var(--ressort); }
 .vues button[aria-selected="true"] { color: var(--encre); }
-.vues button:active { scale: var(--presse-fort); }
+.vues button:active { scale: var(--presse-fort); transition-duration: var(--m-presse); }
 .vues-goutte { position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% / var(--n)); translate: calc(var(--i) * 100%) 0; border-radius: 999px; /* glisse en translate : rien ne se recalcule */
   background: linear-gradient(180deg, rgb(255 255 255 / .95), rgb(255 255 255 / .7)); border: 1px solid rgb(255 255 255 / .9);
   box-shadow: 0 4px 14px var(--ombre), inset 0 1px 0 #fff; transition: translate var(--ressort-duree) var(--ressort); }

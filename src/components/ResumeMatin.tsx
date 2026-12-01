@@ -79,13 +79,19 @@ export function ResumeMatin({ taches: toutes, noms, proprio, now, modules = [] }
     setLecture(false);
     if (!lu) poserReglage("resumeLu", today);
     // La fermeture ne dépend pas de la fin de l'animation : un minuteur de la durée de sortie (--m-sortie) la termine.
-    const fin = () => { setOuvert(false); setPart(false); bouton.current?.focus({ preventScroll: true }); };
+    // Le focus revient au bouton seulement s'il n'est pas déjà ailleurs (on a pu toucher la barre d'écriture pendant la sortie).
+    const fin = () => {
+      const ici = document.activeElement;
+      setOuvert(false); setPart(false);
+      if (!ici || ici === document.body || ici.closest(".resume")) bouton.current?.focus({ preventScroll: true });
+    };
     clearTimeout(sortie.current);
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) { fin(); return; }
     setPart(true);
     sortie.current = window.setTimeout(fin, parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--m-sortie")) || 260);
   }
-  const ouvrir = () => { clearTimeout(sortie.current); setPart(false); setOuvert(true); };
+  // Rouvert pendant sa sortie : il reste là, et le focus revient dedans (l'effet d'ouverture ne rejoue pas).
+  const ouvrir = () => { clearTimeout(sortie.current); setPart(false); if (ouvert) fermer.current?.focus(); else setOuvert(true); };
   const ecouter = () => {
     if (!parle()) return;
     if (speechSynthesis.speaking) { speechSynthesis.cancel(); setLecture(false); return; }
