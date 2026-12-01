@@ -83,8 +83,9 @@ Secrets de la fonction (dans Supabase, jamais dans l'app) : `ANTHROPIC_API_KEY` 
 ### Travail et repos écrits deux fois (2026-11-30, audit UX)
 
 `src/lib/doublons.ts`, fonction `sansDoublons(taches, horaires)` : à appeler partout où l'on montre des tâches avec les horaires (Agenda, sa tuile et sa carte ; à brancher aussi dans l'accueil et le résumé du matin).
-- Un jour qui a un horaire cache les événements iCloud de ce jour nommés « Travail… » ou « Repos… ».
-- Un événement iCloud d'une journée entière nommé « Repos » ou « Congé » n'est jamais une ligne : il devient la pastille du jour, sauf si Mes horaires dit déjà autre chose.
+- Un jour qui a un horaire cache les événements iCloud de ce jour nommés « Travail », « Travail — C5 » ou « Repos » (formes courtes seulement : « Travail — réunion parents » reste visible).
+- Un événement iCloud d'une journée entière nommé « Repos » ou « Congé » devient la pastille du jour au lieu d'une ligne. Il passe devant un horaire calculé (horaires fixes). Si un horaire saisi à la main dit « travail » ce jour-là, la ligne iCloud reste visible.
+- Une pastille venue d'iCloud ne propose pas « Mon horaire a changé » dans la vue Jour.
 - Rien n'est effacé, ni dans iCloud ni sur le téléphone. Les tâches et les événements créés dans Echo ne sont jamais cachés.
 La vue Mois complète sa dernière semaine avec les premiers jours du mois suivant (plus clairs, touchables). La vue Semaine écrit « 4 pour Dany · 4 pour Sarah ».
 

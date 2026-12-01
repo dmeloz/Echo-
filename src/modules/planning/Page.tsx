@@ -10,7 +10,7 @@ import type { ContexteModule } from "../contrat";
 import { charge, duJour, faitesDuJour, joursAVenir, proposerDeplacement, proposerRepos, trous, hm } from "./semaine";
 import { CODES, heuresDe, phraseDe, type Code } from "../../lib/horaires";
 import { aHorairesFixes } from "../../lib/fixes";
-import { sansDoublons } from "../../lib/doublons";
+import { joursIcloud, sansDoublons } from "../../lib/doublons";
 import { VueMois } from "./Mois";
 import { PageHoraires } from "../horaires/PageHoraires";
 import { ChoixCode } from "../horaires/Feuille";
@@ -42,6 +42,7 @@ export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: Conte
   const tousHoraires = useHoraires();
   // Travail et repos écrits aussi dans iCloud : montrés une seule fois (voir src/lib/doublons.ts).
   const { taches, horaires } = useMemo(() => sansDoublons(toutes ?? [], tousHoraires), [toutes, tousHoraires]);
+  const dIcloud = useMemo(() => joursIcloud(tousHoraires, horaires, proprio), [tousHoraires, horaires, proprio]);
   // Le code de travail de celui qui tient le téléphone, jour par jour.
   const travail = new Map(horaires.filter((h) => h.qui === proprio).map((h) => [h.jour, h.code]));
   // Les horaires de l'autre, partagés dans le foyer quand ils changent (ceux de Dany pour Sarah). Des horaires fixes, on les connaît : pas montrés.
@@ -52,11 +53,12 @@ export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: Conte
   const pastilles = autreEnPastille ? travailAutre : travail;
   const choisirJour = (j: string) => { setJour(j); poserReglage("planningVue", "jour"); };
 
-  // Glisser vers la droite (ou rechoisir Agenda dans le menu) referme « Mes horaires », comme le bouton retour.
+  // Glisser vers la droite fait un pas en arrière, comme le bouton retour : de la saisie à la feuille, de la feuille à l'Agenda.
+  // Rechoisir Agenda dans le menu (detail « debut ») ramène tout de suite à l'Agenda.
   const pasInterne = useRef<(() => boolean) | null>(null);
   useEffect(() => {
     if (!sousPage) return;
-    const retour = () => { if (!pasInterne.current?.()) setSousPage(false); };
+    const retour = (e: Event) => { if ((e as CustomEvent).detail === "debut" || !pasInterne.current?.()) setSousPage(false); };
     addEventListener("echo-retour", retour);
     return () => removeEventListener("echo-retour", retour);
   }, [sousPage]);
@@ -106,7 +108,7 @@ export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: Conte
       <IdeeEcho taches={taches} travail={travail} proprio={proprio} lautre={lautre} noms={noms} now={now} refusees={refusees} onRefuser={(id) => setRefusees((r) => [...r, id])} />
 
       {vue === "jour"
-        ? <VueJour key={jourVu} taches={taches} jour={jourVu} today={today} now={now} noms={noms} ouvrir={ouvrir} travail={travail.get(jourVu)} travailAutre={travailAutre.get(jourVu)} nomAutre={nomAutre} proprio={proprio} aller={aller} creer={creer} />
+        ? <VueJour key={jourVu} taches={taches} jour={jourVu} today={today} now={now} noms={noms} ouvrir={ouvrir} travail={travail.get(jourVu)} travailIcloud={dIcloud.has(jourVu)} travailAutre={travailAutre.get(jourVu)} nomAutre={nomAutre} proprio={proprio} aller={aller} creer={creer} />
         : <VueSemaine taches={taches} jours={jours} today={today} now={now} noms={noms} proprio={proprio} lautre={lautre} travail={travail} travailAutre={travailAutre} nomAutre={nomAutre} onJour={choisirJour} />}
       </>}
     </>
@@ -207,7 +209,7 @@ function BandeauTravail({ code, de, onChanger }: { code: Code; de?: string; onCh
   );
 }
 
-function VueJour({ taches, jour, today, now, noms, ouvrir, travail, travailAutre, nomAutre, proprio, aller, creer }: { taches: Tache[]; jour: string; today: string; now: Date; noms: ContexteModule["noms"]; ouvrir: (t: Tache) => void; travail?: Code; travailAutre?: Code; nomAutre: string; proprio: Personne; aller: (id: string) => void; creer?: ContexteModule["creer"] }) {
+function VueJour({ taches, jour, today, now, noms, ouvrir, travail, travailIcloud, travailAutre, nomAutre, proprio, aller, creer }: { taches: Tache[]; jour: string; today: string; now: Date; noms: ContexteModule["noms"]; ouvrir: (t: Tache) => void; travail?: Code; travailIcloud?: boolean; travailAutre?: Code; nomAutre: string; proprio: Personne; aller: (id: string) => void; creer?: ContexteModule["creer"] }) {
   const aideVue = useReglage("agendaAideVue", false);
   const liste = duJour(taches, jour, today);
   const avecHeure = liste.filter((t) => t.heure && t.jour === jour);
@@ -232,7 +234,7 @@ function VueJour({ taches, jour, today, now, noms, ouvrir, travail, travailAutre
   return (
     <section className="g planning-jour" aria-labelledby="lab-jour">
       <h2 className="jour-titre" id="lab-jour">{libelleJour(jour, now)}</h2>
-      {travail && <BandeauTravail code={travail} onChanger={CODES[travail].auto || aHorairesFixes(noms, proprio) ? undefined : (c) => void changerHoraire(proprio, jour, c)} />}
+      {travail && <BandeauTravail code={travail} onChanger={CODES[travail].auto || travailIcloud || aHorairesFixes(noms, proprio) ? undefined : (c) => void changerHoraire(proprio, jour, c)} />}
       {travailAutre && <BandeauTravail code={travailAutre} de={nomAutre} />}
       {!liste.length && !faites.length && (
         <div className="vide-jour"><b>Rien de prévu ce jour-là</b><span>Aucune tâche, aucun rendez-vous.</span>{creer && jour >= today && <button type="button" className="bouton-texte" onClick={() => creer({ jour })}>Ajouter ce jour-là</button>}</div>
