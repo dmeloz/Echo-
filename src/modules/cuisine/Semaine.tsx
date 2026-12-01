@@ -95,7 +95,7 @@ export function Semaine({ now, noms, proprio, prochaine, setProchaine, onBatch }
 
       {rienDuTout && !ecrit && pense !== "semaine" ? (
         <section key={jours[0]} className="g vide">
-          <span className="vide-icone bleu" aria-hidden="true"><Sparkles size={24} strokeWidth={1.8} animated={false} /></span>
+          <span className="vide-icone" aria-hidden="true"><Sparkles size={24} strokeWidth={1.8} animated={false} /></span>
           <h2>Rien de prévu {prochaine ? "la semaine prochaine" : "cette semaine"}</h2>
           <p>Echo regarde vos horaires, vos goûts et ce qu'il reste à la maison, puis te propose les repas.</p>
           {aPrevoir.length > 0 && <div className="rangee centre"><button type="button" className="bouton" onClick={prevoir}>Prévoir ma semaine</button></div>}

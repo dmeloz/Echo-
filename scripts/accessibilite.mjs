@@ -21,9 +21,10 @@ const serveur = await preview({ preview: { port: 4317, strictPort: true }, logLe
 const adresse = `http://localhost:4317${serveur.config.base}`;
 const navigateur = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
 const page = await (await navigateur.newContext({ ...devices["iPhone 13"], locale: "fr-FR", timezoneId: "Europe/Zurich" })).newPage();
-// Toujours le matin : après 18 h le résumé devient « Demain », et la version du matin ne serait plus lue.
+// Toujours le matin (8 h ou 9 h à Zurich) : après 18 h le résumé devient « Demain », et la version du matin ne serait plus lue.
+// setSystemTime : l'horloge part de là et continue d'avancer (appui long, minuteries).
 const matin = new Date(); matin.setUTCHours(7, 0, 0, 0);
-await page.clock.setFixedTime(matin);
+await page.clock.setSystemTime(matin);
 const fautes = [];
 const rapport = {};
 
@@ -48,7 +49,7 @@ const lire = async (nom, zone) => {
   rapport[nom] = r.violations;
   // Zones de toucher (docs/REGLES-UI.md, § 8) : tout ce qui se touche fait au moins 44 px de haut.
   // axe ne demande que 24 px : on mesure nous-mêmes. Un lien dans une phrase (inline) est exempté, comme dans les WCAG.
-  const petites = await page.evaluate((zone) => [...(zone ? document.querySelector(zone) : document).querySelectorAll("a[href], button, [role=button], [role=tab], [role=switch], summary, input[type=checkbox], select")]
+  const petites = await page.evaluate((zone) => [...((zone ? document.querySelector(zone) : document)?.querySelectorAll("a[href], button, [role=button], [role=tab], [role=switch], summary, input[type=checkbox], select") ?? [])]
     .filter((e) => {
       const s = getComputedStyle(e), r = e.getBoundingClientRect();
       if (!r.width || !r.height || s.visibility === "hidden" || s.display === "inline" || e.closest("[inert], [aria-hidden=true]")) return false;
