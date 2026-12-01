@@ -83,8 +83,9 @@ Secrets de la fonction (dans Supabase, jamais dans l'app) : `ANTHROPIC_API_KEY` 
 ### Travail et repos écrits deux fois (2026-11-30, audit UX)
 
 `src/lib/doublons.ts`, fonction `sansDoublons(taches, horaires)` : à appeler partout où l'on montre des tâches avec les horaires (Agenda, sa tuile et sa carte ; à brancher aussi dans l'accueil et le résumé du matin).
-- Un jour qui a un horaire cache les événements iCloud de ce jour nommés « Travail… » ou « Repos… ».
-- Un événement iCloud d'une journée entière nommé « Repos » ou « Congé » n'est jamais une ligne : il devient la pastille du jour, sauf si Mes horaires dit déjà autre chose.
+- Un jour qui a un horaire cache les événements iCloud de ce jour nommés « Travail », « Travail — C5 » ou « Repos » (formes courtes seulement : « Travail — réunion parents » reste visible).
+- Un événement iCloud d'une journée entière nommé « Repos » ou « Congé » devient la pastille du jour au lieu d'une ligne. Il passe devant un horaire calculé (horaires fixes). Si un horaire saisi à la main dit « travail » ce jour-là, la ligne iCloud reste visible.
+- Une pastille venue d'iCloud ne propose pas « Mon horaire a changé » dans la vue Jour.
 - Rien n'est effacé, ni dans iCloud ni sur le téléphone. Les tâches et les événements créés dans Echo ne sont jamais cachés.
 La vue Mois complète sa dernière semaine avec les premiers jours du mois suivant (plus clairs, touchables). La vue Semaine écrit « 4 pour Dany · 4 pour Sarah ».
 
@@ -156,14 +157,6 @@ Donner des outils à un module :
 - **Code-barres** (`Scanner.tsx`, `codeBarres.ts`) : Stock → « Scanner un code-barres ». La caméra lit le code (lecteur du téléphone s'il existe, sinon la bibliothèque `barcode-detector`, chargée seulement ici, avec son fichier `.wasm` servi par l'app). Le nom vient d'Open Food Facts : seul le numéro du code part sur internet. Un code inconnu se nomme à la main et reste dans `cuisine_codes` (table gardée sur le téléphone, pas envoyée au foyer). Le même produit scanné deux fois compte pour deux.
 - **Plusieurs magasins** : en rangeant un ticket, Echo note l'enseigne de chaque produit dans son habitude (`Habitude.ou`, `nomMagasin()` = premier mot du magasin). Dès que deux enseignes sont connues, le mode « Au magasin » propose de dire où l'on est : ce qui s'achète d'habitude ailleurs passe en bas, sous « D'habitude ailleurs ».
 - Rien à changer côté serveur pour ce lot.
-## Cuisine · vos basiques et le rappel des repas (2026-11-30, audit UX)
-
-- **Vos basiques** (`Courses.tsx`, `Basiques`) : sous « La liste est vide », des puces à cocher (lait, pain, café, œufs…) et un bouton « Ajouter N à la liste ». « Modifier » change la liste proposée (réglage `cuisineBasiques`, gardé sur le téléphone, `nettoyerBasiques`).
-- **Comptés tout de suite comme habituels** : `ajouterBasiques` pose `base: true` sur l'habitude (`versBasique`). `rythmeDe` donne une semaine à un basique acheté au moins une fois, puis son vrai rythme dès trois achats. Les autres produits attendent toujours trois achats. Dans Réglages → Cuisine, un basique pas encore acheté s'affiche aussi, avec « Oublier ».
-- **Rappel « On prévoit les repas ? »** : colonne `abonnements.repas` (0 = dimanche … 6 = samedi, vide = jamais ; dimanche par défaut, migration `rappel_repas`). La fonction `rappels` l'envoie à 17 h le jour choisi (`quoi.ts`, `repasDu`, `HEURE_REPAS`), sauf si 4 soirs ou plus des sept jours suivants ont déjà un repas (`ASSEZ_DE_REPAS`). Réglage : Réglages → Notifications → « Prévoir les repas » (seulement si Cuisine est allumée).
-- **Une notification qui ouvre un endroit** : l'envoi porte `ouvrir: "cuisine/semaine"`. `public/push.js` ouvre Echo à `#cuisine/semaine`, ou prévient l'app déjà ouverte ; `src/lib/ouverture.ts` garde seulement `#cuisine` dans l'adresse (sans trace dans l'historique) et la page du module lit la partie (`lireOuverture`). Un autre module peut s'en servir de la même façon.
-- **Ordre de mise en ligne** : appliquer la migration, puis déployer la fonction `rappels`, puis l'app. (La fonction et l'app marchent aussi sans la colonne : les autres rappels partent quand même.)
-
 ## Maison · lot 1, les corvées (2026-11-27)
 
 Plan et maquette : voir le fil « Construire le module Maison ». Trois parties prévues (Corvées, Entretien, Papiers) ; seules les corvées sont construites, donc seules à l'écran.
@@ -264,3 +257,9 @@ Demande de Dany après l'essai de Sarah : tout ce qui se modifie se touche, sans
 
 - Le mois garde le nom du mois où il finit (décision de Dany) : la période du salaire de décembre est « Janvier », et Janvier ouvre l'année du budget. Le titre affiche l'année pour Janvier (« Janvier 2027 »).
 - **Clôture** (`clotureAnnee(postes, depenses, annee, today, categories)`, vue `ClotureAnnee`) : en Janvier, la carte « 2027 commence · Clôture 2026 » ouvre le résumé de l'année d'avant, depuis le début du budget : dépensé (par catégorie, mois le plus cher), salaires et entrées, mis de côté (part du commun + restes d'enveloppes envoyés à l'épargne), plaisir, et combien de mois chaque enveloppe a tenu. Tout est recalculé, rien n'est figé.
+
+## Budget · la phrase « par jour » et la forme des chiffres (2026-11-30, audit UX point 6)
+
+- **En haut du mois en cours** (`parJourDuMois`, `parJour`) : « Courses : 16 par jour · Plaisir : 8 par jour, jusqu'au 24 décembre ». Les Courses d'abord, puis le Plaisir, puis les autres enveloppes avec un budget ; deux au plus. Une enveloppe dépassée (même sous zéro par un report) dit « dépassé de … » ; moins d'un franc par jour ou le dernier jour, elle dit ce qui reste. Le même calcul (`parJour`) sert sous chaque enveloppe.
+- **Une seule forme pour les montants** : `chf` écrit le montant exact (centimes seulement s'il y en a) avec une espace insécable normale pour les milliers (l'espace fine se voyait à peine : « 3300 ») ; `chfRond` donne les francs ronds. Les grands chiffres (`Chf grand`) sont en francs ronds, sauf Entre nous (`exact` : c'est ce qu'on vire). Le détail garde les centimes.
+

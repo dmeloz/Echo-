@@ -101,8 +101,8 @@ Deno.serve(async (req) => {
       .order("foyer_id").order("cle").range(de, de + 999);
     if (e) { console.warn("[rappels] horaires", e.message); break; }
     for (const x of page ?? []) {
-      const d = x.data as { qui?: unknown; jour?: unknown } | null;
-      if (d && typeof d.qui === "string" && typeof d.jour === "string") horairesDe(x.foyer_id).poses.push({ qui: d.qui, jour: d.jour });
+      const d = x.data as { qui?: unknown; jour?: unknown; code?: unknown } | null;
+      if (d && typeof d.qui === "string" && typeof d.jour === "string") horairesDe(x.foyer_id).poses.push({ qui: d.qui, jour: d.jour, code: typeof d.code === "string" ? d.code : "" });
     }
     if (!page || page.length < 1000) break;
   }

@@ -5,7 +5,7 @@
 export interface Abonne { id: string; place: "moi" | "elle"; fuseau: string; aLHeure: boolean; matin: string | null; repas?: number | null; soir?: string | null }
 export interface TacheLue { id: string; titre: string; jour: string; heure: string; qui: "moi" | "elle" | "nous"; fait: number | null; evt?: boolean; ical?: unknown }
 // Mes horaires du foyer : les jours posés (seuls qui et jour comptent ici), et qui a des horaires fixes (lundi à vendredi, comme lib/fixes.ts).
-export interface HorairesLus { poses: Array<{ qui: string; jour: string }>; fixes?: string[] }
+export interface HorairesLus { poses: Array<{ qui: string; jour: string; code?: string }>; fixes?: string[] }
 // Un papier du foyer (Maison → Papiers) : ce qu'il y a à faire, pour quand, et le montant en centimes s'il faut payer.
 export interface PapierLu { id: string; titre: string; quoi: string; echeance?: string; fait?: string; montant?: number }
 // ouvrir : où Echo s'ouvre quand on touche la notification (« module/partie »). Absent : là où il était.
@@ -46,19 +46,22 @@ const ecartJours = (de: string, a: string) => Math.round((Date.parse(`${a}T12:00
 const francs = (c: number) => `${Math.floor(c / 100)}.${String(c % 100).padStart(2, "0")} CHF`;
 
 // La règle de src/lib/doublons.ts (même règle que l'app), recopiée ici car ce fichier reste sans dépendance :
-// un événement iCloud « Travail… » ou « Repos… » d'un jour qui a un horaire n'est pas compté, et un « Repos » ou « Congé » d'iCloud
-// d'une journée entière n'est jamais une chose à faire. Une personne aux horaires fixes a un horaire du lundi au vendredi.
+// 1. un événement iCloud « Travail », « Travail — C5 » ou « Repos » d'un jour qui a un horaire n'est pas compté ;
+// 2. un « Repos » ou « Congé » d'iCloud d'une journée entière n'est pas une chose à faire, sauf si un horaire saisi à la main
+//    dit qu'on travaille ce jour-là (les deux se contredisent : la ligne reste).
+// Une personne aux horaires fixes (calculés, pas saisis) a un horaire du lundi au vendredi.
+const TRAVAIL = new Set(["C1", "C2", "C3", "C4", "C5", "C6", "FIX"]); // les codes de travail de lib/horaires.ts
 const nomSimple = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 const enSemaine = (jour: string) => { const j = new Date(jour + "T12:00:00Z").getUTCDay(); return j >= 1 && j <= 5; };
 export function sansDoublons(taches: TacheLue[], h: HorairesLus = { poses: [] }): TacheLue[] {
-  const poses = new Set(h.poses.map((x) => x.qui + "|" + x.jour));
+  const poses = new Map(h.poses.map((x) => [x.qui + "|" + x.jour, x.code ?? ""]));
   const aHoraire = (qui: string, jour: string) => poses.has(qui + "|" + jour) || (!!h.fixes?.includes(qui) && enSemaine(jour));
   return taches.filter((t) => {
     if (!t.evt || !t.ical) return true;
     const n = nomSimple(t.titre);
-    if (!t.heure && /^(repos|conges?)(?![a-z])/.test(n)) return false;
     const qui = t.qui === "nous" ? ["moi", "elle"] : [t.qui];
-    return !(/^(travail|repos)(?![a-z])/.test(n) && qui.some((q) => aHoraire(q, t.jour)));
+    if (!t.heure && /^(repos|conges?)$/.test(n)) return qui.some((q) => TRAVAIL.has(poses.get(q + "|" + t.jour) ?? "") && poses.get(q + "|" + t.jour) !== "FIX");
+    return !(/^(travail|repos)(\s*[-–—:]?\s*[a-z]{0,3}\d{0,2})?$/.test(n) && qui.some((q) => aHoraire(q, t.jour)));
   });
 }
 

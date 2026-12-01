@@ -12,7 +12,7 @@ import type { ContexteModule } from "../contrat";
 import { changerCompteAPayer, changerValeur, choisirFin, cocherCharge, commencer, payer, rembourser } from "./actions";
 import { FeuilleCategories, FeuilleChanger, FeuilleDebut, FeuilleDepense, FeuillePoste, FeuilleSolde, FeuilleTreizieme, type Nouveau } from "./Feuilles";
 import {
-  PART_PLAISIR, aRemplir, clotureAnnee, debutAccepte, debutDuMois, estTreizieme, avances, avancee, avecTickets, bilan, bornes, chf, debutBudget, duA, estTicket, dernierSolde, duMois, enveloppes, jourLong, moisDe, nomMois, parMois, periode, plusMoisB, pointDuMois, resteAPayer, chargesFixes, chercher, frequentes, OUVRIR_DEPENSE, type Payeur, finsAChoisir, soldeEstime, estPayee, toutesCategories, tropVite, enveloppesTropPetites, valeurDe, vivants,
+  PART_PLAISIR, aRemplir, chfRond, parJour, parJourDuMois, clotureAnnee, debutAccepte, debutDuMois, estTreizieme, avances, avancee, avecTickets, bilan, bornes, chf, debutBudget, duA, estTicket, dernierSolde, duMois, enveloppes, jourLong, moisDe, nomMois, parMois, periode, plusMoisB, pointDuMois, resteAPayer, chargesFixes, chercher, frequentes, OUVRIR_DEPENSE, type Payeur, finsAChoisir, soldeEstime, estPayee, toutesCategories, tropVite, enveloppesTropPetites, valeurDe, vivants,
   type APayer, type Bilan, type Categorie, type CompteSolde, type Depense, type Enveloppe, type Poste, type Solde,
 } from "./donnees";
 
@@ -20,7 +20,13 @@ type Partie = "mois" | "charges" | "comptes";
 const PARTIES: Partie[] = ["mois", "charges", "comptes"];
 const NOM_PARTIE: Record<Partie, string> = { mois: "Mois", charges: "Charges", comptes: "Comptes" };
 const NOM_COMPTE: Record<string, string> = { commun: "compte commun", facture: "compte facture" };
-const Chf = ({ c, grand }: { c: number; grand?: boolean }) => <span className={`budget-chiffre${grand ? " grand" : ""}${c < 0 ? " negatif" : ""}`}>{chf(c)}</span>;
+// Un grand chiffre est en francs ronds (les centimes sont dans le détail) ; les autres restent exacts.
+// exact : ce qu'on va virer pour de vrai (Entre nous) garde ses centimes, même en grand.
+// Un petit négatif qu'on arrondirait à « 0 » garde ses centimes : un dépassement de 40 centimes se voit, en rouge.
+const Chf = ({ c, grand, exact }: { c: number; grand?: boolean; exact?: boolean }) => {
+  const rond = grand && !exact && !(c < 0 && c > -50), texte = rond ? chfRond(c) : chf(c);
+  return <span className={`budget-chiffre${grand ? " grand" : ""}${texte.startsWith("−") ? " negatif" : ""}`}>{texte}</span>;
+};
 // Une entrée d'un seul mois (13e salaire) : elle commence et s'arrête ce mois-là.
 const unSeulMois = (p: Poste, mois: string) => p.fin === plusMoisB(mois, 1) && p.valeurs.every((v) => v.des === mois);
 // La coche qui se dessine (gardée à la main, comme dans Cuisine : les modules ne s'importent pas entre eux).
@@ -47,13 +53,14 @@ const nomEnveloppe = (e: Enveloppe, cats: Map<string, string>) => (e.sansBudget 
 
 // Une enveloppe (Courses, Plaisir, Frais divers, ou une catégorie sans budget). La toucher ouvre son détail.
 function CarteEnveloppe({ e, nom, enCours, restants, vite, onOuvrir }: { e: Enveloppe; nom: string; enCours: boolean; restants: number; vite?: number | null; onOuvrir?: () => void }) {
+  const pj = enCours ? parJour(e, restants) : null;
   const corps = (
     <>
       <div className="budget-tete"><b>{nom}</b><span className={!e.sansBudget && e.reste < 0 ? "depasse" : ""}>{e.sansBudget ? <>dépensé <b>{chf(e.depense)}</b></> : e.reste < 0 ? `dépassé de ${chf(-e.reste)}` : <>reste <b>{chf(e.reste)}</b></>}</span></div>
       {!e.sansBudget && <div className="barre"><i style={{ width: `${part(e.depense, e.budget)}%` }} className={e.reste < 0 ? "depasse" : ""} /></div>}
       {/* Echo prévient avant le dépassement : la fin de mois prévue, si le rythme continue. */}
       {vite != null && <small className="budget-rythme">À ce rythme, environ {chf(vite)} à la fin du mois</small>}
-      <small>{e.sansBudget ? "Pas de budget pour cette catégorie" : `${chf(e.depense)} sur ${chf(e.budget)}${enCours && e.reste > 0 && restants > 1 ? ` · environ ${chf(Math.floor(e.reste / restants / 100) * 100)} par jour pendant ${restants} jours` : ""}`}</small>
+      <small>{e.sansBudget ? "Pas de budget pour cette catégorie" : `${chf(e.depense)} sur ${chf(e.budget)}${pj !== null ? ` · environ ${chf(pj)} par jour pendant ${restants} jours` : ""}`}</small>
     </>
   );
   return onOuvrir ? <button type="button" className="g budget-enveloppe" onClick={() => { vibrer(4); onOuvrir(); }}>{corps}</button> : <section className="g budget-enveloppe">{corps}</section>;
@@ -99,8 +106,16 @@ function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, ap
   // Janvier ouvre l'année : la clôture de l'année d'avant est à côté, s'il y a eu un budget cette année-là.
   const anneeFinie = mois.endsWith("-01") && bornes(mois).du <= today ? String(Number(mois.slice(0, 4)) - 1) : null;
   const cloture = useMemo(() => anneeFinie ? clotureAnnee(postes, depenses, anneeFinie, today, categories) : null, [anneeFinie, postes, depenses, today, categories]);
+  // La phrase qui compte, en haut : ce qu'on peut encore dépenser par jour (mois en cours seulement).
+  const jours = enCours ? parJourDuMois(postes, depenses, mois, today, categories) : null;
   return (
     <>
+      {jours && (
+        <p className="phrase">
+          {/* La date suit la dernière ligne « par jour » (jamais une ligne dépassée). */}
+          {jours.lignes.map((l, i) => <span key={l.cat}>{i > 0 && " · "}<b>{nomEnveloppe({ cat: l.cat, nom: l.nom, budget: 1, depense: 0, reste: 0 }, cats)}</b> : {l.c !== null ? `${chf(l.c)} par jour${i === jours.lignes.findLastIndex((x) => x.c !== null) ? ` jusqu'au ${jourLong(jours.au)}` : ""}` : l.reste < 0 ? `dépassé de ${chf(-l.reste)}` : l.reste > 0 ? `reste ${chf(l.reste)}` : "plus rien"}</span>)}
+        </p>
+      )}
       {cloture && (
         <button type="button" className="budget-a-remplir" onClick={() => { vibrer(4); onCloture(cloture.annee); }}>
           <b>{mois.slice(0, 4)} commence · Clôture {cloture.annee}</b><span>Ce que l'année a donné : dépensé, mis de côté, les enveloppes.</span>
@@ -526,7 +541,7 @@ function EntreNous({ depenses, categories, noms, proprio, onRetour, onDepense }:
       <p className="phrase">{qui.length ? "Ce que l'un de vous a payé pour le foyer avec son argent. Le compte commun le lui doit." : <><b>Tout est à jour entre vous.</b> Quand l'un de vous paie une dépense du foyer avec son argent, elle arrive ici.</>}</p>
       {qui.map((q) => (
         <section className={`g liste-stock budget-liste`} key={q}>
-          <div className="budget-tete colonne"><small>{q === proprio ? "Le compte commun te doit" : `Le compte commun doit à ${noms[q]}`}</small><Chf c={du[q]} grand /></div>
+          <div className="budget-tete colonne"><small>{q === proprio ? "Le compte commun te doit" : `Le compte commun doit à ${noms[q]}`}</small><Chf c={du[q]} grand exact /></div>
           <ul>{avances(depenses, q).map((d) => <LigneDepense key={d.id} d={d} cats={cats} noms={noms} proprio={proprio} onOuvrir={onDepense} />)}</ul>
           <button type="button" className="bouton petit budget-rendu" onClick={() => { vibrer(8); rembourser(q, depenses); }}>C'est rendu</button>
           <p className="aide-champ">À toucher quand le virement du compte commun vers {q === proprio ? "ton compte" : `le compte de ${noms[q]}`} est fait.</p>

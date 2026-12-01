@@ -133,3 +133,17 @@ describe("rappels : travail et repos d'iCloud pas comptés deux fois", () => {
     expect(aEnvoyer({ ...a, place: "elle" }, l.map((x) => ({ ...x, qui: "elle" as const })), a7h30, [], [], { poses: [], fixes: ["elle"] })[0].titre).toBe("Une chose à faire aujourd'hui");
   });
 });
+
+describe("rappels : la règle anti-doublon suit celle de l'app", () => {
+  const ic = { uid: "u" };
+  it("seules les formes courtes sont reconnues", () => {
+    const l = [t({ id: "1", titre: "Travail — réunion parents", heure: "18:00", evt: true, ical: ic }), t({ id: "2", titre: "Travail", heure: "08:00", evt: true, ical: ic })];
+    expect(aEnvoyer(a, l, a7h30, [], [], { poses: [{ qui: "moi", jour: "2026-11-27", code: "C5" }] })[0].titre).toBe("Une chose à faire aujourd'hui");
+  });
+  it("un Repos d'iCloud reste visible si un horaire saisi dit travail", () => {
+    const l = [t({ id: "1", titre: "Repos", evt: true, ical: ic })];
+    expect(aEnvoyer(a, l, a7h30, [], [], { poses: [{ qui: "moi", jour: "2026-11-27", code: "C5" }] })).toHaveLength(1);
+    expect(aEnvoyer(a, l, a7h30, [], [], { poses: [{ qui: "moi", jour: "2026-11-27", code: "R" }] })).toHaveLength(0);
+    expect(aEnvoyer({ ...a, place: "elle" }, [{ ...l[0], qui: "elle" }], a7h30, [], [], { poses: [], fixes: ["elle"] })).toHaveLength(0);
+  });
+});

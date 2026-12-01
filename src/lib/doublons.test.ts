@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pastilleIcloud, sansDoublons } from "./doublons";
+import { joursIcloud, pastilleIcloud, sansDoublons } from "./doublons";
 import type { Horaire } from "./horaires";
 import type { Tache } from "./types";
 
@@ -39,6 +39,29 @@ describe("le travail et le repos écrits deux fois (Mes horaires et iCloud)", ()
     expect(ids(r.taches)).toEqual(["d"]); // avec une heure et sans horaire ce jour-là : il reste une ligne
     expect(r.horaires).toEqual([...horaires, { qui: "moi", jour: "2026-12-13", code: "R" }, { qui: "moi", jour: "2026-12-14", code: "CHR" }]);
     expect(pastilleIcloud(taches[3])).toBeNull();
+  });
+
+  it("ne reconnaît que les formes courtes : une réunion « Travail — … » ou « Repos chez mamie » restent visibles", () => {
+    const taches = [
+      evt("a", "Travail — réunion parents 18h", "2026-12-01", { heure: "18:00" }),
+      evt("b", "Travail: C5", "2026-12-01", { heure: "08:00" }),
+      evt("c", "Travail", "2026-12-01", { heure: "08:00" }),
+      evt("d", "Repos chez mamie", "2026-12-13"),
+      evt("e", "Repos du dos", "2026-12-06", { heure: "10:00" }),
+    ];
+    const r = sansDoublons(taches, horaires);
+    expect(ids(r.taches)).toEqual(["a", "d", "e"]);
+    expect(r.horaires).toBe(horaires);
+  });
+
+  it("un congé iCloud passe devant un horaire calculé, et reste une ligne si un horaire saisi dit « travail »", () => {
+    const fixes: Horaire[] = [{ qui: "elle", jour: "2026-12-03", code: "FIX" }, { qui: "elle", jour: "2026-12-04", code: "FIX" }, { qui: "moi", jour: "2026-12-01", code: "C5" }, { qui: "moi", jour: "2026-12-06", code: "R" }];
+    const taches = [evt("a", "Congé", "2026-12-03", { qui: "elle" }), evt("b", "Congé", "2026-12-01"), evt("c", "Congé", "2026-12-06")];
+    const r = sansDoublons(taches, fixes);
+    expect(ids(r.taches)).toEqual(["b"]); // contredit le C5 saisi : on le laisse voir
+    expect(r.horaires).toEqual([fixes[1], fixes[2], fixes[3], { qui: "elle", jour: "2026-12-03", code: "CHR" }]);
+    expect([...joursIcloud(fixes, r.horaires, "elle")]).toEqual(["2026-12-03"]);
+    expect(joursIcloud(fixes, r.horaires, "moi").size).toBe(0);
   });
 
   it("regarde l'horaire de la personne concernée ; à deux, l'un des deux suffit", () => {

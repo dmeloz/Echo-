@@ -159,7 +159,7 @@ export default function App() {
       // (glisser depuis le bord gauche) ne saute plus d'un module à l'autre au hasard.
       history.replaceState(null, "", "#" + id);
       document.querySelector(".defile")?.scrollTo(0, 0);
-    } else dispatchEvent(new Event("echo-retour")); // rechoisir la page ouverte ramène à son début (sommaire des Réglages)
+    } else dispatchEvent(new CustomEvent("echo-retour", { detail: "debut" })); // rechoisir la page ouverte ramène à son début (sommaire des Réglages)
     setPage(id);
   };
   const ouvrir = (t: Tache | null, pre: Compris | null = null) => setFeuille({ ouverte: true, tache: t, pre });

@@ -17,7 +17,7 @@ import {
 import { budget } from "./index";
 import { OUTILS_BUDGET } from "./outilsEcho";
 import { lirePostes } from "./calendrier";
-import { PART_PLAISIR, clotureAnnee, poserDebuts, alertesBudget, chercher, frequentes, enveloppesTropPetites, finsAChoisir, matinBudget, pointDuMois, projection, soldeEstime, tropVite } from "./donnees";
+import { PART_PLAISIR, chfRond, parJourDuMois, clotureAnnee, poserDebuts, alertesBudget, chercher, frequentes, enveloppesTropPetites, finsAChoisir, matinBudget, pointDuMois, projection, soldeEstime, tropVite } from "./donnees";
 import type { Action, ContexteEcho } from "../../lib/echo/outils";
 
 // Un foyer d'essai (des chiffres ronds, pas ceux d'un vrai foyer).
@@ -486,7 +486,7 @@ describe("le résumé du matin", () => {
 
 describe("écrire et lire un montant", () => {
   it("écrit les francs, et les centimes seulement s'il y en a", () => {
-    expect(chf(200_000)).toBe("2 000");
+    expect(chf(200_000)).toBe("2 000");
     expect(chf(983)).toBe("9.83");
     expect(chf(66_460)).toBe("664.60");
     expect(chf(-7_000)).toBe("−70");
@@ -953,5 +953,39 @@ describe("la clôture : corrections de la revue", () => {
     // Un dépassement du plaisir pris sur l'épargne ne gonfle pas le plaisir.
     const pris = FOYER.map((p) => p.id === PART_PLAISIR ? { ...p, fins: { "2026-11": { choix: "epargne" as const, c: -5_000, quand: 1 } } } : p);
     expect(clotureAnnee(pris, ds, "2026", "2026-12-27")!.plaisir).toBe(2 * b.plaisir); // un seul mois fini : rien à comparer
+  });
+});
+
+describe("les chiffres et la phrase « par jour »", () => {
+  beforeEach(() => poserDebuts([]));
+  it("une seule forme : espace insécable des milliers, francs ronds pour les grands chiffres", () => {
+    expect(chf(412_700)).toBe("4 127");
+    expect(chf(314_983)).toBe("3 149.83");
+    expect(chfRond(66_460)).toBe("665");
+    expect(chfRond(314_983)).toBe("3 150");
+    expect(chfRond(-40)).toBe("0"); // pas de « −0 »
+    expect(chfRond(-25_050)).toBe("−251"); // .5 pareil des deux côtés
+    expect(chfRond(25_050)).toBe("251");
+    expect(lireMontant(chf(314_983))).toBe(314_983); // ce qui est écrit se relit
+  });
+  it("« Courses : 16 par jour jusqu'au 24 » : Courses puis Plaisir, une enveloppe dépassée le dit", () => {
+    const postes = [...FOYER, poste({ id: "plaisir-env", sorte: "foyer", compte: "commun", cat: "plaisir" }, 20_000)];
+    const D = (id: string, c: number, cat: string): Depense => ({ id, jour: "2026-12-01", c, quoi: "", cat, qui: "commun", cree: 1 });
+    const j = parJourDuMois(postes, [D("a", 10_000, "courses"), D("b", 30_000, "plaisir")], M, "2026-11-30")!;
+    expect(j.au).toBe("2026-12-24");
+    expect(j.lignes.map((l) => l.cat)).toEqual(["courses", "plaisir"]);
+    expect(j.lignes[0].c).toBe(Math.floor(40_000 / 25 / 100) * 100); // 25 jours qui restent, aujourd'hui compris
+    expect(j.lignes[1]).toMatchObject({ c: null, reste: -10_000 });
+    // Moins d'un franc par jour, ou le dernier jour : on dit ce qui reste, pas « 0 par jour ».
+    expect(parJourDuMois(postes, [D("a", 49_000, "courses")], M, "2026-11-30")!.lignes[0]).toMatchObject({ c: null, reste: 1_000 });
+    expect(parJourDuMois(postes, [], M, "2026-12-24")!.lignes[0]).toMatchObject({ c: null, reste: 50_000 });
+    // Sous zéro par un dépassement reporté : Courses reste en tête et dit le dépassement.
+    const reporte = postes.map((p) => p.id === "courses" ? { ...p, fins: { "2026-11": { choix: "report" as const, c: -60_000, quand: 1 } } } : p);
+    expect(parJourDuMois(reporte, [], M, "2026-11-30")!.lignes[0]).toMatchObject({ cat: "courses", c: null, reste: -10_000 });
+    expect(parJourDuMois(postes, [], M, "2026-12-25")).toBeNull(); // mois fini
+    // Une enveloppe à l'année (Vacances) ou encore à remplir ne prend pas la place des Courses ou du Plaisir.
+    const autres = [...FOYER.filter((p) => p.id !== "courses"), poste({ id: "vacances", sorte: "foyer", compte: "commun", cat: "vacances", rythme: "an" }, 1_200_000),
+      { ...poste({ id: "courses", sorte: "foyer", compte: "commun", cat: "courses" }, 0) }];
+    expect(parJourDuMois(autres, [], M, "2026-11-30")!.lignes.map((l) => l.cat)).toEqual(["plaisir"]);
   });
 });
