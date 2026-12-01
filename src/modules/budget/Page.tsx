@@ -22,9 +22,10 @@ const NOM_PARTIE: Record<Partie, string> = { mois: "Mois", charges: "Charges", c
 const NOM_COMPTE: Record<string, string> = { commun: "compte commun", facture: "compte facture" };
 // Un grand chiffre est en francs ronds (les centimes sont dans le détail) ; les autres restent exacts.
 // exact : ce qu'on va virer pour de vrai (Entre nous) garde ses centimes, même en grand.
+// Un petit négatif qu'on arrondirait à « 0 » garde ses centimes : un dépassement de 40 centimes se voit, en rouge.
 const Chf = ({ c, grand, exact }: { c: number; grand?: boolean; exact?: boolean }) => {
-  const rond = grand && !exact, texte = rond ? chfRond(c) : chf(c);
-  return <span className={`budget-chiffre${grand ? " grand" : ""}${c < 0 && texte.startsWith("−") ? " negatif" : ""}`}>{texte}</span>;
+  const rond = grand && !exact && !(c < 0 && c > -50), texte = rond ? chfRond(c) : chf(c);
+  return <span className={`budget-chiffre${grand ? " grand" : ""}${texte.startsWith("−") ? " negatif" : ""}`}>{texte}</span>;
 };
 // Une entrée d'un seul mois (13e salaire) : elle commence et s'arrête ce mois-là.
 const unSeulMois = (p: Poste, mois: string) => p.fin === plusMoisB(mois, 1) && p.valeurs.every((v) => v.des === mois);
@@ -52,13 +53,14 @@ const nomEnveloppe = (e: Enveloppe, cats: Map<string, string>) => (e.sansBudget 
 
 // Une enveloppe (Courses, Plaisir, Frais divers, ou une catégorie sans budget). La toucher ouvre son détail.
 function CarteEnveloppe({ e, nom, enCours, restants, vite, onOuvrir }: { e: Enveloppe; nom: string; enCours: boolean; restants: number; vite?: number | null; onOuvrir?: () => void }) {
+  const pj = enCours ? parJour(e, restants) : null;
   const corps = (
     <>
       <div className="budget-tete"><b>{nom}</b><span className={!e.sansBudget && e.reste < 0 ? "depasse" : ""}>{e.sansBudget ? <>dépensé <b>{chf(e.depense)}</b></> : e.reste < 0 ? `dépassé de ${chf(-e.reste)}` : <>reste <b>{chf(e.reste)}</b></>}</span></div>
       {!e.sansBudget && <div className="barre"><i style={{ width: `${part(e.depense, e.budget)}%` }} className={e.reste < 0 ? "depasse" : ""} /></div>}
       {/* Echo prévient avant le dépassement : la fin de mois prévue, si le rythme continue. */}
       {vite != null && <small className="budget-rythme">À ce rythme, environ {chf(vite)} à la fin du mois</small>}
-      <small>{e.sansBudget ? "Pas de budget pour cette catégorie" : `${chf(e.depense)} sur ${chf(e.budget)}${enCours && parJour(e, restants) !== null ? ` · environ ${chf(parJour(e, restants)!)} par jour pendant ${restants} jours` : ""}`}</small>
+      <small>{e.sansBudget ? "Pas de budget pour cette catégorie" : `${chf(e.depense)} sur ${chf(e.budget)}${pj !== null ? ` · environ ${chf(pj)} par jour pendant ${restants} jours` : ""}`}</small>
     </>
   );
   return onOuvrir ? <button type="button" className="g budget-enveloppe" onClick={() => { vibrer(4); onOuvrir(); }}>{corps}</button> : <section className="g budget-enveloppe">{corps}</section>;
@@ -110,8 +112,8 @@ function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, ap
     <>
       {jours && (
         <p className="phrase">
-          {jours.lignes.map((l, i) => <span key={l.cat}>{i > 0 && " · "}<b>{nomEnveloppe({ cat: l.cat, nom: l.nom, budget: 1, depense: 0, reste: 0 }, cats)}</b> : {l.c !== null ? `${chf(l.c)} par jour` : l.reste < 0 ? `dépassé de ${chf(-l.reste)}` : l.reste > 0 ? `reste ${chf(l.reste)}` : "plus rien"}</span>)}
-          {jours.lignes.some((l) => l.c !== null) && `, jusqu'au ${jourLong(jours.au)}`}
+          {/* La date suit la dernière ligne « par jour » (jamais une ligne dépassée). */}
+          {jours.lignes.map((l, i) => <span key={l.cat}>{i > 0 && " · "}<b>{nomEnveloppe({ cat: l.cat, nom: l.nom, budget: 1, depense: 0, reste: 0 }, cats)}</b> : {l.c !== null ? `${chf(l.c)} par jour${i === jours.lignes.findLastIndex((x) => x.c !== null) ? ` jusqu'au ${jourLong(jours.au)}` : ""}` : l.reste < 0 ? `dépassé de ${chf(-l.reste)}` : l.reste > 0 ? `reste ${chf(l.reste)}` : "plus rien"}</span>)}
         </p>
       )}
       {cloture && (

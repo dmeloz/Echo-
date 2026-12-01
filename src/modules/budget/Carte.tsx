@@ -6,7 +6,7 @@ import { db } from "../../data/db";
 import { lirePostes } from "./calendrier";
 import { auJour } from "../../lib/dates";
 import type { ContexteModule } from "../contrat";
-import { aRemplir, bilan, chf, echeancesDu, moisDe } from "./donnees";
+import { aRemplir, bilan, chf, chfRond, echeancesDu, moisDe } from "./donnees";
 
 // La carte vivante du Budget : ce qui te reste ce mois-ci (une barre qui se vide doucement), et ce qui est à payer aujourd'hui.
 // Pas de bouton « payer » ici : ce qui coûte de l'argent se fait dans le Budget.
@@ -22,9 +22,9 @@ export function CarteBudget({ proprio, now, aller }: ContexteModule) {
   return (
     <CarteVivante id="budget" titre="Budget" Icone={Wallet} urgent={dues.length > 0} aller={aller}>
       {pret ? <>
-        <p className="cv-grand cv-chiffre">Il te reste <Chiffre valeur={b.reste[proprio]} format={chf} /></p>
+        <p className="cv-grand cv-chiffre">Il te reste <Chiffre valeur={b.reste[proprio]} format={chfRond} /></p>
         <div className="cv-barre" role="img" aria-label={`${Math.round(part * 100)} % de ton revenu reste ce mois-ci`}><i style={{ width: `${part * 100}%` }} /></div>
-        <p className="cv-petit">Commun : {chf(b.resteCommun)}</p>
+        <p className="cv-petit">Commun : {chfRond(b.resteCommun)}</p>
       </> : <p className="cv-grand">Des montants à remplir</p>}
       {dues.length > 0 && <p className="cv-alerte">{retard ? "En retard" : "À payer aujourd'hui"} : {dues.length === 1 ? `${dues[0].titre}, ${chf(total)}` : `${dues.length} choses, ${chf(total)}`}</p>}
     </CarteVivante>

@@ -4,7 +4,7 @@ import { db } from "../../data/db";
 import { lirePostes } from "./calendrier";
 import { auJour } from "../../lib/dates";
 import type { ContexteModule } from "../contrat";
-import { aRemplir, bilan, chf, moisDe, resteAPayer } from "./donnees";
+import { aRemplir, bilan, chf, chfRond, moisDe, resteAPayer } from "./donnees";
 
 // La tuile de l'accueil : ce qui te reste ce mois-ci, ou la prochaine facture à payer.
 export function TuileBudget({ proprio, now, aller }: ContexteModule) {
@@ -14,7 +14,7 @@ export function TuileBudget({ proprio, now, aller }: ContexteModule) {
     const mois = moisDe(auJour(0, now)), b = bilan(d.postes, mois);
     const du = resteAPayer(d.apayer)[0];
     texte = du && du.echeance <= auJour(7, now) ? `À payer : ${du.titre}, ${chf(du.c)}`
-      : !d.postes.some((p) => aRemplir(p, mois)) || b.revenu[proprio] > 0 ? `Il te reste ${chf(b.reste[proprio])} · commun ${chf(b.resteCommun)}` : "Des montants à remplir";
+      : !d.postes.some((p) => aRemplir(p, mois)) || b.revenu[proprio] > 0 ? `Il te reste ${chfRond(b.reste[proprio])} · commun ${chfRond(b.resteCommun)}` : "Des montants à remplir";
   }
   return (
     <a className="tuile" href="#budget" onClick={(e) => { e.preventDefault(); aller("budget"); }}>

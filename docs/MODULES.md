@@ -245,6 +245,6 @@ Demande de Dany après l'essai de Sarah : tout ce qui se modifie se touche, sans
 
 ## Budget · la phrase « par jour » et la forme des chiffres (2026-11-30, audit UX point 6)
 
-- **En haut du mois en cours** (`parJourDuMois`, `parJour`) : « Courses : 16 par jour · Plaisir : 8 par jour, jusqu'au 24 décembre ». Les Courses d'abord, puis le Plaisir, puis les autres enveloppes avec un budget ; deux au plus. Une enveloppe dépassée (même sous zéro par un report) dit « dépassé de … » ; moins d un franc par jour ou le dernier jour, elle dit ce qui reste. Le même calcul (`parJour`) sert sous chaque enveloppe.
+- **En haut du mois en cours** (`parJourDuMois`, `parJour`) : « Courses : 16 par jour · Plaisir : 8 par jour, jusqu'au 24 décembre ». Les Courses d'abord, puis le Plaisir, puis les autres enveloppes avec un budget ; deux au plus. Une enveloppe dépassée (même sous zéro par un report) dit « dépassé de … » ; moins d'un franc par jour ou le dernier jour, elle dit ce qui reste. Le même calcul (`parJour`) sert sous chaque enveloppe.
 - **Une seule forme pour les montants** : `chf` écrit le montant exact (centimes seulement s'il y en a) avec une espace insécable normale pour les milliers (l'espace fine se voyait à peine : « 3300 ») ; `chfRond` donne les francs ronds. Les grands chiffres (`Chf grand`) sont en francs ronds, sauf Entre nous (`exact` : c'est ce qu'on vire). Le détail garde les centimes.
 

@@ -983,5 +983,9 @@ describe("les chiffres et la phrase « par jour »", () => {
     const reporte = postes.map((p) => p.id === "courses" ? { ...p, fins: { "2026-11": { choix: "report" as const, c: -60_000, quand: 1 } } } : p);
     expect(parJourDuMois(reporte, [], M, "2026-11-30")!.lignes[0]).toMatchObject({ cat: "courses", c: null, reste: -10_000 });
     expect(parJourDuMois(postes, [], M, "2026-12-25")).toBeNull(); // mois fini
+    // Une enveloppe à l'année (Vacances) ou encore à remplir ne prend pas la place des Courses ou du Plaisir.
+    const autres = [...FOYER.filter((p) => p.id !== "courses"), poste({ id: "vacances", sorte: "foyer", compte: "commun", cat: "vacances", rythme: "an" }, 1_200_000),
+      { ...poste({ id: "courses", sorte: "foyer", compte: "commun", cat: "courses" }, 0) }];
+    expect(parJourDuMois(autres, [], M, "2026-11-30")!.lignes.map((l) => l.cat)).toEqual(["plaisir"]);
   });
 });

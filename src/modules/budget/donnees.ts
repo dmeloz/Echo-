@@ -501,7 +501,9 @@ export function parJourDuMois(postes: Poste[], depenses: Depense[], mois: string
   const { restants } = avancee(mois, today);
   const ordre = (cat: string) => (cat === "courses" ? 0 : cat === "plaisir" ? 1 : 2);
   // Une enveloppe passée sous zéro par un dépassement reporté reste là : c'est quand elle va mal qu'on doit la voir.
-  const lignes = enveloppes(postes, depenses, mois, categories).filter((e) => !e.sansBudget && (e.budget > 0 || e.reste < 0))
+  // Pas les enveloppes à l'année (Vacances : ce n'est pas un budget de tous les jours) ni celles encore à remplir.
+  const auQuotidien = (cat: string) => { const p = porteur(postes, cat, mois); return !p || (p.rythme !== "an" && !aRemplir(p, mois)); };
+  const lignes = enveloppes(postes, depenses, mois, categories).filter((e) => !e.sansBudget && (e.budget > 0 || e.reste < 0) && auQuotidien(e.cat))
     .sort((a, b) => ordre(a.cat) - ordre(b.cat) || b.budget - a.budget).slice(0, 2)
     .map((e) => ({ cat: e.cat, nom: e.nom, c: parJour(e, restants), reste: e.reste }));
   return lignes.length ? { lignes, au } : null;
