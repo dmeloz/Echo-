@@ -1,5 +1,4 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { House } from "pulsoicon-react";
 import { CarteVivante } from "../../components/CarteVivante";
 import { db } from "../../data/db";
 import { auJour } from "../../lib/dates";
@@ -27,7 +26,7 @@ export function CarteMaison({ noms, proprio, now, aller }: ContexteModule) {
   if (!d.corvees.length && !papiers.length) return null;
   const c = miennes[0];
   return (
-    <CarteVivante id="maison" titre="Maison" Icone={House} urgent={retard || (!!c && deborde(c, now))} aller={aller}>
+    <CarteVivante id="maison" titre="Maison" urgent={retard || (!!c && deborde(c, now))} aller={aller}>
       {c ? <>
         <p className="cv-grand">{c.nom}<small> · {minutesDe(c.taille)} min</small></p>
         <p className="cv-petit">{miennes.length > 1 ? `Puis ${miennes.length - 1} autre${miennes.length > 2 ? "s" : ""} pour toi` : "La dernière pour toi aujourd'hui"}</p>

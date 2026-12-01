@@ -1,5 +1,5 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { Check, ShoppingBasket } from "pulsoicon-react";
+import { Check } from "pulsoicon-react";
 import { useState } from "react";
 import { CarteVivante } from "../../components/CarteVivante";
 import { Chiffre } from "../../components/Chiffre";
@@ -29,7 +29,7 @@ export function CarteCuisine({ now, aller }: ContexteModule) {
   const sortir = now.getHours() >= 17 && d.sortir;
   const jourDeCourses = [5, 6].includes(now.getDay()) && reste.length > 0;
   return (
-    <CarteVivante id="cuisine" titre="Cuisine" Icone={ShoppingBasket} urgent={!!sortir || jourDeCourses} aller={aller}>
+    <CarteVivante id="cuisine" titre="Cuisine" urgent={!!sortir || jourDeCourses} aller={aller}>
       <p className="cv-grand">{d.soir ? <>Ce soir : {d.soir}</> : "Rien de prévu ce soir"}</p>
       {sortir && <p className="cv-alerte">À sortir du congélateur : {d.sortir}</p>}
       {d.courses.length > 0 && (

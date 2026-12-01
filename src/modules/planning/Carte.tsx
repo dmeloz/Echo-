@@ -1,4 +1,3 @@
-import { CalendarDays } from "pulsoicon-react";
 import { CarteVivante } from "../../components/CarteVivante";
 import { useHoraires, useTaches } from "../../data/hooks";
 import { CODES, heuresDe } from "../../lib/horaires";
@@ -25,7 +24,7 @@ export function CarteAgenda({ proprio, now, aller, ouvrir }: ContexteModule) {
   const ligneDemain = travailDemain ? `Demain : ${[travailDemain, choses].filter(Boolean).join(" · ")}` : choses ? `Demain : ${choses}` : "Demain est libre";
   const ecart = suivante ? minutes(suivante.heure) - nowMin : Infinity;
   return (
-    <CarteVivante id="planning" titre="Agenda" Icone={CalendarDays} urgent={ecart <= 60} aller={aller}>
+    <CarteVivante id="planning" titre="Agenda" urgent={ecart <= 60} aller={aller}>
       {suivante ? (
         <button type="button" className="cv-corps" onClick={() => ouvrir(suivante)}>
           <span className="cv-grand">{suivante.titre}</span>

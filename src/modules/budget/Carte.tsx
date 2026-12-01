@@ -1,5 +1,4 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { Wallet } from "pulsoicon-react";
 import { CarteVivante } from "../../components/CarteVivante";
 import { Chiffre } from "../../components/Chiffre";
 import { db } from "../../data/db";
@@ -20,7 +19,7 @@ export function CarteBudget({ proprio, now, aller }: ContexteModule) {
   const pret = b.revenu[proprio] > 0 && !d.postes.some((p) => aRemplir(p, mois));
   const part = pret ? Math.max(0, Math.min(1, b.reste[proprio] / b.revenu[proprio])) : 0;
   return (
-    <CarteVivante id="budget" titre="Budget" Icone={Wallet} urgent={dues.length > 0} aller={aller}>
+    <CarteVivante id="budget" titre="Budget" urgent={dues.length > 0} aller={aller}>
       {pret ? <>
         <p className="cv-grand cv-chiffre">Il te reste <Chiffre valeur={b.reste[proprio]} format={chfRond} /></p>
         <div className="cv-barre" role="img" aria-label={`${Math.round(part * 100)} % de ton revenu reste ce mois-ci`}><i style={{ width: `${part * 100}%` }} /></div>
