@@ -1,13 +1,14 @@
 import { CalendarDays } from "pulsoicon-react";
 import { CarteVivante } from "../../components/CarteVivante";
-import { useTaches } from "../../data/hooks";
+import { useHoraires, useTaches } from "../../data/hooks";
+import { sansDoublons } from "../../lib/doublons";
 import { auJour, heureFr, minutes } from "../../lib/dates";
 import type { ContexteModule } from "../contrat";
 import { dansCombien } from "./semaine";
 
 // La carte vivante de l'Agenda : la prochaine chose à heure fixe aujourd'hui, avec un compte à rebours qui avance.
 export function CarteAgenda({ proprio, now, aller, ouvrir }: ContexteModule) {
-  const taches = useTaches() ?? [];
+  const { taches } = sansDoublons(useTaches() ?? [], useHoraires());
   const today = auJour(0, now), demain = auJour(1, now);
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const miennes = taches.filter((t) => !t.fait && (t.qui === proprio || t.qui === "nous"));

@@ -63,6 +63,12 @@ La fiche sépare matin et après-midi : l'app garde un seul code pour la journé
 On remplit le mois en touchant les jours, ou en écrivant tous les codes d'un coup. Les horaires s'affichent dans les vues Jour et Semaine et dans le résumé du matin.
 Les codes et leurs heures sont dans `src/lib/horaires.ts`.
 
+Depuis le 2026-11-29, « Mes horaires » (sous-page de l'Agenda) a deux écrans (`src/modules/horaires/`) :
+- la feuille du mois (`Feuille.tsx`), figée, pour regarder : toucher un jour montre ses heures, rien ne change par erreur ;
+- la saisie d'un mois entier (`VueHoraires`, ouverte par « Entrer décembre » ou « Refaire tout décembre ») : pinceaux, mois d'un coup, photo.
+Un imprévu : « Mon horaire a changé » sur un jour de la feuille, ou en touchant le bandeau de travail de la vue Jour (`changerHoraire`).
+Le jour corrigé garde `change: true` (petit point sur la feuille) ; il le perd quand ce jour est saisi à nouveau (un tiret dans « le mois d'un coup » laisse le jour, et son point, tels quels).
+
 ### Lecture de la fiche par photo
 
 « Prendre la fiche en photo » envoie la photo (réduite à 2400 px) à la fonction Supabase `lire-horaires` (projet echo, code dans `supabase/functions/lire-horaires/`), qui la fait lire par Claude et renvoie un code par jour pour le nom donné. L'app montre un aperçu (jours douteux en pointillés), on corrige, puis on enregistre.
@@ -73,6 +79,15 @@ Secrets de la fonction (dans Supabase, jamais dans l'app) : `ANTHROPIC_API_KEY` 
 - Un événement est une tâche avec `evt: true` (et `fin` en option) : pas de case à cocher, absent des listes de l'accueil (seul le prochain du jour est dit dans la phrase), visible dans l'Agenda et le résumé du matin.
 - iCloud dans les deux sens par la fonction serveur `icloud` (CalDAV). Secrets à poser dans Supabase : `ICLOUD_IDENTIFIANT` (identifiant Apple) et `ICLOUD_MOT_DE_PASSE` (mot de passe pour app, créé sur account.apple.com). Seuls les foyers de `prive.icloud_foyers` y ont droit.
 - Lire (`src/sync/icloud.ts`) : une semaine en arrière, trois mois devant, à l'ouverture de l'app (au plus toutes les 5 min). Écrire : file d'attente sur le téléphone, envoyée 1,5 s après un changement d'événement. Les occurrences d'une série (ou d'un événement sur plusieurs jours) sont en lecture seule.
+
+### Travail et repos écrits deux fois (2026-11-30, audit UX)
+
+`src/lib/doublons.ts`, fonction `sansDoublons(taches, horaires)` : à appeler partout où l'on montre des tâches avec les horaires (Agenda, sa tuile et sa carte ; à brancher aussi dans l'accueil et le résumé du matin).
+- Un jour qui a un horaire cache les événements iCloud de ce jour nommés « Travail », « Travail — C5 » ou « Repos » (formes courtes seulement : « Travail — réunion parents » reste visible).
+- Un événement iCloud d'une journée entière nommé « Repos » ou « Congé » devient la pastille du jour au lieu d'une ligne. Il passe devant un horaire calculé (horaires fixes). Si un horaire saisi à la main dit « travail » ce jour-là, la ligne iCloud reste visible.
+- Une pastille venue d'iCloud ne propose pas « Mon horaire a changé » dans la vue Jour.
+- Rien n'est effacé, ni dans iCloud ni sur le téléphone. Les tâches et les événements créés dans Echo ne sont jamais cachés.
+La vue Mois complète sa dernière semaine avec les premiers jours du mois suivant (plus clairs, touchables). La vue Semaine écrit « 4 pour Dany · 4 pour Sarah ».
 
 ## Cuisine · lot 1, les courses (2026-11-26)
 

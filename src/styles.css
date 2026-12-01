@@ -615,8 +615,8 @@ details.faites summary { padding: 6px 4px; color: var(--discret); }
 .jr-corps { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .jr-charge { display: flex; gap: 10px; font-size: var(--t-petit); color: var(--discret); font-variant-numeric: tabular-nums; }
 .jr-charge i { font-style: normal; display: inline-flex; align-items: center; gap: 4px; }
-.jr-charge em { font-style: normal; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--bleu); color: #fff; font-size: 11px; font-weight: 700; } /* exception : initiale dans une pastille */
-.jr-charge .elle em { background: var(--turquoise-texte); }
+.jr-charge i::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--bleu); flex: none; }
+.jr-charge .elle::before { background: var(--turquoise-texte); }
 .jr-puces { display: flex; flex-wrap: wrap; gap: 4px; }
 .jr-puce { font-size: var(--t-petit); font-weight: 600; padding: 3px 8px; border-radius: 8px; background: #dbe6ff; color: #163a8c; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .jr-puce.elle { background: #cfeee9; color: #085e54; }
@@ -686,6 +686,22 @@ details.faites summary { padding: 6px 4px; color: var(--discret); }
 .bande-jours button[aria-pressed="true"] .code-mini { box-shadow: 0 0 0 1.5px #fff; }
 .bandeau-travail { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; padding: 10px 14px; border-radius: 14px; background: var(--code); color: var(--code-t); }
 .bandeau-travail b { font-weight: 800; }
+/* Mes horaires : la feuille du mois (figée) et le changement d'un jour */
+.gm-jour { position: relative; }
+.gm-jour.change::after { content: ""; position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--encre); box-shadow: 0 0 0 1.5px #fff; }
+.feuille-mois .gm-jour.passe:not(.auj) { opacity: .6; }
+.feuille-mois .gm-jour[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--bleu); }
+.feuille-mois > .bouton, .fini-saisie { align-self: stretch; }
+.feuille-mois > .bouton-texte { align-self: center; }
+.jour-vu { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px; border-radius: 16px; background: rgb(255 255 255 / .7); }
+.jour-vu > p { display: flex; flex-direction: column; gap: 2px; }
+.jour-vu b { font-weight: 800; }
+.jour-vu span { color: var(--discret); font-size: 14.5px; }
+.jour-vu .bouton-texte { padding-left: 0; }
+.choix-code { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0 2px; }
+.choix-code button { border: 2px solid transparent; border-radius: 999px; min-height: 44px; min-width: 52px; padding: 6px 12px; font-size: 14px; font-weight: 800; background: var(--code); color: var(--code-t); }
+.choix-code button[aria-pressed="true"] { border-color: var(--encre); }
+button.bandeau-travail { border: 0; width: 100%; text-align: left; font: inherit; }
 .jr-travail { font-size: 13px; font-weight: 700; padding: 3px 8px; border-radius: 8px; background: var(--code); color: var(--code-t); align-self: flex-start; }
 @media (prefers-reduced-motion: reduce) { .gm-jour, .pinceau { transition: none; } }
 .bouton-photo { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 0; border-radius: 18px; padding: 12px 14px; background: var(--bleu); color: #fff; box-shadow: 0 10px 24px -10px rgb(47 107 255 / .6); }
@@ -1035,6 +1051,8 @@ button.jour-repas:active { background: rgb(255 255 255 / .55); }
 .mg-jour { position: relative; min-width: 0; overflow: hidden; min-height: 56px; border: 0; border-radius: 12px; background: rgb(255 255 255 / .6); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0 12px; font-variant-numeric: tabular-nums; }
 .mg-jour b { font-size: 15px; }
 .mg-jour.passe { opacity: .5; }
+.mg-jour.suivant { background: rgb(255 255 255 / .28); }
+.mg-jour.suivant b { color: var(--discret); font-weight: 600; }
 .mg-jour.auj { background: var(--bleu); color: #fff; }
 .mg-jour.auj .points i { background: #fff; }
 .points i.evt { background: var(--encre); }

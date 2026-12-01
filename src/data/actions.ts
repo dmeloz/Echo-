@@ -4,7 +4,7 @@ import { auJour, heureFr, libelleJour, minutes, nouvelId } from "../lib/dates";
 import { NIVEAUX, niveau } from "../lib/importance";
 import type { Etape, Niveau, Noms, Personne, Qui, Repete, Tache } from "../lib/types";
 import { reordonner } from "../lib/ordre";
-import type { Code, Horaire } from "../lib/horaires";
+import { CODES, type Code, type Horaire } from "../lib/horaires";
 import { prochainJour } from "../lib/valider";
 import { NOMS_DEFAUT, db } from "./db";
 import { TABLES_MODULES } from "../sync/genres";
@@ -222,6 +222,16 @@ export async function deplacer(t: Tache, jour: string) {
 export async function poserHoraire(qui: Personne, jour: string, code: Code | null) {
   if (code) await db.horaires.put({ qui, jour, code });
   else await db.horaires.delete([qui, jour]);
+}
+// Un imprévu : le code d'un jour déjà rempli change. Le jour garde un petit point sur la feuille du mois.
+export async function changerHoraire(qui: Personne, jour: string, code: Code) {
+  const avant = await db.horaires.get([qui, jour]);
+  if (avant?.code === code) return;
+  // Un jour encore vide (ou un horaire fixe calculé) n'est pas « changé » : c'est une première saisie.
+  await db.horaires.put({ qui, jour, code, ...(avant ? { change: true as const } : {}) });
+  toast(`${libelleJour(jour)} : ${CODES[code].libelle.toLowerCase()}`, {
+    action: { label: "Annuler", onClick: () => (avant ? db.horaires.put(avant) : db.horaires.delete([qui, jour])) },
+  });
 }
 // Remplir plusieurs jours d'un coup, avec Annuler qui remet les anciens codes.
 export async function remplirHoraires(qui: Personne, jours: Array<[string, Code]>) {

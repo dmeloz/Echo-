@@ -4,7 +4,8 @@ import type { Personne } from "./types";
 // Les horaires de travail : un code par jour, comme sur la fiche du chef (C1 à C6, Repos, VAC…).
 // On simplifie la fiche : pas de matin / après-midi séparés, un seul code pour la journée.
 
-export interface Horaire { qui: Personne; jour: string; code: Code }
+// change : le jour a été corrigé après coup (« Mon horaire a changé ») ; la feuille du mois le marque d'un petit point.
+export interface Horaire { qui: Personne; jour: string; code: Code; change?: true }
 export type Code = "C1" | "C2" | "C3" | "C4" | "C5" | "C6" | "R" | "VAC" | "CHR" | "FIX" | "FER";
 // auto : un code qu'Echo calcule tout seul (les horaires fixes de Sarah), jamais posé à la main.
 interface InfoCode { court: string; libelle: string; plages: Array<[string, string]>; travail: boolean; rare?: boolean; auto?: boolean }
@@ -95,9 +96,16 @@ export function bilanMois(horaires: Horaire[], mois: string) {
   const du = horaires.filter((h) => moisDe(h.jour) === mois);
   const travail = du.filter((h) => CODES[h.code].travail);
   return {
+    saisis: du.length,
+    conges: du.filter((h) => h.code === "CHR").length,
     travail: travail.length,
     vacances: du.filter((h) => h.code === "VAC").length,
     repos: du.filter((h) => h.code === "R").length,
     heures: Math.round(travail.reduce((n, h) => n + minutesDe(h.code), 0) / 6) / 10,
   };
 }
+
+// Pour les grilles du mois : « Décembre 2026 », les initiales des jours, la classe de couleur d'un code.
+export const nomMois = (mois: string) => { const s = new Date(mois + "-01T12:00:00").toLocaleDateString("fr-FR", { month: "long", year: "numeric" }); return s.charAt(0).toUpperCase() + s.slice(1); };
+export const ENTETES = ["L", "M", "M", "J", "V", "S", "D"];
+export const classeCode = (c: Code) => "code-" + c.toLowerCase();
