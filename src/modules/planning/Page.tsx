@@ -285,9 +285,9 @@ function VueSemaine({ travail, travailAutre, nomAutre, taches, jours, today, now
           const montres = liste.slice(0, 5);
           return (
             <li key={j}>
-              <button className={`jour-rang${j === today ? " auj" : ""}`} onClick={() => onJour(j)}
-                aria-label={`${libelleJour(j, now)} : ${liste.length ? liste.map((t) => t.titre).join(", ") : "libre"}`}>
-                <span className="jr-date"><span>{j === today ? "Auj." : court(j)}</span><b>{numero(j)}</b></span>
+              {/* Pas d'aria-label : le nom lu commence par ce qu'on voit (« jeu 3 »), pour le Contrôle vocal (WCAG 2.5.3). */}
+              <button className={`jour-rang${j === today ? " auj" : ""}`} onClick={() => onJour(j)}>
+                <span className="jr-date"><span>{j === today ? "Auj." : court(j)}</span><b>{numero(j)}</b><span className="vh">, {libelleJour(j, now)}{liste.length > montres.length ? `, ${liste.length} choses` : ""}.</span></span>
                 <span className="jr-corps">
                   {travail.get(j) && <span className={`jr-travail code-${travail.get(j)!.toLowerCase()}`}>{phraseDe(travail.get(j)!)}</span>}
                   {travailAutre.get(j) && <span className={`jr-travail de-lautre code-${travailAutre.get(j)!.toLowerCase()}`}>{nomAutre} · {phraseDe(travailAutre.get(j)!)}</span>}

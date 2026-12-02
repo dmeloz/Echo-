@@ -3,6 +3,7 @@ import { Camera, X } from "pulsoicon-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Drawer } from "vaul";
+import { focusFeuille } from "../lib/focusFeuille";
 import { trembler } from "../lib/gestes";
 import type { Compris } from "../lib/comprendre";
 import { auJour, nouvelId } from "../lib/dates";
@@ -52,7 +53,7 @@ export function FeuilleTache({ ouverte, tache, pre, noms, proprio, onFermer }: P
     <Drawer.Root open={ouverte} onOpenChange={(o) => { if (!o) onFermer(); }} repositionInputs>
       <Drawer.Portal>
         <Drawer.Overlay className="feuille-fond" />
-        <Drawer.Content className="feuille" aria-describedby={undefined}>
+        <Drawer.Content className="feuille" aria-describedby={undefined} {...focusFeuille}>
           <div className="feuille-defile">
             <div className="poignee" aria-hidden="true" />
             <form className={b.evt ? "feuille-evt" : undefined} onSubmit={async (e) => {
@@ -87,16 +88,16 @@ export function FeuilleTache({ ouverte, tache, pre, noms, proprio, onFermer }: P
                 <div className="puces">
                   {puce(b.jour === today, () => maj({ jour: today }), "Aujourd'hui")}
                   {puce(b.jour === demain, () => maj({ jour: demain }), "Demain")}
-                  <span className="puce" aria-pressed={autreJour}><label className="vh" htmlFor="f-date">Autre jour</label>
+                  <span className="puce" data-choisie={autreJour}><label className="vh" htmlFor="f-date">Autre jour</label>
                     <input type="date" id="f-date" value={b.jour} onChange={(e) => e.target.value && maj({ jour: e.target.value })} /></span>
                 </div></div>
 
               <div className="champ"><span className="lab">Heure</span>
                 <div className="puces">
                   {puce(!b.heure, () => maj({ heure: "" }), "Sans heure")}
-                  <span className="puce" aria-pressed={!!b.heure}><label className="vh" htmlFor="f-time">Choisir l'heure</label>
+                  <span className="puce" data-choisie={!!b.heure}><label className="vh" htmlFor="f-time">Choisir l'heure</label>
                     <input type="time" id="f-time" value={b.heure} onChange={(e) => maj({ heure: e.target.value || "" })} /></span>
-                  {b.evt && b.heure && <span className="puce" aria-pressed={!!b.fin}><label htmlFor="f-fin">Fin</label>
+                  {b.evt && b.heure && <span className="puce" data-choisie={!!b.fin}><label htmlFor="f-fin">Fin</label>
                     <input type="time" id="f-fin" value={b.fin ?? ""} onChange={(e) => maj({ fin: e.target.value || "" })} /></span>}
                 </div></div>
 
