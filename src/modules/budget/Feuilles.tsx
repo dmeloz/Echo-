@@ -1,6 +1,7 @@
 import { Plus } from "pulsoicon-react";
 import { useState, type ReactNode } from "react";
 import { Drawer } from "vaul";
+import { focusFeuille } from "../../lib/focusFeuille";
 import { auJour, plusJours } from "../../lib/dates";
 import { vibrer } from "../../lib/gestes";
 import type { Noms, Personne } from "../../lib/types";
@@ -17,7 +18,7 @@ function Feuille({ titre, onFermer, onValider, children }: { titre: string; onFe
     <Drawer.Root open onOpenChange={(o) => { if (!o) onFermer(); }} repositionInputs>
       <Drawer.Portal>
         <Drawer.Overlay className="feuille-fond" />
-        <Drawer.Content className="feuille" aria-describedby={undefined}>
+        <Drawer.Content className="feuille" aria-describedby={undefined} {...focusFeuille}>
           <div className="feuille-defile">
             <div className="poignee" aria-hidden="true" />
             <form className="budget-feuille" autoComplete="off" onSubmit={(e) => { e.preventDefault(); onValider?.(); }}>
@@ -32,14 +33,32 @@ function Feuille({ titre, onFermer, onValider, children }: { titre: string; onFe
 }
 
 // Le grand champ du montant, au milieu de la feuille.
-function ChampMontant({ id, valeur, onChange, unite = "CHF", focus }: { id: string; valeur: string; onChange: (v: string) => void; unite?: string; focus?: boolean }) {
+// refus : la phrase qui dit pourquoi ce qui est écrit n'est pas pris (sinon « Ajouter » reste bloqué sans qu'on sache pourquoi).
+function ChampMontant({ id, valeur, onChange, unite = "CHF", focus, refus }: { id: string; valeur: string; onChange: (v: string) => void; unite?: string; focus?: boolean; refus?: string | null }) {
   return (
-    <div className="budget-montant">
-      <label className="vh" htmlFor={id}>Montant</label>
-      <input id={id} inputMode="decimal" enterKeyHint="done" maxLength={10} placeholder="0" style={{ width: `${Math.max(1, valeur.length) + 0.4}ch` }} value={valeur} onChange={(e) => onChange(e.target.value)} autoFocus={focus} />
-      <span>{unite}</span>
-    </div>
+    <>
+      <div className="budget-montant">
+        <label className="vh" htmlFor={id}>Montant</label>
+        <input id={id} inputMode="decimal" enterKeyHint="done" maxLength={10} placeholder="0" style={{ width: `${Math.max(1, valeur.length) + 0.4}ch` }} value={valeur} onChange={(e) => onChange(e.target.value)} autoFocus={focus}
+          aria-invalid={!!refus} aria-describedby={refus ? `${id}-refus` : undefined} />
+        <span>{unite}</span>
+      </div>
+      {/* Toujours là, vide quand tout va bien : une zone « status » qui apparaît avec son texte n'est souvent pas lue par VoiceOver. */}
+      <p className={refus ? "aide-champ danger centre" : "vh"} id={`${id}-refus`} role="status">{refus ?? ""}</p>
+    </>
   );
+}
+// Rien d'écrit : pas de reproche. Sinon, la phrase qui dit pourquoi (trop de centimes, pas un montant, ou zéro quand zéro ne veut rien dire).
+function refusMontant(texte: string, c: number | null, zeroPermis = true) {
+  const t = texte.trim();
+  if (!t) return null;
+  if (c === null) {
+    const n = t.replace(/[\s'’  ]/g, "").replace(/(chf|fr\.?|francs?)$/i, ""); // comme lireMontant
+    if (/\d[.,]\d{3,}$/.test(n)) return "Deux chiffres au plus après la virgule, par exemple 12,50.";
+    // Un nombre bien écrit mais refusé : il dépasse le plafond de lireMontant (un million de francs).
+    return /^\d+([.,]\d{0,2})?$/.test(n) ? "C'est trop : un million de francs au plus." : "Ce n'est pas un montant : écris par exemple 12,50.";
+  }
+  return !zeroPermis && c <= 0 ? "Écris un montant plus grand que zéro." : null;
 }
 const Pied = ({ onFermer, libelle, pret }: { onFermer: () => void; libelle: string; pret: boolean }) => (
   <div className="actions"><div className="droite">
@@ -73,7 +92,7 @@ export function FeuilleChanger({ poste, postes, mois, noms, proprio, onFermer }:
 
   return (
     <Feuille titre={titre} onFermer={onFermer} onValider={async () => { if (!x || pareil) return; await changerValeur(poste.id, x); onFermer(); }}>
-      <ChampMontant id="b-montant" valeur={texte} onChange={setTexte} unite={part ? "% du reste commun" : poste.rythme === "an" ? "CHF par an" : "CHF par mois"} />
+      <ChampMontant id="b-montant" valeur={texte} onChange={setTexte} refus={part ? (texte.trim() && lu === null ? "Écris un nombre de 0 à 100." : null) : refusMontant(texte, lu)} unite={part ? "% du reste commun" : poste.rythme === "an" ? "CHF par an" : "CHF par mois"} />
       {poste.rythme === "an" && lu !== null && <p className="aide-champ centre">Soit {chf(Math.round(lu / 12))} CHF mis de côté chaque mois.</p>}
 
       <div className="champ"><span className="lab">À partir de</span>
@@ -150,7 +169,7 @@ export function FeuillePoste({ nouveau, mois, proprio, onFermer }: { nouveau: No
   const titre = nouveau.une ? "Une entrée ce mois-ci" : nouveau.cat ? `Un budget pour ${nouveau.nom ?? "cette catégorie"}` : nouveau.sorte === "foyer" ? "Nouvelle charge du foyer" : nouveau.sorte === "perso" ? "Nouvelle charge perso" : "Nouvelle ligne";
   return (
     <Feuille titre={titre} onFermer={onFermer} onValider={async () => { if (!pret) return; if (await ajouterPoste({ ...nouveau, nom, c: c!, des: mois, rythme: nouveau.une ? "mois" : rythme, compte, par: proprio, ...(nouveau.une ? { fin: plusMoisB(mois, 1) } : {}) })) onFermer(); }}>
-      <ChampMontant id="b-nv-montant" valeur={texte} onChange={setTexte} unite={nouveau.une ? "CHF" : rythme === "an" ? "CHF par an" : "CHF par mois"} />
+      <ChampMontant id="b-nv-montant" valeur={texte} onChange={setTexte} refus={refusMontant(texte, c)} unite={nouveau.une ? "CHF" : rythme === "an" ? "CHF par an" : "CHF par mois"} />
       <div className="champ"><label htmlFor="b-nv-nom">C'est quoi</label>
         <input id="b-nv-nom" className="saisie" maxLength={60} enterKeyHint="done" value={nom} onChange={(e) => setNom(e.target.value)} autoFocus /></div>
       {nouveau.une ? <p className="aide-champ">Compté seulement en {nomMois(mois).toLowerCase()} : ce qui te reste ce mois-ci monte d'autant.</p> : (
@@ -215,7 +234,7 @@ export function FeuilleDepense({ categories, noms, proprio, depense, cat: catDep
               </div>
             </div>
           )}
-          <ChampMontant id="b-dep-montant" valeur={texte} onChange={setTexte} focus={!depense && !frequentes.length} />
+          <ChampMontant id="b-dep-montant" valeur={texte} onChange={setTexte} focus={!depense && !frequentes.length} refus={refusMontant(texte, c, false)} />
           <div className="champ"><label htmlFor="b-dep-quoi">C'est quoi</label>
             <input id="b-dep-quoi" className="saisie" maxLength={80} enterKeyHint="done" value={quoi} onChange={(e) => setQuoi(e.target.value)} /></div>
           <div className="champ"><span className="lab">Quand</span>
@@ -262,7 +281,7 @@ export function FeuilleSolde({ compte, onFermer }: { compte: CompteSolde; onFerm
   const c = lireMontant(texte);
   return (
     <Feuille titre={compte === "epargne" ? "Le solde de l'épargne" : compte === "commun" ? "Le solde du compte commun" : "Le solde du compte facture"} onFermer={onFermer} onValider={async () => { if (c === null) return; await noterSolde(compte, c); onFermer(); }}>
-      <ChampMontant id="b-solde" valeur={texte} onChange={setTexte} focus />
+      <ChampMontant id="b-solde" valeur={texte} onChange={setTexte} focus refus={refusMontant(texte, c)} />
       <p className="aide-champ centre">Le chiffre que tu vois dans ta banque aujourd'hui.</p>
       <Pied onFermer={onFermer} libelle="Noter" pret={c !== null} />
     </Feuille>
@@ -305,7 +324,7 @@ export function FeuilleTreizieme({ qui, mois, nom, proprio, onFermer }: { qui: P
   const pret = c !== null && c > 0 && choix !== null;
   return (
     <Feuille titre={qui === proprio ? "Ton demi 13e salaire" : `Le demi 13e salaire de ${nom}`} onFermer={onFermer} onValider={async () => { if (!pret) return; vibrer(8); if (await ajouterTreizieme(qui, c, mois, choix, proprio)) onFermer(); }}>
-      <ChampMontant id="b-13e" valeur={texte} onChange={setTexte} focus />
+      <ChampMontant id="b-13e" valeur={texte} onChange={setTexte} focus refus={refusMontant(texte, c, false)} />
       <p className="aide-champ centre">Le montant reçu, pour {nomMois(mois).toLowerCase()} seulement ({periode(mois)}).</p>
       <div className="champ"><span className="lab">Qu'en faire ?</span>
         <div className="puces" role="group" aria-label="Qu'en faire">

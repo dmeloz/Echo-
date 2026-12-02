@@ -30,11 +30,16 @@ export const fusionnable = (cle: string) => { const g = cle.slice(0, cle.indexOf
 let avecBases = false;
 export const garderBases = (oui: boolean) => { avecBases = oui; };
 // base absente : on l'oublie. Sans base (ou stockage plein), la ligne part comme avant : la dernière arrivée gagne.
+// Rend true si les bases ont changé.
+function placerBase(b: Bases, cle: string, base?: unknown) {
+  if (base === undefined || base === null || !avecBases || !fusionnable(cle)) { if (!(cle in b)) return false; delete b[cle]; }
+  else b[cle] = base;
+  return true;
+}
+const ecrireBases = (b: Bases) => { try { localStorage.setItem(BASES, JSON.stringify(b)); } catch { /* rien */ } };
 export function poserBase(cle: string, base?: unknown) {
   const b = lireBases();
-  if (base === undefined || base === null || !avecBases || !fusionnable(cle)) { if (!(cle in b)) return; delete b[cle]; }
-  else b[cle] = base;
-  try { localStorage.setItem(BASES, JSON.stringify(b)); } catch { /* rien */ }
+  if (placerBase(b, cle, base)) ecrireBases(b);
 }
 
 // base : la ligne juste avant ce changement. Elle n'est gardée que pour le premier changement depuis le dernier envoi.
@@ -42,6 +47,20 @@ export function noter(cle: string, base?: unknown) {
   const f = lireFile();
   if (!(cle in f)) poserBase(cle, base);
   f[cle] = ++compteur;
+  ecrire(f);
+  abonnes.forEach((fn) => fn());
+}
+// Beaucoup de changements d'un coup (récupérer une sauvegarde, écrite dans une transaction marquée « en lot ») : notés une
+// fois la transaction réussie, en lisant et en écrivant la file une seule fois (une écriture par ligne figerait l'iPhone).
+export function noterTout(changements: Array<[cle: string, base?: unknown]>) {
+  if (!changements.length) return;
+  const f = lireFile(), b = lireBases();
+  let bases = false;
+  for (const [cle, base] of changements) {
+    if (!(cle in f) && placerBase(b, cle, base)) bases = true;
+    f[cle] = ++compteur;
+  }
+  if (bases) ecrireBases(b);
   ecrire(f);
   abonnes.forEach((fn) => fn());
 }
@@ -64,17 +83,22 @@ export const cleHoraire = (qui: string, jour: string) => `horaire:${qui}|${jour}
 const distantes = new WeakSet<Transaction>();
 export const marquerDistante = (tx: Transaction) => distantes.add(tx);
 export const locale = (tx: Transaction) => !distantes.has(tx);
+// Une récupération de sauvegarde : ses écritures sont bien d'ici (iCloud les voit comme avant), mais ce qui part au foyer est
+// noté en une fois, après la réussite (noterTout), pas ligne par ligne.
+const enLot = new WeakSet<Transaction>();
+export const marquerEnLot = (tx: Transaction) => enLot.add(tx);
+const aNoter = (tx: Transaction) => locale(tx) && !enLot.has(tx);
 
-db.taches.hook("creating", (_pk, obj, tx) => { if (locale(tx)) noter("tache:" + obj.id); });
-db.taches.hook("updating", (_m, pk, obj, tx) => { if (locale(tx)) noter("tache:" + pk, obj); });
-db.taches.hook("deleting", (pk, obj, tx) => { if (locale(tx)) noter("tache:" + pk, obj); });
-db.horaires.hook("creating", (_pk, o, tx) => { if (locale(tx)) noter(cleHoraire(o.qui, o.jour)); });
-db.horaires.hook("updating", (_m, _pk, o, tx) => { if (locale(tx)) noter(cleHoraire(o.qui, o.jour)); });
-db.horaires.hook("deleting", (_pk, o, tx) => { if (locale(tx)) noter(cleHoraire(o.qui, o.jour)); });
+db.taches.hook("creating", (_pk, obj, tx) => { if (aNoter(tx)) noter("tache:" + obj.id); });
+db.taches.hook("updating", (_m, pk, obj, tx) => { if (aNoter(tx)) noter("tache:" + pk, obj); });
+db.taches.hook("deleting", (pk, obj, tx) => { if (aNoter(tx)) noter("tache:" + pk, obj); });
+db.horaires.hook("creating", (_pk, o, tx) => { if (aNoter(tx)) noter(cleHoraire(o.qui, o.jour)); });
+db.horaires.hook("updating", (_m, _pk, o, tx) => { if (aNoter(tx)) noter(cleHoraire(o.qui, o.jour)); });
+db.horaires.hook("deleting", (_pk, o, tx) => { if (aNoter(tx)) noter(cleHoraire(o.qui, o.jour)); });
 
 // Les tables des modules : même règle, une clé « genre:clé ».
 for (const [genre, { table }] of Object.entries(GENRES)) {
-  table.hook("creating", (pk, _o, tx) => { if (locale(tx)) noter(`${genre}:${pk}`); });
-  table.hook("updating", (_m, pk, o, tx) => { if (locale(tx)) noter(`${genre}:${pk}`, o); });
-  table.hook("deleting", (pk, o, tx) => { if (locale(tx)) noter(`${genre}:${pk}`, o); });
+  table.hook("creating", (pk, _o, tx) => { if (aNoter(tx)) noter(`${genre}:${pk}`); });
+  table.hook("updating", (_m, pk, o, tx) => { if (aNoter(tx)) noter(`${genre}:${pk}`, o); });
+  table.hook("deleting", (pk, o, tx) => { if (aNoter(tx)) noter(`${genre}:${pk}`, o); });
 }

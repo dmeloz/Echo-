@@ -469,11 +469,11 @@ function Charges({ postes, b, mois, noms, proprio, ouvrir, onChacun, onNouveau, 
           const seul = x.postes.length === 1 && !x.postes[0].groupe ? x.postes[0] : null;
           const vide = x.postes.every((p) => aRemplir(p, mois));
           return (
-            <button key={x.cle} type="button" className={`g budget-bulle ${taille}`} style={{ "--rang": i } as React.CSSProperties}
-              aria-label={[x.nom, vide ? "à remplir" : `${chf(x.c)} francs par mois`, ...(seul?.rythme === "an" && x.c > 0 ? [`${chf(valeurDe(seul, mois) ?? 0)} francs par an`] : []),
-                x.compte === "mixte" ? "comptes commun et facture" : `compte ${x.compte}`, ...(vide ? [] : [`${poids} % des charges`]), ...(seul ? [] : [`${x.postes.length} lignes`])].join(", ")} onClick={() => { vibrer(4); if (seul) ouvrir(seul.id); else onGroupe(x.nom); }}>
+            // Pas d'aria-label : le nom lu suit ce qu'on voit (Contrôle vocal, WCAG 2.5.3) ; ce que disent la couleur et la taille est ajouté en texte caché.
+            <button key={x.cle} type="button" className={`g budget-bulle ${taille}`} style={{ "--rang": i } as React.CSSProperties} onClick={() => { vibrer(4); if (seul) ouvrir(seul.id); else onGroupe(x.nom); }}>
               <span className="budget-bulle-tete"><i className={`pt ${x.compte}`} aria-hidden="true" /><b>{x.nom}</b></span>
-              <span className="budget-bulle-pied">{vide ? <em>À remplir</em> : <Chf c={x.c} />}{seul?.rythme === "an" && x.c > 0 && <small>{chf(valeurDe(seul, mois) ?? 0)} par an</small>}{!seul && <small>{x.postes.length} lignes</small>}</span>
+              <span className="budget-bulle-pied">{vide ? <em>À remplir</em> : <><Chf c={x.c} /><span className="vh"> francs par mois</span></>}{seul?.rythme === "an" && x.c > 0 && <small>{chf(valeurDe(seul, mois) ?? 0)} par an</small>}{!seul && <small>{x.postes.length} lignes</small>}</span>
+              <span className="vh">, {x.compte === "mixte" ? "comptes commun et facture" : `compte ${x.compte}`}{vide ? "" : `, ${poids} % des charges`}</span>
             </button>
           );
         })}
@@ -699,8 +699,9 @@ export function PageBudget({ noms, proprio, now }: ContexteModule) {
       {entete && createPortal(<button type="button" className="pilule-entete" onClick={() => setFeuilleDep({})}><Plus size={17} strokeWidth={2.4} />Dépense</button>, entete)}
       <div className="budget-mois" role="group" aria-label="Choisir le mois">
         <button type="button" aria-label="Mois d'avant" data-va="avant" onClick={() => { vibrer(4); setDecalage(decalage - 1); }}><ChevronLeft size={18} strokeWidth={2.4} animated={false} /></button>
-        <button type="button" className="budget-mois-titre" aria-label={`${nomMois(mois)}${mois.endsWith("-01") ? ` ${mois.slice(0, 4)}` : ""}, ${periode(mois)}${debutDuMois(mois).change ? ", début choisi à la main" : ""} : changer le premier jour`} onClick={() => { vibrer(4); setDebut(mois); }}>
-          <b>{nomMois(mois)}{mois.endsWith("-01") ? ` ${mois.slice(0, 4)}` : ""}</b><small>{periode(mois)}{debutDuMois(mois).change ? " · début choisi" : ""}</small>
+        {/* Le nom lu reprend ce qu'on voit, puis l'action (Contrôle vocal, WCAG 2.5.3). */}
+        <button type="button" className="budget-mois-titre" onClick={() => { vibrer(4); setDebut(mois); }}>
+          <b>{nomMois(mois)}{mois.endsWith("-01") ? ` ${mois.slice(0, 4)}` : ""}</b><small>{periode(mois)}{debutDuMois(mois).change ? " · début choisi" : ""}</small><span className="vh"> : changer le premier jour</span>
         </button>
         <button type="button" aria-label="Mois suivant" data-va="apres" disabled={decalage >= 1} onClick={() => { vibrer(4); setDecalage(decalage + 1); }}><ChevronRight size={18} strokeWidth={2.4} animated={false} /></button>
         {decalage !== 0 && <button type="button" className="bouton-texte" onClick={() => setDecalage(0)}>Revenir à ce mois</button>}

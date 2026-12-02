@@ -58,6 +58,8 @@
   -webkit-mask-image: radial-gradient(ellipse 100% 100% at 100% 100%, #000 50%, transparent 100%); mask-image: radial-gradient(ellipse 100% 100% at 100% 100%, #000 50%, transparent 100%);
   transition: opacity .25s; }
 .feuille-ouverte .halo-capsule, .menu-ouvert .halo-capsule, .scene.en-carte ~ .halo-capsule { opacity: 0; transition-duration: .08s; }
+/* « Tes goûts » cache la capsule : sa lueur floue part avec elle. À part : un navigateur sans :has() jetterait toute la liste. */
+:root:has(.gouts) .halo-capsule { opacity: 0; transition-duration: .08s; }
 
 /* 5. Feuille d'une tâche : « Ajouter » et « Enregistrer » restent en bas de la feuille, sans défiler jusqu'au bout. */
 .feuille-defile:has(form > .actions) { padding-bottom: 0; scroll-padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); }
@@ -175,3 +177,11 @@ html[data-sens="droite"] .arrivee > .agenda-barre, html[data-sens="gauche"] .arr
   :where(a.ligne-journee, .dossier, .barre-echo.lien, .photo-echo, span.puce, label.puce) { transition-property: background, border-color, color, opacity; }
 }
 @keyframes astuce-calme { 0%, 100% { opacity: 0; } 6%, 90% { opacity: 1; } }
+
+/* 15. Un bouton bloqué se voit bloqué : plus pâle, sans ombre ni appui (l'appui l'exclut déjà, règle 9).
+   Avant, « Ajouter » restait du même bleu avec un montant refusé : on touchait et rien ne se passait. */
+.bouton:disabled { opacity: .45; box-shadow: none; cursor: default; }
+.bouton-texte:disabled { color: var(--discret); cursor: default; }
+
+/* 16. La feuille prend le focus à l'ouverture (src/lib/focusFeuille.ts) : c'est un cadre, pas une commande, pas de contour. */
+.feuille:focus-visible { outline: none; }
