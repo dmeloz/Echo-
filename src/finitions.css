@@ -57,8 +57,9 @@
   pointer-events: none; background: color-mix(in srgb, var(--fond) 55%, transparent); -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px);
   -webkit-mask-image: radial-gradient(ellipse 100% 100% at 100% 100%, #000 50%, transparent 100%); mask-image: radial-gradient(ellipse 100% 100% at 100% 100%, #000 50%, transparent 100%);
   transition: opacity .25s; }
-.feuille-ouverte .halo-capsule, .menu-ouvert .halo-capsule, .scene.en-carte ~ .halo-capsule,
-:root:has(.gouts) .halo-capsule { opacity: 0; transition-duration: .08s; } /* « Tes goûts » cache la capsule : sa lueur floue part avec elle */
+.feuille-ouverte .halo-capsule, .menu-ouvert .halo-capsule, .scene.en-carte ~ .halo-capsule { opacity: 0; transition-duration: .08s; }
+/* « Tes goûts » cache la capsule : sa lueur floue part avec elle. À part : un navigateur sans :has() jetterait toute la liste. */
+:root:has(.gouts) .halo-capsule { opacity: 0; transition-duration: .08s; }
 
 /* 5. Feuille d'une tâche : « Ajouter » et « Enregistrer » restent en bas de la feuille, sans défiler jusqu'au bout. */
 .feuille-defile:has(form > .actions) { padding-bottom: 0; scroll-padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); }

@@ -30,11 +30,16 @@ export const fusionnable = (cle: string) => { const g = cle.slice(0, cle.indexOf
 let avecBases = false;
 export const garderBases = (oui: boolean) => { avecBases = oui; };
 // base absente : on l'oublie. Sans base (ou stockage plein), la ligne part comme avant : la dernière arrivée gagne.
+// Rend true si les bases ont changé.
+function placerBase(b: Bases, cle: string, base?: unknown) {
+  if (base === undefined || base === null || !avecBases || !fusionnable(cle)) { if (!(cle in b)) return false; delete b[cle]; }
+  else b[cle] = base;
+  return true;
+}
+const ecrireBases = (b: Bases) => { try { localStorage.setItem(BASES, JSON.stringify(b)); } catch { /* rien */ } };
 export function poserBase(cle: string, base?: unknown) {
   const b = lireBases();
-  if (base === undefined || base === null || !avecBases || !fusionnable(cle)) { if (!(cle in b)) return; delete b[cle]; }
-  else b[cle] = base;
-  try { localStorage.setItem(BASES, JSON.stringify(b)); } catch { /* rien */ }
+  if (placerBase(b, cle, base)) ecrireBases(b);
 }
 
 // base : la ligne juste avant ce changement. Elle n'est gardée que pour le premier changement depuis le dernier envoi.
@@ -42,6 +47,20 @@ export function noter(cle: string, base?: unknown) {
   const f = lireFile();
   if (!(cle in f)) poserBase(cle, base);
   f[cle] = ++compteur;
+  ecrire(f);
+  abonnes.forEach((fn) => fn());
+}
+// Beaucoup de changements d'un coup (récupérer une sauvegarde, écrite dans une transaction marquée distante) : notés une
+// fois la transaction réussie, en lisant et en écrivant la file une seule fois (une écriture par ligne figerait l'iPhone).
+export function noterTout(changements: Array<[cle: string, base?: unknown]>) {
+  if (!changements.length) return;
+  const f = lireFile(), b = lireBases();
+  let bases = false;
+  for (const [cle, base] of changements) {
+    if (!(cle in f) && placerBase(b, cle, base)) bases = true;
+    f[cle] = ++compteur;
+  }
+  if (bases) ecrireBases(b);
   ecrire(f);
   abonnes.forEach((fn) => fn());
 }

@@ -43,7 +43,8 @@ function ChampMontant({ id, valeur, onChange, unite = "CHF", focus, refus }: { i
           aria-invalid={!!refus} aria-describedby={refus ? `${id}-refus` : undefined} />
         <span>{unite}</span>
       </div>
-      {refus && <p className="aide-champ danger centre" id={`${id}-refus`} role="status">{refus}</p>}
+      {/* Toujours là, vide quand tout va bien : une zone « status » qui apparaît avec son texte n'est souvent pas lue par VoiceOver. */}
+      <p className={refus ? "aide-champ danger centre" : "vh"} id={`${id}-refus`} role="status">{refus ?? ""}</p>
     </>
   );
 }
@@ -51,7 +52,11 @@ function ChampMontant({ id, valeur, onChange, unite = "CHF", focus, refus }: { i
 function refusMontant(texte: string, c: number | null, zeroPermis = true) {
   const t = texte.trim();
   if (!t) return null;
-  if (c === null) return /\d[.,]\d{3,}$/.test(t) ? "Deux chiffres au plus après la virgule, par exemple 12,50." : "Ce n'est pas un montant : écris par exemple 12,50.";
+  if (c === null) {
+    if (/\d[.,]\d{3,}$/.test(t)) return "Deux chiffres au plus après la virgule, par exemple 12,50.";
+    // Un nombre bien écrit mais refusé : il dépasse le plafond de lireMontant (un million de francs).
+    return /^\d+(\.\d{0,2})?$/.test(t.replace(/[\s'’]/g, "").replace(",", ".")) ? "C'est trop : un million de francs au plus." : "Ce n'est pas un montant : écris par exemple 12,50.";
+  }
   return !zeroPermis && c <= 0 ? "Écris un montant plus grand que zéro." : null;
 }
 const Pied = ({ onFermer, libelle, pret }: { onFermer: () => void; libelle: string; pret: boolean }) => (
