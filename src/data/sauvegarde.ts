@@ -96,8 +96,8 @@ const uniques = <T>(lignes: T[], cle: (x: T) => string) => [...new Map(lignes.ma
 // Récupérer AJOUTE ce qui manque et ne remplace rien de ce qui est déjà sur ce téléphone, réglages compris. Sur un téléphone du
 // foyer, tout ce qui est écrit ici part chez l'autre : une vieille sauvegarde ferait sinon revenir d'anciennes valeurs (montants,
 // dates, listes) chez les deux. Seule exception, la règle garderLocal de la synchro (src/sync/genres.ts) : une ligne de départ du
-// Budget encore vide ici prend celle, remplie, du fichier. Ce qui a été effacé depuis la sauvegarde revient, lui : le message
-// propose « Annuler », qui retire tout ce qui vient d'être ajouté (et remet les lignes de départ remplacées).
+// Budget encore vide ici prend celle, remplie, du fichier. Ce qui a été effacé depuis la sauvegarde revient, lui : la page le dit
+// avant qu'on choisisse le fichier (pas de bouton « Annuler » : il effacerait aussi ce que l'un de vous aurait changé entre-temps).
 export async function importer(fichier: File) {
   const refus = () => toast("Ce fichier n'est pas une sauvegarde Echo. Choisis un fichier « echo-sauvegarde ».", { duration: 6000 });
   let f: Partial<Fichier>;
@@ -135,8 +135,8 @@ export async function importer(fichier: File) {
 
   // Ce qui part au foyer : noté seulement une fois la transaction réussie (elle est marquée « en lot » : ses écritures ne se notent
   // pas une à une). Si elle échoue, rien n'a changé, ni ici ni dans ce qui attend d'être envoyé.
-  const tables = [...new Set([db.taches, db.photos, db.reglages, db.horaires, db.cuisine_codes, db.maison_papiers, ...modules.map((m) => GENRES[m.genre].table)])];
-  const fait: Fait = { ajouts: [], avant: [], cles: [] };
+  const tables = [...new Set([db.taches, db.corbeille, db.photos, db.reglages, db.horaires, db.cuisine_codes, db.maison_papiers, ...modules.map((m) => GENRES[m.genre].table)])];
+  const cles: string[] = [];
   let nTaches = 0, nModules = 0, nAutres = 0, deja = 0, enTrop = 0;
   try {
     await db.transaction("rw", tables, async (tx) => {
@@ -145,26 +145,24 @@ export async function importer(fichier: File) {
         const ici = await table.bulkGet(lignes.map(cle));
         return lignes.filter((_, i) => !ici[i]);
       };
+      // Écrit ce qui manque ; compte ce qui était déjà là. file : la clé de la file du foyer, pour ce qui y part.
       const ajouter = async <T>(table: Table, lignes: T[], cle: (x: T) => IndexableType, file?: (x: T) => string) => {
-        await table.bulkPut(lignes);
-        fait.ajouts.push([table, lignes.map(cle)]);
-        if (file) fait.cles.push(...lignes.map(file));
-        return lignes.length;
+        const neuves = await absentes(table, lignes, cle);
+        deja += lignes.length - neuves.length;
+        await table.bulkPut(neuves);
+        if (file) cles.push(...neuves.map(file));
+        return neuves;
       };
-      const neuves = await absentes(db.taches, taches, (t) => t.id);
-      deja += taches.length - neuves.length;
-      nTaches = await ajouter(db.taches, neuves, (t) => t.id, (t) => `tache:${t.id}`);
-      nAutres += await ajouter(db.horaires, await absentes(db.horaires, horaires, (h) => [h.qui, h.jour]), (h) => [h.qui, h.jour], (h) => cleHoraire(h.qui, h.jour));
+      const neuves = await ajouter(db.taches, taches, (t) => t.id, (t) => `tache:${t.id}`);
+      nTaches = neuves.length;
+      await db.corbeille.bulkDelete(neuves.map((t) => t.id)); // une tâche revenue n'est plus dans la corbeille (comme à la synchro)
+      nAutres += (await ajouter(db.horaires, horaires, (h) => [h.qui, h.jour], (h) => cleHoraire(h.qui, h.jour))).length;
       for (const { genre, lignes } of modules) {
         const g = GENRES[genre], cle = (x: Record<string, unknown>) => x[g.cle] as IndexableType, file = (x: Record<string, unknown>) => `${genre}:${String(x[g.cle])}`;
         const ici = await g.table.bulkGet(lignes.map(cle));
         let ajout: Record<string, unknown>[] = [];
         const remplacees: Record<string, unknown>[] = [];
-        lignes.forEach((x, i) => {
-          if (!ici[i]) ajout.push(x);
-          else if (g.garderLocal?.(x, ici[i])) { remplacees.push(x); fait.avant.push([g.table, [ici[i]]]); }
-          else deja++;
-        });
+        lignes.forEach((x, i) => { if (!ici[i]) ajout.push(x); else if (g.garderLocal?.(x, ici[i])) remplacees.push(x); else deja++; });
         // Echo retient MAX_SOUVENIRS choses au plus (src/lib/echo/memoire.ts) : on garde les plus récentes du fichier qui y tiennent.
         if (genre === "memoire") {
           const place = Math.max(0, MAX_SOUVENIRS - (await g.table.count()));
@@ -172,26 +170,26 @@ export async function importer(fichier: File) {
           enTrop += Math.max(0, triees.length - place);
           ajout = triees.slice(0, place);
         }
-        nModules += await ajouter(g.table, ajout, cle, file);
-        await g.table.bulkPut(remplacees);
-        fait.cles.push(...remplacees.map(file));
-        nModules += remplacees.length;
+        await g.table.bulkPut([...ajout, ...remplacees]);
+        cles.push(...ajout.map(file), ...remplacees.map(file));
+        nModules += ajout.length + remplacees.length;
       }
       // Une photo revient si elle manque ici et que son propriétaire est là après l'import : une tâche (les photos des tâches
       // restent sur chaque téléphone, la synchro ne les apporte pas), ou un papier qui la porte.
       const manquent = await absentes(db.photos, photos, (p) => p.id);
+      deja += photos.length - manquent.length;
       const ids = (pre: boolean) => [...new Set(manquent.filter((p) => p.tacheId.startsWith("papier:") === pre).map((p) => pre ? p.tacheId.slice(7) : p.tacheId))];
       const tachesIci = new Set((await db.taches.bulkGet(ids(false))).flatMap((t) => (t ? [t.id] : [])));
       const portees = new Set((await db.maison_papiers.bulkGet(ids(true))).flatMap((p) => p?.photos ?? []));
-      nAutres += await ajouter(db.photos, manquent.filter((p) => p.tacheId.startsWith("papier:") ? portees.has(p.id) : tachesIci.has(p.tacheId)), (p) => p.id);
-      nAutres += await ajouter(db.cuisine_codes, await absentes(db.cuisine_codes, codes, (c) => c.code), (c) => c.code); // les codes-barres déjà scannés
-      nAutres += await ajouter(db.reglages, await absentes(db.reglages, reglages, (r) => r.cle), (r) => r.cle);
+      nAutres += (await ajouter(db.photos, manquent.filter((p) => p.tacheId.startsWith("papier:") ? portees.has(p.id) : tachesIci.has(p.tacheId)), (p) => p.id)).length;
+      nAutres += (await ajouter(db.cuisine_codes, codes, (c) => c.code)).length; // les codes-barres déjà scannés
+      nAutres += (await ajouter(db.reglages, reglages, (r) => r.cle)).length;
     });
   } catch {
     toast("La sauvegarde n'a pas pu être récupérée. Rien n'a changé. Libère un peu de stockage, puis réessaie.", { duration: 7000 });
     return;
   }
-  noterTout(fait.cles.map((c) => [c]));
+  noterTout(cles.map((c) => [c]));
 
   const rien = !nTaches && !nModules && !nAutres;
   const quoi = rien ? (deja ? "Rien de nouveau : tout était déjà sur ce téléphone" : "Rien à récupérer dans ce fichier")
@@ -205,18 +203,5 @@ export async function importer(fichier: File) {
     enTrop && `${pluriel(enTrop, "souvenir")} d'Echo en trop`,
   ].filter(Boolean).join(", ");
   const texte = details ? `${quoi} (${details})` : quoi;
-  if (rien) { toast(texte, { duration: 6000 }); return; }
-  toast(texte, { duration: 12_000, action: { label: "Annuler", onClick: () => annuler(fait).catch(() => toast("Pas annulé : ce qui a été récupéré reste là.", { duration: 7000 })) } });
-}
-
-// Ce qu'une récupération a écrit, pour pouvoir l'annuler.
-interface Fait { ajouts: Array<[Table, IndexableType[]]>; avant: Array<[Table, unknown[]]>; cles: string[] }
-async function annuler(fait: Fait) {
-  await db.transaction("rw", [...new Set([...fait.ajouts, ...fait.avant].map(([t]) => t))], async (tx) => {
-    marquerEnLot(tx);
-    for (const [table, cles] of fait.ajouts) await table.bulkDelete(cles);
-    for (const [table, lignes] of fait.avant) await table.bulkPut(lignes);
-  });
-  noterTout(fait.cles.map((c) => [c])); // ce qui a été retiré part au foyer comme un effacement, ce qui a été remis comme un changement
-  confirmer("Récupération annulée");
+  toast(texte, { duration: 7000 });
 }

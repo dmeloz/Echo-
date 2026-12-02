@@ -247,7 +247,7 @@ function SectionApp({ taches, onGuide, toi }: { taches: Tache[]; onGuide: () => 
           <label className="bouton second">Récupérer une sauvegarde
             <input type="file" accept="application/json,.json" className="vh" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importer(f).catch(() => toast("La sauvegarde n'a pas pu être lue. Rien n'a changé.", { duration: 7000 })); }} /></label>
         </div>
-        <p className="aide-champ">La sauvegarde est un fichier qui garde tout : tâches, horaires, Cuisine, Maison, Budget et photos. Sur iPhone, choisis « Enregistrer dans Fichiers » pour la garder. La récupérer ajoute ce qui manque{relie ? " chez vous deux" : " sur ce téléphone"}, même ce qui a été effacé depuis, sans rien remplacer.</p>
+        <p className="aide-champ">La sauvegarde est un fichier qui garde tout : tâches, horaires, Cuisine, Maison, Budget et photos. Sur iPhone, choisis « Enregistrer dans Fichiers » pour la garder. La récupérer ajoute ce qui manque{relie ? " chez vous deux" : " sur ce téléphone"}, même ce qui a été effacé depuis, sans rien remplacer (seule une ligne du Budget encore vide prend le montant du fichier).</p>
         <div className="rangee">
           {taches.some((t) => t.ex)
             ? <button className="bouton second" disabled={occupe} onClick={() => { setOccupe(true); quandFait(effacerExemples(), "Exemples effacés", "Pas effacé. Réessaie.").finally(() => setOccupe(false)); }}>Effacer les exemples</button>

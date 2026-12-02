@@ -2,8 +2,7 @@ import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const toasts: string[] = [];
-let annuler: (() => unknown) | undefined; // le bouton « Annuler » du dernier message qui en a un
-vi.mock("sonner", () => ({ toast: vi.fn((m: string, o?: { action?: { onClick: () => unknown } }) => { toasts.push(m); if (o?.action) annuler = o.action.onClick; }) }));
+vi.mock("sonner", () => ({ toast: vi.fn((m: string) => { toasts.push(m); }) }));
 vi.stubGlobal("navigator", {});
 const stock = new Map<string, string>();
 vi.stubGlobal("localStorage", { getItem: (k: string) => stock.get(k) ?? null, setItem: (k: string, v: string) => stock.set(k, v), removeItem: (k: string) => stock.delete(k) });
@@ -25,7 +24,7 @@ const souvenir = (i: number) => ({ id: `s${i}`, quand: i, texte: `Souvenir ${i}`
 const toutVider = () => Promise.all([db.taches, db.photos, db.reglages, db.horaires, db.cuisine_codes, ...Object.values(GENRES).map((g) => g.table)].map((t) => t.clear()));
 const fichier = (contenu: unknown) => new File([JSON.stringify(contenu)], "echo-sauvegarde.json", { type: "application/json" });
 
-beforeEach(async () => { await toutVider(); toasts.length = 0; stock.clear(); annuler = undefined; });
+beforeEach(async () => { await toutVider(); toasts.length = 0; stock.clear(); });
 
 describe("la sauvegarde garde tout (version 2)", () => {
   it("contient les modules : courses, corvées, dépenses, papiers", async () => {
@@ -154,19 +153,19 @@ describe("récupérer ajoute ce qui manque, sans rien remplacer", () => {
     await db.reglages.put({ cle: "cuisineBasiques", valeur: ["Café"] });
     await importer(fichier({ app: "echo", version: 2, taches: [tache, tache], reglages: [{ cle: "cuisineBasiques", valeur: ["Lait"] }] }));
     expect((await db.reglages.get("cuisineBasiques"))?.valeur).toEqual(["Café"]);
-    expect(toasts.at(-1)).toBe("1 tâche récupérée");
+    expect(toasts.at(-1)).toBe("1 tâche récupérée (1 déjà sur ce téléphone, gardé tel quel)");
   });
 
-  it("« Annuler » retire ce qui vient d'être ajouté, remet la ligne de départ d'avant, et le dit au foyer", async () => {
-    await db.budget_postes.put(salaire(0) as never);
-    await importer(fichier({ app: "echo", version: 2, taches: [tache], modules: { course: [article], budget_poste: [salaire(650000)] } }));
-    stock.clear();
-    await annuler?.();
-    expect(await db.taches.count()).toBe(0);
-    expect(await db.cuisine_courses.count()).toBe(0);
-    expect((await db.budget_postes.get("revenu-moi"))?.valeurs[0].c).toBe(0);
-    expect(Object.keys(lireFile()).sort()).toEqual(["budget_poste:revenu-moi", "course:a1", "tache:t1"]);
-    expect(toasts.at(-1)).toBe("Récupération annulée");
+  it("une tâche revenue sort de la corbeille", async () => {
+    await db.corbeille.put({ id: "t1", tache, par: "moi", quand: 1 });
+    await importer(fichier({ app: "echo", version: 2, taches: [tache] }));
+    expect(await db.corbeille.count()).toBe(0);
+  });
+
+  it("un fichier dont tout est déjà là, horaires compris, le dit", async () => {
+    await db.horaires.put({ qui: "moi", jour: "2026-12-03", code: "C6" });
+    await importer(fichier({ app: "echo", version: 1, taches: [], horaires: [{ qui: "moi", jour: "2026-12-03", code: "C6" }] }));
+    expect(toasts.at(-1)).toBe("Rien de nouveau : tout était déjà sur ce téléphone");
   });
 
   it("un code de travail qui n'en est pas un (« toString ») est laissé de côté", async () => {
