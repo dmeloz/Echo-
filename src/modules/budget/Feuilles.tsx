@@ -47,10 +47,13 @@ function ChampMontant({ id, valeur, onChange, unite = "CHF", focus, refus }: { i
     </>
   );
 }
-const PAS_UN_MONTANT = "Écris un montant, par exemple 12,50.";
-// Rien d'écrit : pas de reproche. Sinon, la phrase si ce n'est pas un montant (ou zéro, quand zéro ne veut rien dire).
-const refusMontant = (texte: string, c: number | null, zeroPermis = true) =>
-  !texte.trim() ? null : c === null ? PAS_UN_MONTANT : !zeroPermis && c <= 0 ? "Écris un montant plus grand que zéro." : null;
+// Rien d'écrit : pas de reproche. Sinon, la phrase qui dit pourquoi (trop de centimes, pas un montant, ou zéro quand zéro ne veut rien dire).
+function refusMontant(texte: string, c: number | null, zeroPermis = true) {
+  const t = texte.trim();
+  if (!t) return null;
+  if (c === null) return /\d[.,]\d{3,}$/.test(t) ? "Deux chiffres au plus après la virgule, par exemple 12,50." : "Ce n'est pas un montant : écris par exemple 12,50.";
+  return !zeroPermis && c <= 0 ? "Écris un montant plus grand que zéro." : null;
+}
 const Pied = ({ onFermer, libelle, pret }: { onFermer: () => void; libelle: string; pret: boolean }) => (
   <div className="actions"><div className="droite">
     <button type="button" className="bouton second" onClick={onFermer}>Annuler</button>
