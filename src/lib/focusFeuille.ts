@@ -6,7 +6,8 @@
 
 let dernier: HTMLElement | null = null; // le dernier bouton ou champ touché hors d'une feuille
 
-const estChamp = (e: HTMLElement) => e.matches("input, textarea, select, [contenteditable='true']");
+// Un champ où l'on écrit (une case à cocher ou un curseur ne sortent pas le clavier : le focus peut y revenir).
+const estChamp = (e: HTMLElement) => e.matches("input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=button], [type=submit], [type=reset], [type=color]), textarea, [contenteditable='true']");
 function noter(e: Event) {
   const t = e.target instanceof Element ? e.target.closest<HTMLElement>("button, a[href], input, textarea, select, [role='button'], [tabindex]") : null;
   if (t && !t.closest(".feuille")) dernier = t;

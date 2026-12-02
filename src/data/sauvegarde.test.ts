@@ -2,7 +2,8 @@ import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const toasts: string[] = [];
-vi.mock("sonner", () => ({ toast: vi.fn((m: string) => { toasts.push(m); }) }));
+let annuler: (() => unknown) | undefined; // le bouton « Annuler » du dernier message qui en a un
+vi.mock("sonner", () => ({ toast: vi.fn((m: string, o?: { action?: { onClick: () => unknown } }) => { toasts.push(m); if (o?.action) annuler = o.action.onClick; }) }));
 vi.stubGlobal("navigator", {});
 const stock = new Map<string, string>();
 vi.stubGlobal("localStorage", { getItem: (k: string) => stock.get(k) ?? null, setItem: (k: string, v: string) => stock.set(k, v), removeItem: (k: string) => stock.delete(k) });
@@ -24,7 +25,7 @@ const souvenir = (i: number) => ({ id: `s${i}`, quand: i, texte: `Souvenir ${i}`
 const toutVider = () => Promise.all([db.taches, db.photos, db.reglages, db.horaires, db.cuisine_codes, ...Object.values(GENRES).map((g) => g.table)].map((t) => t.clear()));
 const fichier = (contenu: unknown) => new File([JSON.stringify(contenu)], "echo-sauvegarde.json", { type: "application/json" });
 
-beforeEach(async () => { await toutVider(); toasts.length = 0; stock.clear(); });
+beforeEach(async () => { await toutVider(); toasts.length = 0; stock.clear(); annuler = undefined; });
 
 describe("la sauvegarde garde tout (version 2)", () => {
   it("contient les modules : courses, corvées, dépenses, papiers", async () => {
@@ -130,7 +131,7 @@ describe("récupérer ajoute ce qui manque, sans rien remplacer", () => {
     await importer(fichier({ app: "echo", version: 2, taches: [], modules: { memoire: [souvenir(100), souvenir(101), souvenir(102)] } }));
     expect(await db.echo_memoire.count()).toBe(40);
     expect(await db.echo_memoire.get("s102")).toBeTruthy();
-    expect(toasts.at(-1)).toBe("0 tâche et 1 élément des modules récupérés (2 souvenirs d'Echo en trop)");
+    expect(toasts.at(-1)).toBe("1 élément des modules récupéré (2 souvenirs d'Echo en trop)");
   });
 
   it("les basiques et les codes-barres déjà scannés reviennent aussi", async () => {
@@ -141,5 +142,35 @@ describe("récupérer ajoute ce qui manque, sans rien remplacer", () => {
     await importer(fichier(contenu));
     expect((await db.reglages.get("cuisineBasiques"))?.valeur).toEqual(["Lait", "Pain"]);
     expect(await db.cuisine_codes.count()).toBe(1);
+  });
+
+  it("les photos d'une tâche déjà là reviennent (la synchro ne les apporte pas)", async () => {
+    await db.taches.put(tache);
+    await importer(fichier({ app: "echo", version: 2, taches: [tache], photos: [{ id: "f1", tacheId: "t1", data: "data:image/png;base64,iVBORw0KGgo=", cree: 1 }] }));
+    expect(await db.photos.get("f1")).toBeTruthy();
+  });
+
+  it("un réglage déjà là n'est pas remplacé ; deux fois la même tâche dans le fichier n'est pas une ligne illisible", async () => {
+    await db.reglages.put({ cle: "cuisineBasiques", valeur: ["Café"] });
+    await importer(fichier({ app: "echo", version: 2, taches: [tache, tache], reglages: [{ cle: "cuisineBasiques", valeur: ["Lait"] }] }));
+    expect((await db.reglages.get("cuisineBasiques"))?.valeur).toEqual(["Café"]);
+    expect(toasts.at(-1)).toBe("1 tâche récupérée");
+  });
+
+  it("« Annuler » retire ce qui vient d'être ajouté, remet la ligne de départ d'avant, et le dit au foyer", async () => {
+    await db.budget_postes.put(salaire(0) as never);
+    await importer(fichier({ app: "echo", version: 2, taches: [tache], modules: { course: [article], budget_poste: [salaire(650000)] } }));
+    stock.clear();
+    await annuler?.();
+    expect(await db.taches.count()).toBe(0);
+    expect(await db.cuisine_courses.count()).toBe(0);
+    expect((await db.budget_postes.get("revenu-moi"))?.valeurs[0].c).toBe(0);
+    expect(Object.keys(lireFile()).sort()).toEqual(["budget_poste:revenu-moi", "course:a1", "tache:t1"]);
+    expect(toasts.at(-1)).toBe("Récupération annulée");
+  });
+
+  it("un code de travail qui n'en est pas un (« toString ») est laissé de côté", async () => {
+    await importer(fichier({ app: "echo", version: 2, taches: [], horaires: [{ qui: "moi", jour: "2026-12-03", code: "toString" }] }));
+    expect(await db.horaires.count()).toBe(0);
   });
 });

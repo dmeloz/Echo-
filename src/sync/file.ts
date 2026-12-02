@@ -50,7 +50,7 @@ export function noter(cle: string, base?: unknown) {
   ecrire(f);
   abonnes.forEach((fn) => fn());
 }
-// Beaucoup de changements d'un coup (récupérer une sauvegarde, écrite dans une transaction marquée distante) : notés une
+// Beaucoup de changements d'un coup (récupérer une sauvegarde, écrite dans une transaction marquée « en lot ») : notés une
 // fois la transaction réussie, en lisant et en écrivant la file une seule fois (une écriture par ligne figerait l'iPhone).
 export function noterTout(changements: Array<[cle: string, base?: unknown]>) {
   if (!changements.length) return;
@@ -83,17 +83,22 @@ export const cleHoraire = (qui: string, jour: string) => `horaire:${qui}|${jour}
 const distantes = new WeakSet<Transaction>();
 export const marquerDistante = (tx: Transaction) => distantes.add(tx);
 export const locale = (tx: Transaction) => !distantes.has(tx);
+// Une récupération de sauvegarde : ses écritures sont bien d'ici (iCloud les voit comme avant), mais ce qui part au foyer est
+// noté en une fois, après la réussite (noterTout), pas ligne par ligne.
+const enLot = new WeakSet<Transaction>();
+export const marquerEnLot = (tx: Transaction) => enLot.add(tx);
+const aNoter = (tx: Transaction) => locale(tx) && !enLot.has(tx);
 
-db.taches.hook("creating", (_pk, obj, tx) => { if (locale(tx)) noter("tache:" + obj.id); });
-db.taches.hook("updating", (_m, pk, obj, tx) => { if (locale(tx)) noter("tache:" + pk, obj); });
-db.taches.hook("deleting", (pk, obj, tx) => { if (locale(tx)) noter("tache:" + pk, obj); });
-db.horaires.hook("creating", (_pk, o, tx) => { if (locale(tx)) noter(cleHoraire(o.qui, o.jour)); });
-db.horaires.hook("updating", (_m, _pk, o, tx) => { if (locale(tx)) noter(cleHoraire(o.qui, o.jour)); });
-db.horaires.hook("deleting", (_pk, o, tx) => { if (locale(tx)) noter(cleHoraire(o.qui, o.jour)); });
+db.taches.hook("creating", (_pk, obj, tx) => { if (aNoter(tx)) noter("tache:" + obj.id); });
+db.taches.hook("updating", (_m, pk, obj, tx) => { if (aNoter(tx)) noter("tache:" + pk, obj); });
+db.taches.hook("deleting", (pk, obj, tx) => { if (aNoter(tx)) noter("tache:" + pk, obj); });
+db.horaires.hook("creating", (_pk, o, tx) => { if (aNoter(tx)) noter(cleHoraire(o.qui, o.jour)); });
+db.horaires.hook("updating", (_m, _pk, o, tx) => { if (aNoter(tx)) noter(cleHoraire(o.qui, o.jour)); });
+db.horaires.hook("deleting", (_pk, o, tx) => { if (aNoter(tx)) noter(cleHoraire(o.qui, o.jour)); });
 
 // Les tables des modules : même règle, une clé « genre:clé ».
 for (const [genre, { table }] of Object.entries(GENRES)) {
-  table.hook("creating", (pk, _o, tx) => { if (locale(tx)) noter(`${genre}:${pk}`); });
-  table.hook("updating", (_m, pk, o, tx) => { if (locale(tx)) noter(`${genre}:${pk}`, o); });
-  table.hook("deleting", (pk, o, tx) => { if (locale(tx)) noter(`${genre}:${pk}`, o); });
+  table.hook("creating", (pk, _o, tx) => { if (aNoter(tx)) noter(`${genre}:${pk}`); });
+  table.hook("updating", (_m, pk, o, tx) => { if (aNoter(tx)) noter(`${genre}:${pk}`, o); });
+  table.hook("deleting", (pk, o, tx) => { if (aNoter(tx)) noter(`${genre}:${pk}`, o); });
 }

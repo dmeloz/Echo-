@@ -53,9 +53,10 @@ function refusMontant(texte: string, c: number | null, zeroPermis = true) {
   const t = texte.trim();
   if (!t) return null;
   if (c === null) {
-    if (/\d[.,]\d{3,}$/.test(t)) return "Deux chiffres au plus après la virgule, par exemple 12,50.";
+    const n = t.replace(/[\s'’  ]/g, "").replace(/(chf|fr\.?|francs?)$/i, ""); // comme lireMontant
+    if (/\d[.,]\d{3,}$/.test(n)) return "Deux chiffres au plus après la virgule, par exemple 12,50.";
     // Un nombre bien écrit mais refusé : il dépasse le plafond de lireMontant (un million de francs).
-    return /^\d+(\.\d{0,2})?$/.test(t.replace(/[\s'’]/g, "").replace(",", ".")) ? "C'est trop : un million de francs au plus." : "Ce n'est pas un montant : écris par exemple 12,50.";
+    return /^\d+([.,]\d{0,2})?$/.test(n) ? "C'est trop : un million de francs au plus." : "Ce n'est pas un montant : écris par exemple 12,50.";
   }
   return !zeroPermis && c <= 0 ? "Écris un montant plus grand que zéro." : null;
 }
