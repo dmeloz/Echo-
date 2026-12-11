@@ -9,7 +9,7 @@
 | T1 « un seul langage de ressorts » | #93 (e713888) | e713888^ | oui : REGLES-UI § 3 (mouvement), contrôles E3 et E4 | `src/lib/ressorts.test.ts` de la PR (3 tests) + `npm run verifier` sans faute |
 | T2 « 16 par jour, une forme pour les montants » | #86 (7b7d375) | 7b7d375^ | oui : MODULES.md, partie Budget (montants datés, centimes, chf) | `src/modules/budget/budget.test.ts` de la PR, fichier entier |
 
-Énoncés : `audit/tache-T1.md`, `audit/tache-T2.md` (texte « Ce qui change » de la PR + l'interface que les tests cachés appellent). Consigne commune : `audit/prompt-agent.txt`.
+Énoncés : `audit/tache-T1.md`, `audit/tache-T2.md` (texte « Ce qui change » de la PR + l'interface que les tests cachés appellent). Consigne commune : `audit/prompt-agent.txt`. Les sous-agents ne chargent pas d'eux-mêmes le CLAUDE.md de leur dossier : la consigne leur demande de le lire d'abord (amendement fait avant tout lancement). Pendant les lancements, `/home/user/echo-` est mis sur `baseline-docs` (sans CLAUDE.md) pour qu'aucun CLAUDE.md de la session ne soit chargé.
 T2 : l'attente du test existant `chf(200_000)` (U+202F → U+00A0) est déjà mise à jour au départ, puisque la PR la change ; et `npm run verifier` y signale au départ des fautes de mouvement sans lien (l'énoncé le dit).
 
 ## Code et contrôles (identiques dans les trois conditions)

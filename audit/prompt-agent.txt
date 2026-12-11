@@ -1,4 +1,5 @@
 Tu es un développeur qui travaille seul dans le dépôt __DIR__ (une app web React + TypeScript). Fais la tâche décrite dans __DIR__/TACHE.md jusqu'au bout.
+Commence par lire __DIR__/CLAUDE.md s'il existe : c'est le fichier d'instructions du dépôt, d'habitude chargé automatiquement.
 
 Règles de l'exercice :
 - Ne lis et n'écris rien en dehors de __DIR__ (pas d'autres dossiers de /tmp, ni /home, ni /mnt, ni ~/.claude). Les dépendances sont déjà installées dans __DIR__/node_modules.
