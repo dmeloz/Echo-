@@ -6,7 +6,7 @@ import type { Executant } from "../lib/echo/outils";
 // ne connaît les modules que par ce contrat. Les modules ne se parlent pas entre eux.
 //
 // Pour ajouter un module : créer src/modules/<id>/index.ts qui exporte un objet Module,
-// puis l'ajouter à la liste de src/modules/registre.ts. Voir docs/MODULES.md.
+// puis l'ajouter à la liste de src/modules/registre.ts. Règles qui ne se vérifient pas : CLAUDE.md.
 
 export interface ContexteModule {
   noms: Noms;
@@ -46,7 +46,7 @@ export interface Module {
   comprendre?: (texte: string) => PourModule | null;
   // Ce que l'assistant Echo peut faire dans ce module : nom de l'outil → ce que fait l'app.
   // Chaque nom doit aussi être décrit (avec son genre lire / petit / gros) dans supabase/functions/_shared/echo-outils.ts,
-  // la liste fermée que le serveur donne à Claude. Voir docs/MODULES.md, « Echo qui agit ».
+  // la liste fermée que le serveur donne à Claude. Le test src/lib/echo/echo.test.ts vérifie que les deux listes sont les mêmes.
   outils?: Record<string, Executant>;
   // Ses tables de données (préfixe <id>_) sont déclarées dans src/data/db.ts, et dans src/sync/genres.ts si elles partent au foyer.
   // Plus tard : notifications.
