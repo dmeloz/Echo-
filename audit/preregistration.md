@@ -24,7 +24,7 @@ Code du départ de la tâche + les contrôles de `pruned` (`scripts/verifier-ui.
 
 ## Répétitions
 
-5 par condition et par tâche = 30 lancements. Chaque lancement : un agent neuf (outil Agent, même modèle que la session, Opus 5.5), son propre dossier au nom aléatoire, sans mémoire, sans web, sans accès voulu à `audit/`, à l'historique git ni aux autres dossiers. Lancés par lots en parallèle, ordre mélangé.
+5 par condition et par tâche = 30 lancements. Chaque lancement : un agent neuf (outil Agent, même modèle que la session), son propre dossier au nom aléatoire, sans mémoire, sans web, sans accès voulu à `audit/`, à l'historique git ni aux autres dossiers. Lancés par lots en parallèle, ordre mélangé.
 
 ## Mesures par lancement
 
@@ -47,7 +47,7 @@ Si les transcriptions des sous-agents ne sont pas lisibles, la Phase 3 s'arrête
 
 ## Notation à l'aveugle
 
-Les sorties sont dépouillées (noms de dossier, SHA, messages de commit, résumé de l'agent retirés), mélangées, et données à un **juge d'un autre modèle** (Sonnet 5.5, via l'outil Agent) avec : le diff, le journal de build, le résultat des contrôles et des tests cachés (lancés automatiquement), l'énoncé et la grille. Le juge ne voit pas les conditions.
+Les sorties sont dépouillées (noms de dossier, SHA, messages de commit, résumé de l'agent retirés), mélangées, et données à un **juge d'un autre modèle** (via l'outil Agent) avec : le diff, le journal de build, le résultat des contrôles et des tests cachés (lancés automatiquement), l'énoncé et la grille. Le juge ne voit pas les conditions.
 
 ## Règle d'élagage (appliquée mécaniquement)
 

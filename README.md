@@ -17,10 +17,6 @@ App web installable (PWA) pour iPhone et iPad d'abord.
 - Message « Nouvelle version d'Echo » quand une mise à jour est en ligne.
 - Les données restent sur l'appareil (IndexedDB, avec Dexie).
 
-## Pas encore construit
-
-- Le partage entre Melo et Sarah (synchro Supabase), les notifications, l'assistant IA.
-
 ## Technique
 
 L'app est faite d'une base et de modules (contrat : `src/modules/contrat.ts`). Règles de travail : [CLAUDE.md](CLAUDE.md) ; pourquoi des choix : [docs/historique](docs/historique/etat-et-decisions.md).

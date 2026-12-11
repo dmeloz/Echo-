@@ -1,5 +1,5 @@
 /* ===== Finitions 2027 =====
-   Les petits détails, tenus à un seul endroit (chargé après styles.css). Règles dans CLAUDE.md.
+   Les petits détails, tenus à un seul endroit (chargé après styles.css). Vérifié par npm run accessibilite (44 px) et scripts/verifier-ui.mjs.
    Lot 1 « Sous le doigt » : tout ce qui se touche fait au moins 44 px, un seul bouton retour,
    rien ne se cache sous la capsule, le bouton qui enregistre reste sous le pouce. */
 

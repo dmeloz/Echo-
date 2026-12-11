@@ -40,7 +40,7 @@
   --rouge: #c8442f;
   --douce: cubic-bezier(.32, .72, 0, 1); /* la courbe de référence (feuilles de l'iPhone) */
 
-  /* ===== Jetons : UN seul endroit pour les mesures (règles dans CLAUDE.md) ===== */
+  /* ===== Jetons : UN seul endroit pour les mesures (vérifiés par scripts/verifier-ui.mjs et npm run accessibilite) ===== */
   /* Le bleu joue le rôle de « la chose de maintenant » : une seule chose bleue forte par écran. */
   --accent: var(--bleu);
   --accent-texte: var(--bleu-texte); /* l'accent quand il colore des mots (AA sur le fond) */

@@ -14,4 +14,7 @@ describe("les données des modules", () => {
     for (const [genre, g] of Object.entries(GENRES))
       if (g.table.name.startsWith("budget_")) expect(g.fusion ?? false, genre).toBe(false);
   });
+  it("exception voulue : le papier de la Maison garde fusion, même avec un montant (chaque champ a un sens seul)", () => {
+    expect(GENRES.papier.fusion).toBe(true);
+  });
 });

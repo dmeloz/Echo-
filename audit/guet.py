@@ -4,6 +4,7 @@ import ctypes, os, struct, sys, time
 libc = ctypes.CDLL("libc.so.6", use_errno=True)
 IN_OPEN, IN_ACCESS, IN_CREATE, IN_ISDIR = 0x20, 0x1, 0x100, 0x40000000
 fd = libc.inotify_init()
+if fd < 0: sys.exit(f"inotify indisponible (errno {ctypes.get_errno()})")
 wd = {}
 SKIP = {"node_modules", ".git", "dist", ".vite"}
 def ajoute(d):
@@ -11,6 +12,7 @@ def ajoute(d):
         dossiers[:] = [x for x in dossiers if x not in SKIP]
         w = libc.inotify_add_watch(fd, racine.encode(), IN_OPEN | IN_CREATE)
         if w >= 0: wd[w] = racine
+        else: sys.stderr.write(f"surveillance impossible : {racine} (errno {ctypes.get_errno()})\n")
 for r in sys.argv[2:]:
     if os.path.isdir(r): ajoute(r)
 out = open(sys.argv[1], "a", buffering=1)

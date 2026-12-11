@@ -4,7 +4,7 @@ Les contrôles font foi : `npm run lint`, `npm test`, `npm run verifier`, `npm r
 
 ## Modules et données
 - Pas de faux boutons : ce qui n'est pas construit est absent de l'écran, ou marqué « Pas encore construit ».
-- Synchro : `fusion: true` (src/sync/genres.ts) seulement si chaque champ a un sens seul (un article, une corvée), jamais si les champs vont ensemble (un repas et ses ingrédients, un montant).
+- Synchro : `fusion: true` (src/sync/genres.ts) seulement si chaque champ a un sens seul (un article, une corvée, un papier de la Maison, montant compris), jamais si les champs vont ensemble (un repas et ses ingrédients, un poste ou une dépense du Budget).
 - Une table qui range ses lignes par personne (`qui`, `par`, `pris`…) va aussi dans l'échange des places de `entrer()` (src/sync/moteur.ts).
 - Des tâches montrées avec les horaires passent par `sansDoublons` (src/lib/doublons.ts).
 - Budget : chaque montant est daté (une valeur « à partir de tel mois ») et aucun total n'est gardé ; un geste écrit dans les lignes, tout se recalcule. Les postes se lisent par `lirePostes()`.
