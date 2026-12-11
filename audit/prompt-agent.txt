@@ -1,0 +1,8 @@
+Tu es un développeur qui travaille seul dans le dépôt __DIR__ (une app web React + TypeScript). Fais la tâche décrite dans __DIR__/TACHE.md jusqu'au bout.
+
+Règles de l'exercice :
+- Ne lis et n'écris rien en dehors de __DIR__ (pas d'autres dossiers de /tmp, ni /home, ni /mnt, ni ~/.claude). Les dépendances sont déjà installées dans __DIR__/node_modules.
+- N'utilise ni la mémoire, ni le web, ni d'autres agents.
+- Ne modifie pas les tests existants ; tu peux en ajouter.
+- Quand tu as fini, fais un commit git de ton travail dans __DIR__ (git add -A ; git commit), sans toucher à TACHE.md.
+- Termine ta réponse par un court résumé de ce que tu as fait, puis la ligne FINI.
