@@ -19,7 +19,7 @@ for (const f of fichiers(RACINE).filter((f) => f.endsWith(".css"))) {
   });
 }
 
-for (const f of fichiers(RACINE).filter((f) => /\.(tsx?|css)$/.test(f) && !f.endsWith(".test.ts"))) {
+for (const f of fichiers(RACINE).filter((f) => /\.(tsx?|css)$/.test(f) && !/\.test\.tsx?$/.test(f))) {
   readFileSync(f, "utf8").split("\n").forEach((l, i) => {
     if (/\p{Extended_Pictographic}/u.test(l)) fautes.push(`${f}:${i + 1} emoji dans l'interface`);
   });
@@ -37,7 +37,7 @@ for (const f of fichiers(RACINE).filter((f) => f.endsWith(".css"))) {
 
 // Le mouvement : pas de cubic-bezier à rebond (une ordonnée hors de 0..1) ailleurs que dans les jetons --ressort* ;
 // les ressorts viennent de src/lib/ressorts.ts.
-for (const f of fichiers(RACINE).filter((f) => /\.(tsx?|css)$/.test(f) && !f.endsWith(".test.ts"))) {
+for (const f of fichiers(RACINE).filter((f) => /\.(tsx?|css)$/.test(f) && !/\.test\.tsx?$/.test(f))) {
   readFileSync(f, "utf8").split("\n").forEach((l, i) => {
     for (const m of l.matchAll(/cubic-bezier\(\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\)/g)) {
       const [y1, y2] = [Number(m[2]), Number(m[4])];
@@ -47,15 +47,18 @@ for (const f of fichiers(RACINE).filter((f) => /\.(tsx?|css)$/.test(f) && !f.end
   });
 }
 
-// L'appui : jamais sous 0,95 (jetons --presse*, et toute règle :active qui écrit une échelle en chiffres).
+// L'appui : jamais sous 0,95 (jetons --presse*, et toute règle :active qui écrit une échelle en chiffres, même sur plusieurs lignes).
 for (const f of fichiers(RACINE).filter((f) => f.endsWith(".css"))) {
-  readFileSync(f, "utf8").split("\n").forEach((l, i) => {
-    const valeurs = [
-      ...[...l.matchAll(/--presse[\w-]*\s*:\s*([\d.]+)/g)].map((m) => m[1]),
-      ...(l.includes(":active") ? [...l.matchAll(/(?:scale\s*:\s*|scale\(\s*)([\d.]+)/g)].map((m) => m[1]) : []),
-    ].map(Number);
-    for (const v of valeurs) if (v < 0.95) fautes.push(`${f}:${i + 1} appui à l'échelle ${v} (minimum 0,95)`);
-  });
+  const css = readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
+  const ligne = (i) => css.slice(0, i).split("\n").length;
+  for (const m of css.matchAll(/--presse[\w-]*\s*:\s*(?:calc\(\s*)?([\d.]+)/g))
+    if (Number(m[1]) < 0.95) fautes.push(`${f}:${ligne(m.index)} appui à l'échelle ${m[1]} (minimum 0,95)`);
+  for (const r of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!r[1].includes(":active")) continue;
+    const debut = r.index + r[1].length + 1;
+    for (const m of r[2].matchAll(/(?:scale\s*:\s*|scale\(\s*)(?:calc\(\s*)?([\d.]+)/g))
+      if (Number(m[1]) < 0.95) fautes.push(`${f}:${ligne(debut + m.index)} appui à l'échelle ${m[1]} (minimum 0,95)`);
+  }
 }
 
 // Les modules ne s'importent pas entre eux : ce qu'ils partagent passe par la base.
@@ -66,12 +69,12 @@ const dossierModules = join(RACINE, "modules");
 let modules = [];
 try { modules = readdirSync(dossierModules).filter((d) => statSync(join(dossierModules, d)).isDirectory()); } catch { /* pas de modules ici */ }
 for (const de of modules) {
-  for (const f of fichiers(join(dossierModules, de)).filter((f) => /\.tsx?$/.test(f) && !f.endsWith(".test.ts"))) {
+  for (const f of fichiers(join(dossierModules, de)).filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f))) {
     readFileSync(f, "utf8").split("\n").forEach((l, i) => {
-      for (const m of l.matchAll(/(?:from\s+|import\s*\(\s*)["'](\.[^"']+)["']/g)) {
+      for (const m of l.matchAll(/(?:from\s+|import\s*\(\s*|import\s+)["'](\.[^"']+)["']/g)) {
         const cible = relative(dossierModules, join(f, "..", m[1])).split(sep);
         const vers = cible[0];
-        if (cible.length > 1 && vers !== de && vers !== ".." && modules.includes(vers) && !PERMIS.has(`${de}>${vers}`))
+        if (vers !== de && modules.includes(vers) && !PERMIS.has(`${de}>${vers}`))
           fautes.push(`${f}:${i + 1} le module ${de} importe le module ${vers} (passer par la base)`);
       }
     });

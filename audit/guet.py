@@ -1,4 +1,5 @@
-# Journal des fichiers ouverts (inotify, sans dépendance). Usage : guet.py journal racine1 racine2 ...
+# Outil ponctuel de l'audit (pas du code de l'app) : journal des fichiers ouverts (inotify, sans dépendance).
+# Limite connue : un fichier ouvert juste après la création de son dossier, avant que la surveillance y soit posée, n'est pas relevé. Usage : guet.py journal racine1 racine2 ...
 import ctypes, os, struct, sys, time
 libc = ctypes.CDLL("libc.so.6", use_errno=True)
 IN_OPEN, IN_ACCESS, IN_CREATE, IN_ISDIR = 0x20, 0x1, 0x100, 0x40000000

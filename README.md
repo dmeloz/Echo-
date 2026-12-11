@@ -19,10 +19,11 @@ App web installable (PWA) pour iPhone et iPad d'abord.
 
 ## Pas encore construit
 
-- L'app est faite d'une base et de modules (contrat : `src/modules/contrat.ts`) ; les règles de travail sont dans [CLAUDE.md](CLAUDE.md), l'historique des choix dans [docs/historique](docs/historique/etat-et-decisions.md).
 - Le partage entre Melo et Sarah (synchro Supabase), les notifications, l'assistant IA.
 
 ## Technique
+
+L'app est faite d'une base et de modules (contrat : `src/modules/contrat.ts`). Règles de travail : [CLAUDE.md](CLAUDE.md) ; pourquoi des choix : [docs/historique](docs/historique/etat-et-decisions.md).
 
 React + TypeScript + Vite, Motion, Dexie, vite-plugin-pwa,
 Vaul (feuilles du bas), Sonner (messages), use-gesture (gestes), PulsoIcon (icônes, licence ISC).
