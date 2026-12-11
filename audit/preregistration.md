@@ -54,3 +54,11 @@ Les sorties sont dépouillées (noms de dossier, SHA, messages de commit, résum
 Pour chaque paire (texte plus grand, texte plus petit) : garder le plus grand **seulement si** sa médiane bat celle du plus petit d'au moins 2/10, **ou** s'il utilise au moins 20 % de jetons en moins à médiane égale. Sinon garder le plus petit. Égalité → le plus petit. Décision sur l'ensemble des deux tâches (une tâche suffit pour garder le plus grand si l'autre n'est pas pire).
 Avec moins de 5 répétitions valides par case : résultat « non concluant » sauf écart ≥ 3 points.
 Un défaut vu dans ≥ 2 lancements → un test ou un contrôle, jamais du texte.
+
+## Amendement 2 (2026-12-11, avant les lancements comptés)
+
+Les transcriptions des sous-agents ne sont pas lisibles dans ce conteneur (constaté au pilote). À la demande de Melo (« Continue »), le relevé des fuites se fait autrement, et c'est un **écart** au plan ci-dessus :
+- Lancements **un par un** (plus en parallèle), avec un journal système des fichiers ouverts (inotify, `audit/guet.py`) sur `/tmp/w` (tous les dossiers de lancement), `/tmp/abl`, `/home/user/echo-` et `/mnt/project-files`, hors `node_modules`, `.git` et `dist`. Toute ouverture hors du dossier du lancement en cours, pendant sa fenêtre de temps, l'exclut.
+- Limite : l'usage de la mémoire ou du web par un sous-agent n'est pas visible par ce journal ; seule la consigne l'interdit. Le bilan le dira.
+- Les 2 lancements pilotes (sans journal) ne comptent pas ; leurs deux cases sont refaites dans des dossiers neufs.
+- Tours et jetons : ceux que l'outil Agent rend (`tool_uses`, `subagent_tokens`, `duration_ms`). Les échecs de lint/test rencontrés pendant le lancement ne sont pas observables : « non mesuré ».
