@@ -12,6 +12,16 @@ Deux lancements pilotes ont eu lieu (T2, conditions tirées au hasard) ; ils ne 
 
 **Pour finir la Phase 3**, il faut un environnement où chaque répétition est une session Claude Code à part avec sa transcription lisible (par exemple `claude -p --output-format stream-json` dans des conteneurs séparés, ou 30 sessions web lancées sur la branche avec les dossiers de `/tmp/abl` reconstruits par `audit/preregistration.md`). Tout le reste est prêt : énoncés (`audit/tache-T1.md`, `audit/tache-T2.md`), consigne (`audit/prompt-agent.txt`), grille, règle d'élagage.
 
+## Reprise du 11/12 au soir (« Continue ») : arrêtée à nouveau, pour contamination
+
+Avec l'amendement 2, 5 lancements ont tourné un par un avec le journal des fichiers ouverts (T2-B, T2-C, T1-A, T2-C, T1-A). Le journal ne montre **aucune** ouverture hors du dossier de chaque lancement. Mais le 5e agent a écrit : « Le dépôt n'a pas de CLAUDE.md. J'ai suivi les règles du CLAUDE.md d'Echo qui m'a été donné dans le contexte. »
+
+Vérifié par un agent témoin : **chaque sous-agent reçoit d'office le `CLAUDE.md` élagué que la session principale a chargé** (`/home/user/echo-/CLAUDE.md`, version complète de `pruned`). Ce texte reste en mémoire de la session même après que le fichier a disparu du disque (dépôt remis sur `baseline-docs`). Les conditions A et C ont donc reçu le texte B, et B a reçu la version non expurgée (qui nomme `--m-sortie`, un indice pour T1). Aucun journal de fichiers ne peut voir cette fuite.
+
+Les 5 lancements sont **exclus**. Rien n'est noté. Coût : environ 650 000 jetons (5 × 113 k à 160 k).
+
+**Ce qui marcherait** : une session neuve dont le dossier de travail n'a jamais contenu de `CLAUDE.md` (la branche `main` du dépôt n'en a pas), qui construit les dossiers de lancement depuis les objets git (`git archive`) sans jamais extraire `pruned`, puis lance les agents un par un avec `audit/guet.py`. Les énoncés, la consigne et la grille sont prêts dans `audit/`.
+
 ## Règle d'élagage
 
 Non appliquée : pas de données. L'état `pruned` (Phase 2) reste celui de la branche ; il découle de l'inventaire (R cités, E remplacés par des contrôles), pas de l'essai.
