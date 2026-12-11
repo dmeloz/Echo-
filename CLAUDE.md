@@ -1,0 +1,23 @@
+# Echo : ce qui ne se vérifie pas tout seul
+
+Les contrôles font foi : `npm run lint`, `npm test`, `npm run verifier`, `npm run build`, puis `npm run accessibilite`. Ce qu'ils tiennent n'est pas redit ici ; le contrat des modules est dans `src/modules/contrat.ts`.
+
+## Modules et données
+- Pas de faux boutons : ce qui n'est pas construit est absent de l'écran, ou marqué « Pas encore construit ».
+- Synchro : `fusion: true` (src/sync/genres.ts) seulement si chaque champ a un sens seul (un article, une corvée), jamais si les champs vont ensemble (un repas et ses ingrédients, un montant).
+- Une table qui range ses lignes par personne (`qui`, `par`, `pris`…) va aussi dans l'échange des places de `entrer()` (src/sync/moteur.ts).
+- Des tâches montrées avec les horaires passent par `sansDoublons` (src/lib/doublons.ts).
+- Budget : chaque montant est daté (une valeur « à partir de tel mois ») et aucun total n'est gardé ; un geste écrit dans les lignes, tout se recalcule. Les postes se lisent par `lirePostes()`.
+- Un nouvel outil d'Echo : `OUTILS_ECHO` (supabase/functions/_shared/echo-outils.ts), son exécutant dans `outils` du module, une phrase dans `essais/echo.essais.ts`, puis `npm run essais`.
+- Echo ne paie rien, ne change ni salaire ni charge ; il demande toujours ce qui coûte de l'argent ou efface.
+- Mise en ligne côté serveur : la migration, puis la fonction Supabase (redéployée depuis `base-app-aujourdhui`), puis l'app. Les secrets restent dans Supabase, jamais dans l'app ni le dépôt.
+
+## Interface (thème Givre lagon)
+- Préférer les jetons du haut de `src/styles.css` à une couleur ou une durée écrite. Un mot bleu sur le fond prend `var(--accent-texte)` ; `--bleu` sert aux boutons pleins, icônes et bords.
+- Une seule chose forte par écran, calme par défaut (la couleur vient avec l'urgence), chaque info une seule fois, une phrase plutôt qu'un chiffre seul.
+- Tout se défait : chaque action montre « Annuler » ; ce qui efface demande deux touches.
+- Ce qui enregistre reste collé en bas de la feuille. Pour choisir entre deux ou trois vues : des mots sur la page et une goutte de verre, jamais une bande grise.
+- Mouvement : seulement `transform`, `translate`, `scale`, `opacity` ; ce qui s'en va part plus vite (`--m-sortie`) ; suivre « Réduire les animations » ; `will-change` seulement pendant un geste ; pas d'animation sans fin sur un écran au repos ; le verre (flou) seulement sur ce qui flotte. Ne jamais compter sur la vibration pour dire quelque chose.
+- Sous-page : pastille `.retour`, fermeture sur l'événement `echo-retour`, flèches avec `data-va="avant"` / `"apres"`, une `key` sur ce qui change de jour ou de mois ; ne pas remettre la page en haut au retour.
+- États : une page vide a un pictogramme, un titre et une phrase pour commencer (jamais « Aucun élément ») ; un chargement montre un squelette ; une erreur dit le geste qui débloque.
+- Langue : tutoiement, phrases courtes, dates en clair (« demain », « jeudi »), un bouton dit ce qu'il fait, les mêmes noms partout, « Tu as fait… » sur son propre téléphone.

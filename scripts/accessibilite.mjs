@@ -47,7 +47,7 @@ const lire = async (nom, zone) => {
     .disableRules(Object.keys(ECARTEES))
     .analyze();
   rapport[nom] = r.violations;
-  // Zones de toucher (docs/REGLES-UI.md, § 8) : tout ce qui se touche fait au moins 44 px de haut.
+  // Zones de toucher (règle tenue ici, pas écrite ailleurs) : tout ce qui se touche fait au moins 44 px de haut.
   // axe ne demande que 24 px : on mesure nous-mêmes. Un lien dans une phrase (inline) est exempté, comme dans les WCAG.
   const petites = await page.evaluate((zone) => [...((zone ? document.querySelector(zone) : document)?.querySelectorAll("a[href], button, [role=button], [role=tab], [role=switch], summary, input[type=checkbox], select") ?? [])]
     .filter((e) => {
