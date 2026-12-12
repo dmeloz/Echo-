@@ -1,23 +1,99 @@
 // Vérification automatique avant chaque version (lancée par la mise en ligne).
-// Tient quelques règles de docs/REGLES-UI.md : rien sous 13 px, pas d'emoji dans l'interface.
+// Tient les règles d'interface et de modules qui se vérifient sans jugement (voir CLAUDE.md) :
+// rien sous 13 px, pas d'emoji, -webkit-backdrop-filter avant backdrop-filter, pas de courbe à rebond écrite à la main,
+// un appui jamais sous 0,95, et les modules qui ne s'importent pas entre eux.
+// Usage : node scripts/verifier-ui.mjs [dossier] (src par défaut ; un autre dossier sert à prouver qu'une faute est vue).
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
+
+const RACINE = process.argv[2] ?? "src";
 
 const fautes = [];
 const fichiers = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? fichiers(p) : [p]; });
 
 // Toutes les feuilles de style, et aussi le raccourci « font: 700 11px/1 … » (la taille est le premier nombre en px).
-for (const f of fichiers("src").filter((f) => f.endsWith(".css"))) {
+for (const f of fichiers(RACINE).filter((f) => f.endsWith(".css"))) {
   readFileSync(f, "utf8").split("\n").forEach((l, i) => {
     const tailles = [...l.matchAll(/font-size:\s*([\d.]+)px/g), ...l.matchAll(/font:\s*[^;{}]*?\b([\d.]+)px/g)].map((m) => Number(m[1]));
     for (const t of tailles) if (t < 13 && !l.includes("exception")) fautes.push(`${f}:${i + 1} texte de ${t} px (minimum 13 px)`);
   });
 }
 
-for (const f of fichiers("src").filter((f) => /\.(tsx?|css)$/.test(f) && !f.endsWith(".test.ts"))) {
+for (const f of fichiers(RACINE).filter((f) => /\.(tsx?|css)$/.test(f) && !/\.test\.tsx?$/.test(f))) {
   readFileSync(f, "utf8").split("\n").forEach((l, i) => {
     if (/\p{Extended_Pictographic}/u.test(l)) fautes.push(`${f}:${i + 1} emoji dans l'interface`);
   });
+}
+
+// Les commentaires /* */ sont effacés avant de lire le CSS (les numéros de ligne restent justes).
+const sansCommentaires = (texte) => texte.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
+const numero = (texte, i) => texte.slice(0, i).split("\n").length;
+// Chaque règle « sélecteur { déclarations } » (les blocs @media / @supports sont traversés, leurs conditions ignorées).
+const regles = (css) => [...css.matchAll(/([^{}]*)\{([^{}]*)\}/g)].map((r) => ({ selecteur: r[1], corps: r[2], debut: r.index + r[1].length + 1 }));
+
+// Le verre : lightningcss ne garde que la dernière des deux déclarations ; la forme -webkit- doit venir juste avant, dans la même règle.
+for (const f of fichiers(RACINE).filter((f) => f.endsWith(".css"))) {
+  const css = sansCommentaires(readFileSync(f, "utf8"));
+  for (const r of regles(css)) {
+    let i = 0, avant = "";
+    for (const decl of r.corps.split(";")) {
+      const prop = decl.split(":")[0].trim();
+      if (prop === "backdrop-filter" && avant !== "-webkit-backdrop-filter")
+        fautes.push(`${f}:${numero(css, r.debut + i + decl.search(/\S|$/))} backdrop-filter sans -webkit-backdrop-filter juste avant lui`);
+      if (prop) avant = prop;
+      i += decl.length + 1;
+    }
+  }
+}
+
+// Le mouvement : pas de courbe à rebond (cubic-bezier ou ease: [..] de Motion avec une ordonnée hors de 0..1) ailleurs que dans
+// les jetons --ressort* ; les ressorts viennent de src/lib/ressorts.ts.
+for (const f of fichiers(RACINE).filter((f) => /\.(tsx?|css)$/.test(f) && !/\.test\.tsx?$/.test(f))) {
+  const texte = sansCommentaires(readFileSync(f, "utf8"));
+  const courbes = [
+    ...[...texte.matchAll(/cubic-bezier\(\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\)/g)],
+    ...(f.endsWith(".css") ? [] : [...texte.matchAll(/ease\s*:\s*\[\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\]/g)]),
+  ];
+  for (const m of courbes) {
+    const [y1, y2] = [Number(m[2]), Number(m[4])];
+    const jeton = /--ressort[\w-]*\s*:\s*$/.test(texte.slice(texte.lastIndexOf("\n", m.index) + 1, m.index)); // la valeur de secours des jetons --ressort (sans linear())
+    if (!jeton && (y1 < 0 || y1 > 1 || y2 < 0 || y2 > 1)) fautes.push(`${f}:${numero(texte, m.index)} ${m[0]} : courbe à rebond écrite à la main (prendre var(--ressort) ou var(--ressort-doux))`);
+  }
+}
+
+// L'appui : jamais sous 0,95 (jetons --presse*, toute règle :active qui écrit une échelle en chiffres, et whileTap de Motion).
+for (const f of fichiers(RACINE).filter((f) => f.endsWith(".css"))) {
+  const css = sansCommentaires(readFileSync(f, "utf8"));
+  for (const m of css.matchAll(/--presse[\w-]*\s*:\s*(?:calc\(\s*)?([\d.]+)/g))
+    if (Number(m[1]) < 0.95) fautes.push(`${f}:${numero(css, m.index)} appui à l'échelle ${m[1]} (minimum 0,95)`);
+  for (const r of regles(css)) {
+    if (!r.selecteur.includes(":active")) continue;
+    for (const m of r.corps.matchAll(/(?:scale\s*:\s*|scale\(\s*)(?:calc\(\s*)?([\d.]+)/g))
+      if (Number(m[1]) < 0.95) fautes.push(`${f}:${numero(css, r.debut + m.index)} appui à l'échelle ${m[1]} (minimum 0,95)`);
+  }
+}
+for (const f of fichiers(RACINE).filter((f) => f.endsWith(".tsx") && !/\.test\.tsx$/.test(f))) {
+  const texte = readFileSync(f, "utf8");
+  for (const m of texte.matchAll(/whileTap\s*=\s*\{\{[^}]*?scale\s*:\s*([\d.]+)/g))
+    if (Number(m[1]) < 0.95) fautes.push(`${f}:${numero(texte, m.index)} appui à l'échelle ${m[1]} (minimum 0,95)`);
+}
+
+// Les modules ne s'importent pas entre eux : ce qu'ils partagent passe par la base.
+// Exceptions connues (à ne pas allonger sans raison) : l'Agenda et ses horaires sont une seule page,
+// et la Maison écrit les papiers à payer dans le Budget (src/modules/maison/lienBudget.ts).
+const PERMIS = new Set(["planning>horaires", "horaires>planning", "maison>budget"]);
+const dossierModules = join(RACINE, "modules");
+let modules = [];
+try { modules = readdirSync(dossierModules).filter((d) => statSync(join(dossierModules, d)).isDirectory()); } catch { /* pas de modules ici */ }
+for (const de of modules) {
+  for (const f of fichiers(join(dossierModules, de)).filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f))) {
+    const texte = readFileSync(f, "utf8");
+    for (const m of texte.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s*|\brequire\s*\(\s*)["'](\.[^"']+)["']/g)) {
+      const vers = relative(dossierModules, join(f, "..", m[1])).split(sep)[0];
+      if (vers !== de && modules.includes(vers) && !PERMIS.has(`${de}>${vers}`))
+        fautes.push(`${f}:${numero(texte, m.index)} le module ${de} importe le module ${vers} (passer par la base)`);
+    }
+  }
 }
 
 if (fautes.length) { console.error("Règles UI non tenues :\n- " + fautes.join("\n- ")); process.exit(1); }

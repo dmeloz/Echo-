@@ -40,7 +40,7 @@
   --rouge: #c8442f;
   --douce: cubic-bezier(.32, .72, 0, 1); /* la courbe de référence (feuilles de l'iPhone) */
 
-  /* ===== Jetons : UN seul endroit pour les mesures (règles dans docs/REGLES-UI.md) ===== */
+  /* ===== Jetons : UN seul endroit pour les mesures (vérifiés par scripts/verifier-ui.mjs et npm run accessibilite) ===== */
   /* Le bleu joue le rôle de « la chose de maintenant » : une seule chose bleue forte par écran. */
   --accent: var(--bleu);
   --accent-texte: var(--bleu-texte); /* l'accent quand il colore des mots (AA sur le fond) */
@@ -51,7 +51,7 @@
   --r1: 4px; --r2: 12px; --r3: 22px; --r4: 28px;
   /* Cinq tailles de texte, rien sous 13 px */
   --t-petit: 13px; --t-corps: 15.5px; --t-phrase: 16px; --t-carte: 22px; --t-titre: 30px;
-  /* Mouvements nommés (durée ; voir le tableau dans docs/REGLES-UI.md) */
+  /* Mouvements nommés (durée) */
   --m-ligne: 350ms; --m-apparition: 300ms; --m-onglet: 320ms; --m-feuille: 420ms; --m-assistant: 450ms; --m-widget: 480ms; --m-barre: 500ms; --m-chiffre: 550ms;
   --m-respire: 420ms; --m-tremble: 320ms; --m-sceau: 450ms; --m-cascade: 45ms;
   /* Le mouvement en un seul langage (UI UX Pro Max, « Animation ») : deux ressorts, une sortie, un appui.
@@ -1384,7 +1384,7 @@ label.rond-champ:focus-within { outline: 2px solid var(--accent); outline-offset
 @media (prefers-reduced-motion: reduce) { .carte-vivante, .cv-liste { animation: none; } .cv-barre i { transition: none; } }
 .foyer-direct:empty { display: none; }
 
-/* Zones de toucher de 44 px (REGLES-UI § 8), sans changer l'allure : la zone déborde, pas le dessin. */
+/* Zones de toucher de 44 px (vérifiées par npm run accessibilite), sans changer l'allure : la zone déborde, pas le dessin. */
 .focus-titre { padding: 9px 0; margin: -9px 0; }
 .tache .corps { min-height: 44px; }
 .pilule-entete { height: 44px; }

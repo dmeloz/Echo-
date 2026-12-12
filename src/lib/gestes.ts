@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-// Les quatre gestes d'Echo (voir docs/REGLES-UI.md). Durées tenues dans styles.css (--m-*).
+// Les quatre gestes d'Echo (respire, tremble, sceau). Durées tenues dans styles.css (--m-*).
 export const DUREE_RESPIRE = 420;
 
 // « Elle tremble » : c'est raté. Rejoue l'animation même si elle vient d'avoir lieu.
