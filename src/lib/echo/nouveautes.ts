@@ -8,7 +8,7 @@ export const NOUVEAUTES: Nouveaute[] = [
     points: [
       "Le résumé du matin montre d'abord ta journée, puis le foyer, et se termine par « C'est tout pour aujourd'hui ».",
       "Une dépense, une facture, un oubli ou ce qu'Echo lit sur une photo attendent toujours ton oui, même avec « Petites choses sans demander ».",
-      "Le lendemain d'un travail fini tard, rien ne sonne avant 8 h. Et si un téléphone ne donne plus de nouvelles depuis 2 jours, Echo le prévient une fois.",
+      "Si un téléphone ne donne plus de nouvelles depuis 2 jours, Echo le prévient une fois.",
     ],
   },
   {

@@ -397,7 +397,6 @@ function SectionRappels({ relie }: { relie: boolean }) {
           )}
         </>}
         {r.actif && !coupes && <div className="rangee"><button type="button" className="bouton second" disabled={occupe} onClick={tester}>Envoyer une notification test</button></div>}
-        {r.actif && <p className="aide-champ">Matin calme : le lendemain d'un travail fini à 22 h ou plus tard (Mes horaires), rien ne sonne avant 8 h, ou une heure avant ton travail s'il commence plus tôt. Ce qui tombait avant arrive à ce moment-là.</p>}
         <p className="aide-champ">Sur iPhone, les notifications marchent quand Echo est ouvert depuis l'écran d'accueil.</p>
       </>}
     </section>

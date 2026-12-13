@@ -80,32 +80,10 @@ export function sansDoublons(taches: TacheLue[], h: HorairesLus = { poses: [] })
   });
 }
 
-// Respecter le sommeil (V2, AG4) : le lendemain d'un travail fini à 22 h ou plus tard, rien ne sonne avant 8 h,
-// ou une heure avant le début du travail s'il commence plus tôt. Ce qui devait sonner pendant ce temps sonne à la fin du calme.
-// Le début et la fin de chaque code de travail de src/lib/horaires.ts, recopiés ici (un test vérifie qu'ils restent pareils).
-export const BORNES_TRAVAIL: Record<string, [string, string]> = {
-  C1: ["09:00", "22:30"], C2: ["09:00", "15:00"], C3: ["14:00", "22:00"], C4: ["09:00", "14:00"], C5: ["08:00", "16:30"], C6: ["12:00", "21:00"], FIX: ["07:30", "17:00"],
-};
-export const FIN_TARDIVE = "22:00";
-export const REVEIL = "08:00";
-// La minute où le calme finit ce jour-là pour cette place, ou null si la veille n'a pas fini tard.
-export function finDuCalme(place: string, jour: string, h: HorairesLus = { poses: [] }): number | null {
-  const code = (j: string) => h.poses.find((x) => x.qui === place && x.jour === j)?.code
-    ?? (h.fixes?.includes(place) && jourSemaine(j) % 6 !== 0 ? "FIX" : "");
-  const veille = Object.hasOwn(BORNES_TRAVAIL, code(plusJours(jour, -1))) ? BORNES_TRAVAIL[code(plusJours(jour, -1))] : null;
-  if (!veille || min(veille[1]) < min(FIN_TARDIVE)) return null;
-  const debut = Object.hasOwn(BORNES_TRAVAIL, code(jour)) ? min(BORNES_TRAVAIL[code(jour)][0]) - 60 : Infinity;
-  return Math.max(0, Math.min(min(REVEIL), debut));
-}
-
 export function aEnvoyer(a: Abonne, tachesLues: TacheLue[], now: Date, papiers: PapierLu[] = [], repas: RepasLu[] = [], horaires: HorairesLus = { poses: [] }): Envoi[] {
   let ici: { jour: string; minutes: number };
   try { ici = chezLui(now, a.fuseau); } catch { ici = chezLui(now, "Europe/Zurich"); }
-  const calme = finDuCalme(a.place, ici.jour, horaires);
-  if (calme !== null && ici.minutes < calme) return [];
-  // À l'heure dite ; et à la fin du calme, ce qui tombait pendant le calme.
-  const tard = (heure: string) => calme !== null && min(heure) < calme && ici.minutes - calme >= 0 && ici.minutes - calme < FENETRE;
-  const sonne = (heure: string) => due(heure, ici.minutes) || tard(heure);
+  const sonne = (heure: string) => due(heure, ici.minutes);
   const taches = sansDoublons(tachesLues, horaires);
   const miennes = taches.filter((t) => !t.fait && (t.qui === a.place || t.qui === "nous"));
   const envois: Envoi[] = [];
@@ -113,7 +91,7 @@ export function aEnvoyer(a: Abonne, tachesLues: TacheLue[], now: Date, papiers: 
   if (a.aLHeure) {
     for (const t of miennes) {
       if (t.jour !== ici.jour || !t.heure || !sonne(t.heure)) continue;
-      envois.push({ cle: `h|${a.id}|${t.id}|${t.jour}|${t.heure}`, titre: t.titre, texte: `${tard(t.heure) ? "Prévu à" : "C'est l'heure :"} ${heureFr(t.heure)}${t.qui === "nous" ? " · à faire à deux" : ""}`, tag: `tache-${t.id}` });
+      envois.push({ cle: `h|${a.id}|${t.id}|${t.jour}|${t.heure}`, titre: t.titre, texte: `C'est l'heure : ${heureFr(t.heure)}${t.qui === "nous" ? " · à faire à deux" : ""}`, tag: `tache-${t.id}` });
     }
   }
 
