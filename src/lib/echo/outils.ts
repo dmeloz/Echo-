@@ -20,6 +20,14 @@ export interface Action {
   libelle: string; // « Ajouter : Dentiste »
   details: string[]; // « jeudi », « 15 h », « Sarah »
   brouillon?: Brouillon; // pour « Modifier » avant d'ajouter
+  // Ce que dit le bouton qui confirme : un verbe et son objet (« Ajouter », « Déplacer à jeudi 18 h », « Enregistrer 42.50 CHF ») (V2, EC1).
+  bouton?: string;
+  // Le reçu, une fois fait (« Ajouté : Dentiste ») (V2, EC5).
+  recu?: string;
+  // Pourquoi une grosse action se confirme seule, en un mot (« Argent », « Suppression ») ; sans raison : elle touche l'autre (V2, EC2).
+  raison?: string;
+  // Les détails décrivent ce qui existe déjà (la tâche cochée ou effacée, un souvenir) : rien n'y est deviné par Echo.
+  sansDeduits?: true;
   // Fait l'action, et rend de quoi l'annuler.
   faire: () => Promise<() => Promise<unknown>>;
 }
@@ -73,6 +81,8 @@ async function chercherTaches(e: Record<string, unknown>, ctx: ContexteEcho) {
     .filter((t) => !t.ex && mots.some((m) => sansAccents(t.titre).includes(m)))
     .sort((a, b) => (a.jour + a.heure).localeCompare(b.jour + b.heure))
     .slice(0, 20);
+  // Rien trouvé : Echo dit où il a cherché, pour que « je n'ai pas trouvé » ne sonne pas comme « ça n'existe pas » (V2, EC7).
+  if (!trouvees.length) return { taches: [], cherche: `Aucune tâche ni rendez-vous (iCloud compris) dont le titre contient « ${mots.join(" ")} », depuis le ${libelleJour(depuis, ctx.now).toLowerCase()} et sans limite après.` };
   return { taches: trouvees.map(vue) };
 }
 
@@ -92,6 +102,7 @@ function ajouterTache(e: Record<string, unknown>, ctx: ContexteEcho): Action | s
   if (evt) { b.evt = true; if (fin) b.fin = fin; }
   return {
     outil: "ajouter_tache", genre: qui === autre(ctx.proprio) ? "gros" : "petit", libelle: `${evt ? "Rendez-vous" : "Ajouter"} : ${titre}`,
+    bouton: "Ajouter", recu: `Ajouté : ${titre}`,
     details: [libelleJour(jour, ctx.now), heure ? heureFr(heure) + (fin ? ` – ${heureFr(fin)}` : "") : "", nomDe(ctx.noms, qui),
       repete ? "revient" : "", b.niveau === 2 ? "important" : "", etapes.length ? `${etapes.length} étape${etapes.length > 1 ? "s" : ""}` : ""].filter(Boolean),
     brouillon: b,
@@ -140,14 +151,19 @@ async function modifierTache(e: Record<string, unknown>, ctx: ContexteEcho): Pro
   if (e.important === "oui" && t.niveau !== 2) maj.niveau = 2;
   if (e.important === "non" && t.niveau === 2) maj.niveau = 1;
   if (!Object.keys(maj).length) return "Rien ne change : la tâche est déjà comme ça.";
+  // L'avant et l'après, pas seulement l'intention (V2, EC3).
+  const apres = maj.jour || maj.heure !== undefined ? quand(maj.jour ?? t.jour, maj.heure ?? t.heure, ctx.now) : "";
   const changes = [
-    maj.titre ? `renommée « ${maj.titre} »` : "",
-    maj.jour || maj.heure !== undefined ? `→ ${quand(maj.jour ?? t.jour, maj.heure ?? t.heure, ctx.now)}` : "",
-    maj.qui ? `pour ${nomDe(ctx.noms, maj.qui)}` : "",
-    maj.niveau === 2 ? "important" : maj.niveau === 1 ? "n'est plus important" : "",
+    maj.titre ? `« ${t.titre} » → « ${maj.titre} »` : "",
+    apres ? `${quand(t.jour, t.heure, ctx.now)} → ${apres}` : "",
+    maj.qui ? `${nomDe(ctx.noms, t.qui)} → ${nomDe(ctx.noms, maj.qui)}` : "",
+    maj.niveau === 2 ? "devient important" : maj.niveau === 1 ? "n'est plus important" : "",
   ].filter(Boolean);
+  // Seuls le jour ou l'heure changent : le bouton dit où la tâche va.
+  const deplace = (!!maj.jour || !!maj.heure) && Object.keys(maj).every((k) => ["jour", "heure", "fin"].includes(k));
   return {
     outil: "modifier_tache", genre: maj.qui === autre(ctx.proprio) ? "gros" : genrePour(t, ctx), cible: t.id, libelle: `Changer : ${t.titre}`, details: changes,
+    bouton: deplace ? `Déplacer à ${apres}` : "Changer", recu: deplace ? `Déplacé à ${apres} : ${t.titre}` : `Changé : ${t.titre}`,
     faire: async () => {
       // Ce qu'Annuler remettra : la tâche telle qu'elle est au moment du oui (elle a pu changer depuis la proposition).
       const actuelle = await db.taches.get(t.id);
@@ -165,7 +181,8 @@ async function cocherTache(e: Record<string, unknown>, ctx: ContexteEcho): Promi
   if (t.evt) return "Un rendez-vous ne se coche pas.";
   if (t.fait) return "Cette tâche est déjà faite.";
   return {
-    outil: "cocher_tache", genre: genrePour(t, ctx), cible: t.id, libelle: `Fait : ${t.titre}`, details: [libelleJour(t.jour, ctx.now)],
+    outil: "cocher_tache", genre: genrePour(t, ctx), cible: t.id, sansDeduits: true, libelle: `Fait : ${t.titre}`, details: [libelleJour(t.jour, ctx.now)],
+    bouton: "Cocher", recu: `Coché : ${t.titre}`,
     faire: async () => {
       // Déjà cochée entre-temps (par l'autre, par exemple) : Annuler ne doit pas défaire son geste.
       const fait = await marquerFait(t.id);
@@ -178,7 +195,8 @@ async function supprimerTache(e: Record<string, unknown>, ctx: ContexteEcho): Pr
   const t = await cible(e);
   if (typeof t === "string") return t;
   return {
-    outil: "supprimer_tache", genre: "gros", cible: t.id, libelle: `Effacer : ${t.titre}`, details: [quand(t.jour, t.heure, ctx.now), nomDe(ctx.noms, t.qui)],
+    outil: "supprimer_tache", genre: "gros", cible: t.id, sansDeduits: true, libelle: `Effacer : ${t.titre}`, details: [quand(t.jour, t.heure, ctx.now), nomDe(ctx.noms, t.qui)],
+    bouton: "Effacer", recu: `Mis à la corbeille : ${t.titre}`, raison: "Suppression",
     faire: async () => {
       const fait = await mettreCorbeille(t.id);
       return fait ? () => remettre(t.id) : async () => {};
@@ -201,7 +219,7 @@ export const OUTILS_BASE: Record<string, Executant> = {
       const refus = await refusSouvenir(t);
       if (refus) return REFUS_ECHO[refus];
       return {
-        outil: "retenir", genre: "petit", libelle: "Retenir", details: [t],
+        outil: "retenir", genre: "petit", sansDeduits: true, libelle: "Retenir", details: [t], bouton: "Retenir", recu: `Retenu : ${t}`,
         faire: async () => {
           const s = await retenir(t, ctx.noms[ctx.proprio]);
           if (typeof s === "string") throw new Error(REFUS_ECHO[s]);
@@ -215,7 +233,7 @@ export const OUTILS_BASE: Record<string, Executant> = {
       const s = typeof e.id === "string" ? await db.echo_memoire.get(e.id) : undefined;
       if (!s) return "Ce souvenir n'existe pas (regarde les id de ta mémoire).";
       return {
-        outil: "oublier", genre: "gros", libelle: "Oublier", details: [s.texte],
+        outil: "oublier", genre: "gros", sansDeduits: true, libelle: "Oublier", details: [s.texte], bouton: "Oublier", recu: `Oublié : ${s.texte}`, raison: "Suppression",
         faire: async () => { await oublier(s.id); return () => db.echo_memoire.put(s); },
       };
     },

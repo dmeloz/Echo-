@@ -76,12 +76,15 @@ p { text-wrap: pretty; }
   .halo-capsule { -webkit-backdrop-filter: none; backdrop-filter: none; background: color-mix(in srgb, var(--fond) 90%, transparent); }
   .retour, .retour-agenda { background: #fff; border-color: rgb(18 40 58 / .14); }
 }
+:root[data-verre="opaque"] .halo-capsule { -webkit-backdrop-filter: none; backdrop-filter: none; background: color-mix(in srgb, var(--fond) 90%, transparent); }
+:root[data-verre="opaque"] :is(.retour, .retour-agenda) { background: #fff; border-color: rgb(18 40 58 / .14); }
 
 /* 7. La barre d'écriture et son aperçu : assez opaques pour qu'on ne lise pas la page à travers. */
 .ajout, .apercu { background: rgb(255 255 255 / .93); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .ajout, .apercu { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+:root[data-verre="opaque"] :is(.ajout, .apercu) { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 /* ===== Lot 2 « Mouvement » : on sent d'où l'on vient et où l'on va. Le sens est donné par src/lib/mouvement.ts. ===== */
 
@@ -128,6 +131,7 @@ html[data-sens="droite"] .arrivee > .agenda-barre, html[data-sens="gauche"] .arr
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .scene::before { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(var(--fond), transparent); -webkit-mask-image: none; mask-image: none; }
 }
+:root[data-verre="opaque"] .scene::before { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(var(--fond), transparent); -webkit-mask-image: none; mask-image: none; }
 
 /* ===== Lot 3 « Vitesse » : rien ne tourne pour rien, le verre là où il sert. ===== */
 

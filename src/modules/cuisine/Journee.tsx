@@ -13,7 +13,7 @@ export function JourneeCuisine({ now, aller, jour }: ContexteModule) {
   return (
     <a className="ligne-journee" href="#cuisine" onClick={(e) => { e.preventDefault(); aller("cuisine"); }}>
       <span className="tuile-icone" aria-hidden="true"><Snowflake size={16} strokeWidth={1.8} animated={false} /></span>
-      <span><b>Cuisine</b> · À sortir du congélateur : {sortir}</span>
+      <span><b>Cuisine</b> : à sortir du congélateur, {sortir}</span>
       <ChevronRight size={16} strokeWidth={2.2} animated={false} aria-hidden="true" />
     </a>
   );

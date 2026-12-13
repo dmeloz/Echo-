@@ -11,6 +11,11 @@ export function trembler(el: Element | null) {
   setTimeout(() => el.classList.remove("tremble"), 340);
 }
 
+// Les interrupteurs des réglages sont de vrais interrupteurs pour le téléphone (attribut « switch ») :
+// Safari les annonce comme tels et fait son petit « tic » en les basculant. Le dessin reste celui de .interrupteur.
+// (React ne connaît pas encore cet attribut : il passe par ce petit objet, à étaler sur l'input.)
+export const INTERRUPTEUR = { switch: "" } as Record<string, string>;
+
 // La vibration vient sous le doigt, au moment du toucher.
 // Android vibre pour de bon. L'iPhone ne laisse pas vibrer une page : un interrupteur caché, basculé une fois,
 // fait le petit « tic » d'iOS (de 17.4 à 26.4 ; Apple l'a retiré ensuite, et ailleurs il ne se passe rien).

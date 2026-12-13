@@ -37,12 +37,12 @@ export function ResultatsRecherche({ taches, q, noms, now, onOuvrir, onExemple }
   const surligner = (s: string) => s.split(motif).map((x, i) => (i % 2 ? <mark key={i}>{x}</mark> : x));
   const groupe = (titre: string, liste: Tache[]) => liste.length > 0 && (
     <div className="res-groupe">
-      <h3 className="lab">{titre} · {liste.length}</h3>
+      <h3 className="lab">{titre} ({liste.length})</h3>
       {liste.map((t) => (
         <button key={t.id} type="button" className="res g" onClick={() => onOuvrir(t)}>
           <span className="res-ic" aria-hidden="true">{t.fait ? <Check size={17} strokeWidth={2.2} animated={false} /> : <ListChecks size={17} strokeWidth={1.8} animated={false} />}</span>
           <span className="res-quoi"><b>{surligner(t.titre)}</b>
-            <small>{[t.fait ? "Fait" : libelleJour(t.jour, now), t.heure && heureFr(t.heure), nomDe(noms, t.qui)].filter(Boolean).join(" · ")}</small></span>
+            <small>{[t.fait ? "Fait" : libelleJour(t.jour, now), t.heure && heureFr(t.heure), nomDe(noms, t.qui)].filter(Boolean).join(", ")}</small></span>
         </button>
       ))}
     </div>

@@ -16,7 +16,7 @@ describe("horaires fixes de Sarah", () => {
     expect(codeFixe("2026-11-26")).toBe("FIX"); // jeudi
     expect(codeFixe("2026-11-28")).toBe("R"); // samedi
     expect(codeFixe("2027-03-29")).toBe("FER"); // lundi de Pâques
-    expect(phraseDe("FIX")).toBe("Travail · 7 h 30 – 17 h");
+    expect(phraseDe("FIX")).toBe("Travail, 7 h 30 – 17 h");
   });
 
   it("ajoute ses horaires seulement pour Sarah, et ce qui est posé passe devant", () => {

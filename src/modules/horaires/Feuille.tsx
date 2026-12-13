@@ -69,7 +69,7 @@ export function FeuilleMois({ proprio, now, mois, onMois, onEntrer }: { proprio:
         <div className="jour-vu">
           <p role="status">
             <b>{dateVue.charAt(0).toUpperCase() + dateVue.slice(1)}</b>
-            <span>{vu ? phraseDe(vu.code) : "Rien d'entré ce jour-là."}{vu?.change ? " · changé" : ""}</span>
+            <span>{vu ? phraseDe(vu.code) : "Rien d'entré ce jour-là."}{vu?.change ? ", changé" : ""}</span>
           </p>
           {change
             ? <ChoixCode actuel={vu?.code} onChoisir={(c) => { void changerHoraire(proprio, choisi, c); setChange(false); }} />

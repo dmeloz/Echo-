@@ -44,7 +44,7 @@ export function CarteCuisine({ now, aller }: ContexteModule) {
             <li key={a.id}>
               <button type="button" className={a.fait ? "fait" : ""} aria-pressed={!!a.fait} onClick={() => { vibrer(8); setVus((v) => new Set(v).add(a.id)); cocherArticle(a.id); }}>
                 <span className="cv-coche" aria-hidden="true"><Check size={12} strokeWidth={3.2} autoAnimated={false} play={!!a.fait} /></span>
-                <span>{a.nom}{a.qte ? <small> · {a.qte}</small> : null}</span>
+                <span>{a.nom}{a.qte ? <small>, {a.qte}</small> : null}</span>
               </button>
             </li>
           ))}

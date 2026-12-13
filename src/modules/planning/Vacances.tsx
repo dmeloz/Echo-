@@ -15,7 +15,7 @@ const virgule = (n: number) => String(n).replace(".", ",");
 export function HorairesFixes() {
   return (
     <section className="g horaires-fixes" aria-label="Mes horaires">
-      <b>Lu – Ve · {heuresDe("FIX")}</b>
+      <b>Lu – Ve, {heuresDe("FIX")}</b>
       <span>Repos le week-end et les jours fériés. Echo s'en occupe, rien à remplir.</span>
     </section>
   );

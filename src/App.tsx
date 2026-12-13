@@ -191,7 +191,7 @@ export default function App() {
           <header className="entete">
             {recherche !== null ? <ChampRecherche valeur={recherche} onValeur={setRecherche} onFermer={() => setRecherche(null)} /> : <>
             <div>
-              <div className="date">{vue.id === "aujourdhui" ? `${salut} ${noms[proprio]} · ${dCourt}` : dCourt.replace(/^./, (c) => c.toUpperCase())}</div>
+              <div className="date">{vue.id === "aujourdhui" ? `${salut} ${noms[proprio]}, ${dCourt}` : dCourt.replace(/^./, (c) => c.toUpperCase())}</div>
               <h1 className="page-titre" key={vue.id}>{vue.libelle}</h1>
             </div>
             <div className="entete-droite">
@@ -220,7 +220,7 @@ export default function App() {
         </main>
       </MenuGlissant>
 
-      {astuceVisible && <span className="astuce" aria-hidden="true">Touche pour écrire · maintiens pour parler</span>}
+      {astuceVisible && <span className="astuce" aria-hidden="true">Touche pour écrire, maintiens pour parler</span>}
       <BarreAjout noms={noms} proprio={proprio} ouverte={barre !== "ferme"} ecoute={barre === "voix"} texte={texte} saisie={saisie}
         onTexte={setTexte} onRanger={ranger} onFinEcoute={finEcoute} onPlusOptions={(pre) => { ranger(); ouvrir(null, pre); }} />
       <FeuilleTache {...feuille} noms={noms} proprio={proprio} onFermer={() => setFeuille((f) => ({ ...f, ouverte: false }))} />

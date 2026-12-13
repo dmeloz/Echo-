@@ -14,7 +14,7 @@ import { EtatEcho } from "../components/EtatEcho";
 import { changements, useEnAttente } from "../sync/file";
 import { partagerFichiers } from "../lib/partage";
 import { fichiersBudget } from "../modules/budget/export";
-import { annulables, annulerDuJournal } from "../lib/echo/retour";
+import { annulables, annulerDuJournal, DUREE_RETOUR } from "../lib/echo/retour";
 import { NOUVEAUTES } from "../lib/echo/nouveautes";
 import { estConnecte, inviter, type Foyer, type Membre } from "../sync/moteur";
 import { MODULES, basculerModule, useModulesActifs } from "../modules/registre";
@@ -24,6 +24,8 @@ import { VERSION, mettreAJour, pendant, useMiseAJour } from "../data/miseAJour";
 import type { Manque } from "../lib/echo/outils";
 import { oublier, retenir, type Refus } from "../lib/echo/memoire";
 import { MAX_SOUVENIR, MAX_SOUVENIRS } from "../../supabase/functions/_shared/echo-outils";
+import { INTERRUPTEUR } from "../lib/gestes";
+import { poserVerre, verreOpaque } from "../lib/verre";
 
 type Theme = "foyer" | "echo" | "notifications" | "agenda" | "modules" | "app";
 // Un module construit peut avoir sa propre sous-page : sa ligne arrive dans le sommaire, à son nom.
@@ -123,11 +125,11 @@ function Sommaire({ taches, noms, masques, proprio, onOuvrir }: { taches: Tache[
 
   const lignes: Array<{ id: Theme; Icone: typeof Users; etat: string }> = [
     { id: "foyer", Icone: Users, etat: !foyer ? "Seulement sur ce téléphone" : membres.length > 1 ? membres.map((m) => m.prenom).join(" et ") : `Invite ${lautre}` },
-    { id: "echo", Icone: Sparkles, etat: !assistant ? "Éteint · l'app comprend seule" : codeEcho || foyer ? "Regarde, prépare, te demande" : "Relie le foyer ou mets le code" },
-    { id: "notifications", Icone: Bell, etat: !foyer || !r.actif ? "Éteintes sur ce téléphone" : r.matin ? `Allumées · résumé à ${r.matin.replace(":", " h ")}` : "Allumées" },
+    { id: "echo", Icone: Sparkles, etat: !assistant ? "Éteint, l'app comprend seule" : codeEcho || foyer ? "Regarde, prépare, te demande" : "Relie le foyer ou mets le code" },
+    { id: "notifications", Icone: Bell, etat: !foyer || !r.actif ? "Éteintes sur ce téléphone" : r.matin ? `Allumées, résumé à ${r.matin.replace(":", " h ")}` : "Allumées" },
     { id: "agenda", Icone: Calendar, etat: icloud ? "Relié à iCloud" : "iCloud pas relié" },
     { id: "modules", Icone: LayoutGrid, etat: `${affiches} affiché${affiches > 1 ? "s" : ""} sur ${MODULES.length}` },
-    { id: "app", Icone: HardDrive, etat: foyer && attente ? changements(attente) : `${nb} tâche${nb > 1 ? "s" : ""} · état, sauvegarde, version` },
+    { id: "app", Icone: HardDrive, etat: foyer && attente ? changements(attente) : `${nb} tâche${nb > 1 ? "s" : ""}, état, sauvegarde, affichage` },
   ];
   return (
     <>
@@ -172,11 +174,11 @@ export function SectionNotifications({ noms, proprio }: { noms: Noms; proprio: P
         <span className="lab">Sur l'accueil</span>
         <label className="module-ligne">
           <span><b>Résumé du matin</b><small>Le petit soleil en haut de l'accueil : ta journée, celle de {noms[proprio === "moi" ? "elle" : "moi"]}, et ce qui arrive dans la semaine.</small></span>
-          <input type="checkbox" role="switch" className="interrupteur" checked={resume} onChange={() => poserReglage("resumeMatin", !resume)} />
+          <input type="checkbox" role="switch" {...INTERRUPTEUR} className="interrupteur" checked={resume} onChange={() => poserReglage("resumeMatin", !resume)} />
         </label>
         <label className="module-ligne">
           <span><b>Le point du soir</b><small>Une carte le soir sur l'accueil : ce qui est fait, « Tout à demain » en un geste, et la dépense du jour. À l'heure du point du soir des rappels, 20 h 30 sinon.</small></span>
-          <input type="checkbox" role="switch" className="interrupteur" checked={pointSoir} onChange={() => poserReglage("pointSoir", !pointSoir)} />
+          <input type="checkbox" role="switch" {...INTERRUPTEUR} className="interrupteur" checked={pointSoir} onChange={() => poserReglage("pointSoir", !pointSoir)} />
         </label>
       </section>
       <SectionRappels relie={relie} />
@@ -193,8 +195,8 @@ function SectionModules({ masques }: { masques: string[] }) {
           const actif = !masques.includes(m.id);
           return (
             <label key={m.id} className="module-ligne">
-              <span><b>{m.libelle}</b><small>{m.etat === "bientot" ? "Pas encore construit · " : ""}{m.resume}</small></span>
-              <input type="checkbox" role="switch" className="interrupteur" checked={actif} onChange={() => basculerModule(m.id, masques).then(() => { if (m.id === "cuisine") suivreRepas().catch(() => {}); })} />
+              <span><b>{m.libelle}</b><small>{m.etat === "bientot" ? "Pas encore construit. " : ""}{m.resume}</small></span>
+              <input type="checkbox" role="switch" {...INTERRUPTEUR} className="interrupteur" checked={actif} onChange={() => basculerModule(m.id, masques).then(() => { if (m.id === "cuisine") suivreRepas().catch(() => {}); })} />
             </label>
           );
         })}
@@ -203,7 +205,7 @@ function SectionModules({ masques }: { masques: string[] }) {
   );
 }
 
-// Données et app : la sauvegarde, les exemples, tout effacer, le guide et les mises à jour.
+// Données et app : la sauvegarde, les exemples, tout effacer, l'affichage (verre plus opaque), le guide et les mises à jour.
 // La corbeille : ce qui a été effacé depuis moins de 30 jours, par qui et quand, avec « Remettre ».
 function Corbeille({ toi }: { toi: string }) {
   const effaces = useLiveQuery(() => db.corbeille.orderBy("quand").reverse().toArray(), [], []);
@@ -239,6 +241,7 @@ function Corbeille({ toi }: { toi: string }) {
 function SectionApp({ taches, onGuide, toi }: { taches: Tache[]; onGuide: () => void; toi: string }) {
   const [sur, setSur] = useState(false);
   const [occupe, setOccupe] = useState(false); // exemples ou « Tout effacer » en cours : pas de deuxième toucher
+  const [opaque, setOpaque] = useState(verreOpaque);
   useEffect(() => { preparerSauvegarde().catch(() => {}); }, []); // les photos des papiers de l'autre, avant « Faire une sauvegarde »
   const nb = taches.length;
   const relie = !!useReglage<Foyer | null>("foyer", null);
@@ -278,6 +281,13 @@ function SectionApp({ taches, onGuide, toi }: { taches: Tache[]; onGuide: () => 
         </div>
       </section>
       <Corbeille toi={toi} />
+      <section className="g reglages">
+        <span className="lab">Affichage</span>
+        <label className="module-ligne">
+          <span><b>Verre plus opaque</b><small>Les cartes deviennent blanches au lieu de laisser voir le fond : le texte se lit mieux, en plein soleil aussi. Seulement sur ce téléphone.</small></span>
+          <input type="checkbox" role="switch" {...INTERRUPTEUR} className="interrupteur" checked={opaque} onChange={() => { poserVerre(!opaque); setOpaque(!opaque); }} />
+        </label>
+      </section>
       <section className="g reglages">
         <span className="lab">Le guide</span>
         <div className="rangee"><button className="bouton second" onClick={() => { marquerGuide(false); onGuide(); }}>Revoir le guide</button></div>
@@ -353,7 +363,7 @@ function SectionRappels({ relie }: { relie: boolean }) {
       {!relie ? <p>Les rappels passent par le serveur d'Echo : relie d'abord ce téléphone au foyer, dans Réglages → Foyer.</p> : <>
         <label className="module-ligne">
           <span><b>Notifications sur ce téléphone</b><small>Echo te prévient même quand l'app est fermée. Pour tes tâches et celles à faire à deux.</small></span>
-          <input type="checkbox" role="switch" className="interrupteur" checked={r.actif} disabled={occupe} onChange={() => regler({ actif: !r.actif })} />
+          <input type="checkbox" role="switch" {...INTERRUPTEUR} className="interrupteur" checked={r.actif} disabled={occupe} onChange={() => regler({ actif: !r.actif })} />
         </label>
         {r.actif && coupes === "coupees" && (
           <div className="rangee">
@@ -365,11 +375,11 @@ function SectionRappels({ relie }: { relie: boolean }) {
         {r.actif && <>
           <label className="module-ligne">
             <span><b>À l'heure d'une tâche</b><small>Pour les tâches qui ont une heure.</small></span>
-            <input type="checkbox" role="switch" className="interrupteur" checked={r.aLHeure} disabled={occupe} onChange={() => regler({ aLHeure: !r.aLHeure })} />
+            <input type="checkbox" role="switch" {...INTERRUPTEUR} className="interrupteur" checked={r.aLHeure} disabled={occupe} onChange={() => regler({ aLHeure: !r.aLHeure })} />
           </label>
           <label className="module-ligne">
             <span><b>Résumé du matin</b><small>Une notification avec ta journée. Rien si tu n'as rien à faire.</small></span>
-            <input type="checkbox" role="switch" className="interrupteur" checked={!!r.matin} disabled={occupe} onChange={() => regler({ matin: r.matin ? null : "07:30" })} />
+            <input type="checkbox" role="switch" {...INTERRUPTEUR} className="interrupteur" checked={!!r.matin} disabled={occupe} onChange={() => regler({ matin: r.matin ? null : "07:30" })} />
           </label>
           {r.matin && (
             <label className="module-ligne">
@@ -379,7 +389,7 @@ function SectionRappels({ relie }: { relie: boolean }) {
           )}
           <label className="module-ligne">
             <span><b>Le point du soir</b><small>Une notification avec ce qui reste. Elle ouvre la carte du soir de l'accueil.</small></span>
-            <input type="checkbox" role="switch" className="interrupteur" checked={!!soirDe(r)} disabled={occupe} onChange={() => regler(soirDe(r) ? { soir: null, soirChoisi: soirDe(r)! } : { soir: r.soirChoisi ?? SOIR_DEFAUT })} />
+            <input type="checkbox" role="switch" {...INTERRUPTEUR} className="interrupteur" checked={!!soirDe(r)} disabled={occupe} onChange={() => regler(soirDe(r) ? { soir: null, soirChoisi: soirDe(r)! } : { soir: r.soirChoisi ?? SOIR_DEFAUT })} />
           </label>
           {soirDe(r) && (
             <label className="module-ligne">
@@ -430,15 +440,15 @@ export function InterrupteursEcho({ autre: nomAutre }: { autre: string }) {
   return (<>
     <label className="module-ligne">
       <span><b>Echo agit pour moi</b><small>Écris ou dis une phrase libre : Echo regarde ton agenda et tes horaires, puis prépare ce qu'il faut (ajouter, déplacer, donner à l'autre, cocher). Sans internet, l'app comprend seule, plus simplement.</small></span>
-      <input type="checkbox" role="switch" className="interrupteur" checked={actif} onChange={() => poserReglage("assistantEcho", !actif)} />
+      <input type="checkbox" role="switch" {...INTERRUPTEUR} className="interrupteur" checked={actif} onChange={() => poserReglage("assistantEcho", !actif)} />
     </label>
     <label className="module-ligne">
       <span><b>Petites choses sans demander</b><small>Echo ajoute, déplace et coche tes choses tout seul, et tu peux l'annuler pendant 7 jours (Réglages, Echo, « Ce qu'Echo a fait »). Effacer, l'argent (une dépense, une facture), les choses de l'autre et ce qui vient d'une photo restent toujours demandés.</small></span>
-      <input type="checkbox" role="switch" className="interrupteur" checked={seul} disabled={!actif} onChange={() => poserReglage("echoSeul", !seul)} />
+      <input type="checkbox" role="switch" {...INTERRUPTEUR} className="interrupteur" checked={seul} disabled={!actif} onChange={() => poserReglage("echoSeul", !seul)} />
     </label>
     <label className="module-ligne">
       <span><b>Echo prend l'initiative</b><small>Un petit mot le matin quand tu ouvres l'app, et un message quand {nomAutre} ajoute ou termine quelque chose. Tu le retrouves en touchant l'étoile Echo.</small></span>
-      <input type="checkbox" role="switch" className="interrupteur" checked={initiative} disabled={!actif} onChange={() => poserReglage("echoInitiative", !initiative)} />
+      <input type="checkbox" role="switch" {...INTERRUPTEUR} className="interrupteur" checked={initiative} disabled={!actif} onChange={() => poserReglage("echoInitiative", !initiative)} />
     </label>
   </>);
 }
@@ -470,7 +480,7 @@ function MemoireEcho() {
         <ul className="corbeille">
           {souvenirs.map((m) => (
             <li key={m.id}>
-              <span><b>{m.texte}</b><small>{m.par ? `noté par ${m.par} · ` : ""}{new Date(m.quand).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</small></span>
+              <span><b>{m.texte}</b><small>{m.par ? `noté par ${m.par}, le ` : "le "}{new Date(m.quand).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</small></span>
               <button type="button" className="bouton-texte" onClick={() => effacer(m.id)}>Oublier</button>
             </li>
           ))}
@@ -528,6 +538,8 @@ function JournalEcho() {
   const [possibles, setPossibles] = useState<Set<string>>(new Set());
   useEffect(() => { let vivant = true; annulables().then((s) => { if (vivant) setPossibles(s); }); return () => { vivant = false; }; }, [retours]);
   const quand = (t: number) => new Date(t).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  // Jusqu'à quand Annuler marche, en clair (V2, EC5).
+  const jusquau = (t: number) => new Date(t + DUREE_RETOUR).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
   const annuler = async (id: string) => {
     const r = await annulerDuJournal(id).catch(() => null);
     if (!r) toast("Cette action ne peut plus être annulée d'ici.");
@@ -541,7 +553,7 @@ function JournalEcho() {
         <ul className="corbeille">
           {lignes.map((l) => (
             <li key={l.id}>
-              <span><b>{l.annule ? <s>{l.action}</s> : l.action}</b><small>{quand(l.quand)}{l.par ? ` · demandé par ${l.par}` : ""}{l.annule ? " · annulé" : ""}</small></span>
+              <span><b>{l.annule ? <s>{l.action}</s> : l.action}</b><small>{[quand(l.quand), l.seul ? `fait seul pour ${l.par}` : l.par ? `demandé par ${l.par}` : "", l.annule ? "annulé" : possibles.has(l.id) ? `annulable jusqu'au ${jusquau(l.quand)}` : ""].filter(Boolean).join(", ")}</small></span>
               {!l.annule && possibles.has(l.id) && <button type="button" className="bouton-texte" onClick={() => annuler(l.id)}>Annuler</button>}
             </li>
           ))}

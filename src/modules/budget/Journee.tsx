@@ -18,7 +18,7 @@ export function JourneeBudget({ now, aller, jour }: ContexteModule) {
   if (!dues.length) return noter ? (
     <button type="button" className="ligne-journee budget-noter" onClick={ouvrirDepense}>
       <span className="tuile-icone" aria-hidden="true"><Wallet size={16} strokeWidth={1.8} animated={false} /></span>
-      <span><b>Budget</b> · noter une dépense</span>
+      <span><b>Budget</b> : noter une dépense</span>
       <Plus size={16} strokeWidth={2.4} animated={false} aria-hidden="true" />
     </button>
   ) : null;
@@ -29,7 +29,7 @@ export function JourneeBudget({ now, aller, jour }: ContexteModule) {
   const ligne = (
     <a className="ligne-journee" href="#budget" onClick={(ev) => { ev.preventDefault(); aller("budget"); }}>
       <span className="tuile-icone" aria-hidden="true"><Wallet size={16} strokeWidth={1.8} animated={false} /></span>
-      <span><b>Budget</b> · {debut}{quoi}</span>
+      <span><b>Budget</b> : {debut}{quoi}</span>
       <ChevronRight size={16} strokeWidth={2.2} animated={false} aria-hidden="true" />
     </a>
   );

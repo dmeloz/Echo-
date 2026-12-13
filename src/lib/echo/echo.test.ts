@@ -140,6 +140,34 @@ describe("la boucle d'Echo", () => {
     expect(await db.taches.get("t1")).toMatchObject({ heure: "16:00", fin: "17:30" });
   });
 
+  it("un changement montre l'avant et l'après, et le bouton dit où la tâche va (V2, EC1, EC3)", async () => {
+    await db.taches.add(tache({}));
+    const a = await OUTILS_BASE.modifier_tache.preparer!({ id: "t1", titre: "", jour: "2026-11-27", heure: "09:00", qui: "", important: "" }, ctx);
+    if (typeof a === "string") throw new Error(a);
+    expect(a.details).toEqual(["aujourd'hui 15 h → demain 09 h"]);
+    expect(a).toMatchObject({ bouton: "Déplacer à demain 09 h", recu: "Déplacé à demain 09 h : Dentiste" });
+    const don = await OUTILS_BASE.modifier_tache.preparer!({ id: "t1", titre: "", jour: "", heure: "", qui: "elle", important: "" }, ctx);
+    if (typeof don === "string") throw new Error(don);
+    expect(don.details).toEqual(["Dany → Sarah"]);
+    expect(don.bouton).toBe("Changer");
+  });
+
+  it("rien trouvé : Echo apprend où il a cherché (V2, EC7)", async () => {
+    const r = await OUTILS_BASE.chercher_taches.lire!({ texte: "vétérinaire" }, ctx) as { taches: unknown[]; cherche?: string };
+    expect(r.taches).toEqual([]);
+    expect(r.cherche).toContain("« veterinaire »");
+  });
+
+  it("fait seul : le journal le dit (V2, EC5)", async () => {
+    const s = scenario([
+      { content: [outil("a", "ajouter_tache", { titre: "Garage", jour: "2026-11-27", heure: "", qui: "", repete: "", important: false, evenement: false, fin: "", etapes: [] })], stop_reason: "tool_use" },
+      texte("C'est noté."),
+    ]);
+    const r = await lancerEcho("garage demain", ctx, { appeler: s.appeler, outils: OUTILS_BASE, seul: true, noter: executer });
+    expect(r.faites).toHaveLength(1);
+    expect((await db.echo_journal.toArray())[0]).toMatchObject({ seul: true, action: "Ajouter : Garage (Demain, Dany)" });
+  });
+
   it("une erreur d'outil revient à Echo (pour qu'il corrige), sans rien proposer", async () => {
     const s = scenario([
       { content: [outil("a", "cocher_tache", { id: "inconnu" })], stop_reason: "tool_use" },

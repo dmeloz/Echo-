@@ -95,7 +95,7 @@ function Carnet({ appareils, contacts, gestes, reparations, now, onQuitter }: { 
           {appareils.map((a) => (
             <li key={a.id} className={ouvert === a.id ? "ouvert" : ""}>
               <button type="button" className="stock-ligne" aria-expanded={ouvert === a.id} onClick={() => setOuvert(ouvert === a.id ? null : a.id)}>
-                <b>{a.nom}<small>{[a.piece, texteGarantie(a, now)].filter(Boolean).join(" · ")}</small></b>
+                <b>{a.nom}<small>{[a.piece, texteGarantie(a, now)].filter(Boolean).join(", ")}</small></b>
               </button>
               {ouvert === a.id && <DetailAppareil a={a} gestes={gestes} reparations={reparations} now={now} onFermer={() => setOuvert(null)} />}
             </li>
@@ -110,7 +110,7 @@ function Carnet({ appareils, contacts, gestes, reparations, now, onQuitter }: { 
             <li key={c.id} className={ouvert === c.id ? "ouvert" : ""}>
               <div className="corvee">
                 <button type="button" className="stock-ligne" aria-expanded={ouvert === c.id} onClick={() => setOuvert(ouvert === c.id ? null : c.id)}>
-                  <b>{c.nom}<small>{[c.role, c.tel].filter(Boolean).join(" · ")}</small></b>
+                  <b>{c.nom}<small>{[c.role, c.tel].filter(Boolean).join(", ")}</small></b>
                 </button>
                 {c.tel && <a className="rond-champ" href={`tel:${c.tel.replace(/ /g, "")}`} aria-label={`Appeler ${c.nom}`}><Phone size={18} strokeWidth={2} animated={false} /></a>}
               </div>
@@ -159,7 +159,7 @@ export function Entretien({ noms, proprio, now, corvees, choix }: ContexteModule
           {cassees.map((r) => (
             <li key={r.id} className={ouvert === r.id ? "ouvert" : ""}>
               <button type="button" className="stock-ligne" aria-expanded={ouvert === r.id} onClick={() => setOuvert(ouvert === r.id ? null : r.id)}>
-                <b>{r.nom}<small>{[nomAppareil(r.appareil), r.note || `noté ${libelleJour(iso(new Date(r.cree)), now).toLowerCase()}`].filter(Boolean).join(" · ")}</small></b>
+                <b>{r.nom}<small>{[nomAppareil(r.appareil), r.note || `noté ${libelleJour(iso(new Date(r.cree)), now).toLowerCase()}`].filter(Boolean).join(", ")}</small></b>
                 <span className={`compte${r.etat === 2 ? " en-cours" : ""}`}>{ETATS_REPARATION[r.etat - 1].nom}</span>
               </button>
               {ouvert === r.id && <DetailReparation r={r} appareils={appareils} onFermer={() => setOuvert(null)} />}
@@ -171,7 +171,7 @@ export function Entretien({ noms, proprio, now, corvees, choix }: ContexteModule
       <section className="g liste-stock corvees">
         <span className="lab">À entretenir</span>
         <ul>
-          {tries.map((c) => <LigneCorvee key={c.id} c={c} sous={[nomAppareil(c.appareil), libelleJour(jourDu(c), now).toLowerCase()].filter(Boolean).join(" · ")} ouvert={ouvert === c.id} onOuvrir={setOuvert} noms={noms} proprio={proprio} now={now} />)}
+          {tries.map((c) => <LigneCorvee key={c.id} c={c} sous={[nomAppareil(c.appareil), libelleJour(jourDu(c), now).toLowerCase()].filter(Boolean).join(", ")} ouvert={ouvert === c.id} onOuvrir={setOuvert} noms={noms} proprio={proprio} now={now} />)}
         </ul>
         <Ajout id="ajout-geste" nom="Ajouter un entretien" exemple="Ajouter : « détartrer la bouilloire tous les 2 mois »" onAjout={(t) => { const lu = lireCorvee(t, 90); if (lu) ajouterCorvees([{ ...lu, entretien: true }]); }} />
       </section>

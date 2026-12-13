@@ -108,12 +108,22 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
   const soir = heureSoir(useReglage<Rappels>("rappels", RAPPELS_DEFAUT));
   // La notification du soir touchée (« aujourdhui/soir ») : la carte revient, même déjà fermée ce soir.
   const [soirDemande, setSoirDemande] = useState(() => lireOuverture("aujourdhui") === "soir");
+  // Chaque notification touchée compte : la carte est sous la journée, on la fait venir à l'écran (V2, AU1).
+  const [appelSoir, setAppelSoir] = useState(() => (soirDemande ? 1 : 0));
   useEffect(() => {
     finirOuverture("aujourdhui");
-    const ouvrir = () => { if (lireOuverture("aujourdhui") === "soir") setSoirDemande(true); finirOuverture("aujourdhui"); };
+    const ouvrir = () => { if (lireOuverture("aujourdhui") === "soir") { setSoirDemande(true); setAppelSoir((n) => n + 1); } finirOuverture("aujourdhui"); };
     addEventListener("echo-ouvrir", ouvrir);
     return () => removeEventListener("echo-ouvrir", ouvrir);
   }, []);
+  useEffect(() => {
+    if (!appelSoir) return;
+    const id = requestAnimationFrame(() => {
+      const reduit = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      document.querySelector(".point-soir")?.scrollIntoView({ behavior: reduit ? "auto" : "smooth", block: "center" });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [appelSoir]);
   const carteSoir = useReglage("pointSoir", true), soirVu = useReglage<string>("soirVu", "");
   const pointSoir = soirDemande || (carteSoir && soirVu !== today && nowMin >= minutes(soir));
   const faitesMiennes = faites.filter((t) => t.qui === proprio || t.qui === "nous").length;
@@ -154,8 +164,7 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
       {parLautre.length > 0 && (
         <p className="autre-fait" key={`${parLautre[0].id}-${parLautre.length}`}>{noms[lautre]} a fait « {parLautre[0].titre} »{parLautre.length > 1 ? ` et ${parLautre.length - 1} autre${parLautre.length > 2 ? "s" : ""} chose${parLautre.length > 2 ? "s" : ""}` : ""}.</p>
       )}
-      {pointSoir && <PointDuSoir today={today} faites={faitesMiennes} reste={resteSoir} avecBudget={avecBudget} onDepense={noterDepense} onFermer={() => setSoirDemande(false)} />}
-      {travail && codeDuJour && <p className={`travail-accueil code-${codeDuJour.toLowerCase()}`}>{travail}{pars ? ` · ${pars}` : ""}</p>}
+      {travail && codeDuJour && <p className={`travail-accueil code-${codeDuJour.toLowerCase()}`}>{travail}{pars ? `, ${pars}` : ""}</p>}
       <LigneDuTemps aHeure={aHeure} travail={codeDuJour} trajets={trajetsDuJour} nowMin={nowMin} onOuvrir={onOuvrir} />
       {taches.some((t) => t.ex) && (
         <div className="exemples">
@@ -212,7 +221,10 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
         </section>
       )}
 
-      {/* Le foyer en direct : une carte vivante par module (glisser pour passer de l'une à l'autre), l'urgente devant.
+      {/* Le point du soir vient sous la journée : les blocs du haut gardent leur place à toute heure (V2, AU1). */}
+      {pointSoir && <PointDuSoir today={today} faites={faitesMiennes} reste={resteSoir} avecBudget={avecBudget} onDepense={noterDepense} onFermer={() => setSoirDemande(false)} />}
+      {/* Le foyer en direct : une carte vivante par module (glisser pour passer de l'une à l'autre). Les cartes gardent leur place ;
+          la bande s'ouvre une fois sur la carte urgente (CarteVivante).
           Un module sans carte garde sa ligne calme de la journée. */}
       {modules.some((m) => m.Carte && m.etat === "construit") && (
         <section className="foyer-direct" aria-label="Le foyer en direct">
@@ -238,7 +250,7 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
           <div className="taches-tete"><span className="lab" id="lab-semaine"><CalendarDays size={15} strokeWidth={1.5} animated={false} /> Cette semaine</span><span className="compte">{cetteSemaine.length}</span></div>
           <ul className="demain-liste">
             {cetteSemaine.slice(0, 3).map((t) => (
-              <li key={t.id}><button onClick={() => onOuvrir(t)}><span>{t.titre}</span><small>{nomJour(t.jour)}{t.heure ? ` · ${heureFr(t.heure)}` : ""}</small></button></li>
+              <li key={t.id}><button onClick={() => onOuvrir(t)}><span>{t.titre}</span><small>{nomJour(t.jour)}{t.heure ? `, ${heureFr(t.heure)}` : ""}</small></button></li>
             ))}
           </ul>
           {cetteSemaine.length > 3 && <p className="demain-plus">et {cetteSemaine.length - 3} autre{cetteSemaine.length - 3 > 1 ? "s" : ""}</p>}

@@ -96,7 +96,7 @@ export function FeuilleChanger({ poste, postes, mois, noms, proprio, onFermer }:
   const pareil = lu === null || lu === (valeurDe(poste, des) ?? -1);
   const histo = historique(poste);
   const calcule = poste.sorte === "virement" ? proposerVirements(postes, mois) : null;
-  const titre = poste.sorte === "virement" || poste.sorte === "revenu" ? `${poste.nom} · ${poste.qui === proprio ? "toi" : noms[poste.qui ?? "moi"]}` : poste.nom;
+  const titre = poste.sorte === "virement" || poste.sorte === "revenu" ? `${poste.nom}, ${poste.qui === proprio ? "toi" : noms[poste.qui ?? "moi"]}` : poste.nom;
 
   return (
     <Feuille titre={titre} onFermer={onFermer} onValider={async () => { if (!x || pareil) return; await changerValeur(poste.id, x); onFermer(); }}>
@@ -145,7 +145,7 @@ export function FeuilleChanger({ poste, postes, mois, noms, proprio, onFermer }:
       {histo.length > 1 && (
         <div className="champ"><span className="lab">Historique</span>
           <ul className="budget-histo">
-            {histo.slice(0, 5).map((v) => <li key={`${v.des}-${v.quand}-${v.une ? 1 : 0}`}><b>{ecrire(poste, v.c)}</b><span>{v.une ? `seulement ${nomMois(v.des).toLowerCase()}` : `à partir de ${nomMois(v.des).toLowerCase()} ${v.des.slice(0, 4)}`}{v.par ? ` · ${v.par === proprio ? "toi" : noms[v.par]}` : ""}</span></li>)}
+            {histo.slice(0, 5).map((v) => <li key={`${v.des}-${v.quand}-${v.une ? 1 : 0}`}><b>{ecrire(poste, v.c)}</b><span>{v.une ? `seulement ${nomMois(v.des).toLowerCase()}` : `à partir de ${nomMois(v.des).toLowerCase()} ${v.des.slice(0, 4)}`}{v.par ? `, ${v.par === proprio ? "toi" : noms[v.par]}` : ""}</span></li>)}
           </ul>
           <button type="button" className="bouton-texte gauche" onClick={async () => { if (await retirerDerniereValeur(poste.id)) onFermer(); }}>Revenir à la valeur d'avant</button>
         </div>
@@ -155,7 +155,7 @@ export function FeuilleChanger({ poste, postes, mois, noms, proprio, onFermer }:
         {(poste.sorte === "foyer" || poste.sorte === "perso") && <button type="button" className={`bouton danger${sur ? " sur" : ""}`} onClick={() => { if (!sur) { setSur(true); return; } onFermer(); arreterPoste(poste, mois); }}>{sur ? "Touche encore" : "Arrêter"}</button>}
         <div className="droite">
           <button type="button" className="bouton second" onClick={onFermer}>Annuler</button>
-          <button type="submit" className="bouton" disabled={pareil}>Valider</button>
+          <button type="submit" className="bouton" disabled={pareil}>Enregistrer</button>
         </div>
       </div>
     </Feuille>
@@ -238,7 +238,7 @@ export function FeuilleDepense({ categories, noms, proprio, depense, cat: catDep
           {!depense && frequentes.length > 0 && (
             <div className="champ"><span className="lab">Souvent</span>
               <div className="puces" role="group" aria-label="Les dépenses qui reviennent">
-                {frequentes.map((f) => <button key={`${f.quoi}|${f.cat}`} type="button" className="puce" aria-pressed={quoi === f.quoi && cat === f.cat} onClick={() => { vibrer(4); setQuoi(f.quoi); setCat(f.cat); setNouvelle(null); setTexte(chf(f.c).replace(/\s/g, "")); }}>{f.quoi} · {chf(f.c)}</button>)}
+                {frequentes.map((f) => <button key={`${f.quoi}|${f.cat}`} type="button" className="puce" aria-pressed={quoi === f.quoi && cat === f.cat} onClick={() => { vibrer(4); setQuoi(f.quoi); setCat(f.cat); setNouvelle(null); setTexte(chf(f.c).replace(/\s/g, "")); }}>{f.quoi}, {chf(f.c)}</button>)}
               </div>
             </div>
           )}

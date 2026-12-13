@@ -5,6 +5,7 @@ import type { ContexteModule } from "../contrat";
 import { oublierHabitude } from "./actions";
 import { rythmeDe } from "./donnees";
 import { GoutsReglages } from "./Gouts";
+import { INTERRUPTEUR } from "../../lib/gestes";
 
 // La sous-page « Cuisine » des Réglages : les achats habituels et les goûts de celui qui tient le téléphone.
 export function ReglagesCuisine({ proprio }: ContexteModule) {
@@ -17,7 +18,7 @@ export function ReglagesCuisine({ proprio }: ContexteModule) {
         <span className="lab">Courses</span>
         <label className="module-ligne">
           <span><b>Achats habituels</b><small>Echo remet tout seul dans la liste ce que vous achetez régulièrement. Retire un article et il le proposera moins souvent. Ce réglage vaut pour ce téléphone : pour tout arrêter, éteins-le sur les deux.</small></span>
-          <input type="checkbox" role="switch" className="interrupteur" checked={actif} onChange={() => poserReglage("cuisineHabituels", !actif)} />
+          <input type="checkbox" role="switch" {...INTERRUPTEUR} className="interrupteur" checked={actif} onChange={() => poserReglage("cuisineHabituels", !actif)} />
         </label>
         {habituels.length > 0 ? (
           <ul className="habituels">

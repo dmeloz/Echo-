@@ -45,6 +45,7 @@ export const OUTILS_MAISON: Record<string, Executant> = {
         // Cocher à la place de l'autre : toujours demandé.
         outil: "corvee_faite", genre: par === autre(ctx.proprio) ? "gros" : "petit",
         libelle: `Fait : ${trouvees.map((c) => c.nom).join(", ")}`, details: [`par ${ctx.noms[par]}`],
+        bouton: "Cocher", recu: `Coché : ${trouvees.map((c) => c.nom).join(", ")}`,
         faire: async () => {
           const defaire: Array<(() => Promise<void>) | null> = [];
           for (const c of trouvees) defaire.push(await faireCorvee(c.id, par));
@@ -72,7 +73,7 @@ export const OUTILS_MAISON: Record<string, Executant> = {
       const travail = (["moi", "elle"] as const).map((q) => `${ctx.noms[q]} ${prop.travail[q] ? heuresDites(prop.travail[q]) : "pas d'horaires posés"}`).join(", ");
       return {
         // Donner des corvées à l'autre : toujours demandé.
-        outil: "repartir_semaine", genre: "gros", libelle: "Répartir la semaine",
+        outil: "repartir_semaine", genre: "gros", sansDeduits: true, libelle: "Répartir la semaine", bouton: "Répartir", recu: "Semaine répartie", raison: "Pour vous deux",
         details: [...libres.map((p) => `${p.corvee.nom} : ${ctx.noms[p.qui]}`), `Corvées : ${ctx.noms.moi} ${m.moi} min, ${ctx.noms.elle} ${m.elle} min`, `Au travail : ${travail}`],
         // L'accord peut venir plus tard : on ne touche qu'aux corvées encore libres et pas changées entre-temps, et la semaine part du jour de l'accord.
         faire: async () => {
@@ -92,6 +93,7 @@ export const OUTILS_MAISON: Record<string, Executant> = {
       const qui = QUIS.find((q) => q === e.qui) ?? "libre";
       return {
         outil: "ajouter_corvee", genre: "petit", libelle: `Corvée : ${nom}`, details: [nomRythme(tous).toLowerCase()],
+        bouton: "Ajouter la corvée", recu: `Corvée ajoutée : ${nom}`,
         faire: async () => {
           const ajoutees = await ajouterCorvees([{ nom: nom[0].toUpperCase() + nom.slice(1), tous, taille: TAILLES[String(e.taille)] ?? 2, qui, piece: court(e.piece, 30) }], true);
           if (!ajoutees.length) throw new Error("Corvée déjà dans la liste");
@@ -107,6 +109,7 @@ export const OUTILS_MAISON: Record<string, Executant> = {
       if ((await db.maison_reparations.toArray()).some((r) => r.etat < 3 && memeNom(r.nom, nom))) return `« ${nom} » est déjà noté dans les réparations.`;
       return {
         outil: "noter_reparation", genre: "petit", libelle: `À réparer : ${nom}`, details: note ? [note] : [],
+        bouton: "Noter", recu: `Noté à réparer : ${nom}`,
         faire: async () => {
           const r = await ajouterReparation(nom, { note }, true);
           if (!r) throw new Error("Réparation déjà notée");
@@ -145,6 +148,7 @@ export const OUTILS_MAISON: Record<string, Executant> = {
       return {
         // Une facture à payer, c'est de l'argent (avec ou sans montant lu) : toujours confirmé (V2, AS4).
         outil: "ranger_papier", genre: quoi === "payer" ? "gros" : "petit", libelle: `Papier : ${titre}`,
+        bouton: "Ranger le papier", recu: `Rangé dans les papiers : ${titre}`, ...(quoi === "payer" ? { raison: "Argent" } : {}),
         details: [nomDossier(dossier), quoi ? `${QUOIS.find((q) => q.id === quoi)!.nom.toLowerCase()} pour le ${echeance}` : "", montant ? texteMontant(montant) : ""].filter(Boolean),
         faire: async () => {
           const p = await ajouterPapier({ titre, dossier, quoi, echeance: quoi ? echeance : undefined, montant: quoi === "payer" ? montant : undefined, repete: quoi ? repete : "", emetteur: court(e.deQui, 60), note: court(e.note, 300) }, true);

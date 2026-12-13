@@ -132,7 +132,7 @@ function IdeeEcho({ taches, travail, proprio, lautre, noms, now, refusees, onRef
     <section className="g idee" aria-label="Une idée d'Echo">
       <p><Sparkles size={15} strokeWidth={1.8} animated={false} aria-hidden="true" /> {idee.texte}</p>
       <div className="rangee">
-        <button className="bouton petit" onClick={() => deplacer(idee.tache, idee.vers)}>Oui</button>
+        <button className="bouton petit" onClick={() => deplacer(idee.tache, idee.vers)}>Déplacer</button>
         <button className="bouton-texte" onClick={() => onRefuser(idee.tache.id)}>Non</button>
       </div>
     </section>
@@ -187,13 +187,13 @@ function BlocGlissable({ t, children }: { t: Tache; children: React.ReactNode })
 }
 
 // Le bandeau du jour de travail, en haut de la vue Jour.
-// Pour l'autre (de = son prénom) : « Dany · Travail C6 », « Dany · Repos ».
+// Pour l'autre (de = son prénom) : « Dany, travail C6 », « Dany, repos ».
 // Le sien (onChanger) se touche : « Mon horaire a changé », puis le nouveau code.
 function BandeauTravail({ code, de, onChanger }: { code: Code; de?: string; onChanger?: (c: Code) => void }) {
   const [ouvert, setOuvert] = useState(false);
   const c = CODES[code];
   const quoi = c.travail ? (heuresDe(code) ? `Travail${c.court ? " " + c.court : ""}` : c.libelle) : c.libelle;
-  const dedans = <><b>{de ? `${de} · ${quoi}` : quoi}</b>{c.travail && heuresDe(code) && <span>{heuresDe(code)}</span>}</>;
+  const dedans = <><b>{de ? `${de}, ${quoi.charAt(0).toLowerCase()}${quoi.slice(1)}` : quoi}</b>{c.travail && heuresDe(code) && <span>{heuresDe(code)}</span>}</>;
   const classe = `bandeau-travail code-${code.toLowerCase()}${de ? " de-lautre" : ""}`;
   if (!onChanger) return <div className={classe}>{dedans}</div>;
   return (
@@ -226,7 +226,7 @@ function VueJour({ taches, jour, today, now, noms, ouvrir, travail, travailIclou
     <li key={t.id}>
       <button className={`bloc-p ${classeQui(t)}${t.fait ? " fait" : ""}${t.evt ? " evt" : ""}`} onClick={() => ouvrir(t)}>
         <b>{t.titre}</b>
-        <small>{[t.evt ? (t.heure ? (t.fin ? `Jusqu'à ${heureFr(t.fin)}` : "") : "Toute la journée") : "", t.jour < today ? (t.jour === auJour(-1, now) ? "D'hier" : "En retard") : "", t.qui === "nous" ? "À deux" : `Pour ${nomDe(noms, t.qui)}`, t.etapes?.length ? `${t.etapes.filter((e) => e.fait).length}/${t.etapes.length} étapes` : ""].filter(Boolean).join(" · ")}</small>
+        <small>{[t.evt ? (t.heure ? (t.fin ? `Jusqu'à ${heureFr(t.fin)}` : "") : "Toute la journée") : "", t.jour < today ? (t.jour === auJour(-1, now) ? "D'hier" : "En retard") : "", t.qui === "nous" ? "À deux" : `Pour ${nomDe(noms, t.qui)}`, t.etapes?.length ? `${t.etapes.filter((e) => e.fait).length}/${t.etapes.length} étapes` : ""].filter(Boolean).join(", ").replace(/, (\p{Lu})/gu, (_, c: string) => `, ${c.toLowerCase()}`)}</small>
       </button>
     </li>
   );
@@ -290,7 +290,7 @@ function VueSemaine({ travail, travailAutre, nomAutre, taches, jours, today, now
                 <span className="jr-date"><span>{j === today ? "Auj." : court(j)}</span><b>{numero(j)}</b><span className="vh">, {libelleJour(j, now)}{liste.length > montres.length ? `, ${liste.length} choses` : ""}.</span></span>
                 <span className="jr-corps">
                   {travail.get(j) && <span className={`jr-travail code-${travail.get(j)!.toLowerCase()}`}>{phraseDe(travail.get(j)!)}</span>}
-                  {travailAutre.get(j) && <span className={`jr-travail de-lautre code-${travailAutre.get(j)!.toLowerCase()}`}>{nomAutre} · {phraseDe(travailAutre.get(j)!)}</span>}
+                  {travailAutre.get(j) && <span className={`jr-travail de-lautre code-${travailAutre.get(j)!.toLowerCase()}`}>{nomAutre}, {phraseDe(travailAutre.get(j)!).replace(/^./, (c) => c.toLowerCase())}</span>}
                   {liste.length ? (
                     <>
                       <span className="jr-charge">

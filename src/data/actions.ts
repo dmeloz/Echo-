@@ -42,7 +42,7 @@ export async function ajouter(d: Brouillon, photos: Blob[] = []) {
     await db.taches.add(t);
     await db.photos.bulkAdd(photos.map((blob, i) => ({ id: nouvelId() + i, tacheId: t.id, blob, cree: Date.now() + i })));
   });
-  const quand = t.jour === auJour() ? "" : ` · ${libelleJour(t.jour).toLowerCase()}`;
+  const quand = t.jour === auJour() ? "" : `, ${libelleJour(t.jour).toLowerCase()}`;
   toast(`Ajouté${quand}`, { action: { label: "Annuler", onClick: () => retirer(t.id) } });
 }
 
@@ -81,7 +81,7 @@ export async function cocher(tache: Tache) {
 // Cocher une tâche, sans message (aussi utilisé par Echo). null : rien à faire (déjà cochée, ou effacée).
 // dejaCochee : la personne voyait la tâche cochée ; un deuxième toucher la décoche.
 export async function marquerFait(id: string, dejaCochee = false): Promise<{ message: string } | null> {
-  let message = "Fait !";
+  let message = "C'est fait.";
   let deja = false;
   await db.transaction("rw", db.taches, db.reglages, async () => {
     // On relit la tâche : deux touchers rapides ne doivent pas la cocher (ou la répéter) deux fois.

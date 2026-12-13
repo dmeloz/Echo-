@@ -23,7 +23,7 @@ const sous = (p: Papier, now: Date, avecDossier = false) => [
   p.fait ? QUOIS.find((q) => q.id === p.quoi)?.fait : aFairePapier(p) ? QUOIS.find((q) => q.id === p.quoi)?.nom.toLowerCase() : "",
   !p.quoi ? p.emetteur : "",
   avecDossier ? nomDossier(p.dossier) : "",
-].filter(Boolean).join(" · ").replace(/^./, (c) => c.toUpperCase());
+].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase());
 
 function Champ({ nom, valeur, onChange, ...reste }: { nom: string; valeur: string; onChange: (v: string) => void; maxLength?: number; inputMode?: "decimal"; placeholder?: string }) {
   const [v, setV] = useState(valeur);

@@ -44,7 +44,7 @@ function LigneDepense({ d, cats, noms, proprio, sansCat, onOuvrir }: { d: Depens
   const qui = d.qui === "commun" ? "compte commun" : `payé par ${d.qui === proprio ? "toi" : noms[d.qui]}${d.rembourse ? ", rendu" : ""}`;
   return (
     <li><button type="button" className="stock-ligne" onClick={() => { vibrer(4); onOuvrir(d); }}>
-      <b>{d.quoi || cats.get(d.cat) || "Dépense"}<small>{[jourLong(d.jour), estTicket(d) ? "ticket de caisse" : sansCat ? "" : cats.get(d.cat) ?? d.cat, qui].filter(Boolean).join(" · ")}</small></b>
+      <b>{d.quoi || cats.get(d.cat) || "Dépense"}<small>{[jourLong(d.jour), estTicket(d) ? "ticket de caisse" : sansCat ? "" : cats.get(d.cat) ?? d.cat, qui].filter(Boolean).join(", ")}</small></b>
       <span className="compte">{chf(d.c)}</span>
     </button></li>
   );
@@ -63,7 +63,7 @@ function CarteEnveloppe({ e, nom, enCours, restants, vite, onOuvrir }: { e: Enve
       {!e.sansBudget && <div className="barre" aria-hidden="true"><i style={{ width: `${part(e.depense, e.budget)}%` }} className={e.reste < 0 ? "depasse" : ""} /></div>}
       {/* Echo prévient avant le dépassement : la fin de mois prévue, si le rythme continue. */}
       {vite != null && <small className="budget-rythme">À ce rythme, environ {chf(vite)} à la fin du mois</small>}
-      <small>{e.sansBudget ? "Pas de budget pour cette catégorie" : `${chf(e.depense)} sur ${chf(e.budget)}${pj !== null ? ` · environ ${chf(pj)} par jour pendant ${restants} jours` : ""}`}</small>
+      <small>{e.sansBudget ? "Pas de budget pour cette catégorie" : `${chf(e.depense)} sur ${chf(e.budget)}${pj !== null ? `, environ ${chf(pj)} par jour pendant ${restants} jours` : ""}`}</small>
     </>
   );
   return onOuvrir ? <button type="button" className="g budget-enveloppe" onClick={() => { vibrer(4); onOuvrir(); }}>{corps}</button> : <section className="g budget-enveloppe">{corps}</section>;
@@ -111,20 +111,25 @@ function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, ap
   const cloture = useMemo(() => anneeFinie ? clotureAnnee(postes, depenses, anneeFinie, today, categories) : null, [anneeFinie, postes, depenses, today, categories]);
   // La phrase qui compte, en haut : ce qu'on peut encore dépenser par jour (mois en cours seulement).
   const jours = enCours ? parJourDuMois(postes, depenses, mois, today, categories) : null;
+  // Un seul bandeau à la fois (« une seule chose forte par écran ») : les montants à remplir d'abord, sans eux rien n'est juste ;
+  // puis la clôture de l'année, puis le mois suivant. Les autres attendent leur tour.
+  // Un seul bandeau à la fois (V2, UN2). Ceux qui n'ont qu'un temps (la clôture en janvier, démarrer le mois en fin de mois)
+  // passent avant les montants à remplir, qui attendent : sinon une ligne restée à 0 les cacherait pour de bon.
+  const bandeau = cloture ? "cloture" : demarrer ? "demarrer" : vides > 0 ? "vides" : null;
   return (
     <>
       {jours && (
         <p className="phrase">
           {/* La date suit la dernière ligne « par jour » (jamais une ligne dépassée). */}
-          {jours.lignes.map((l, i) => <span key={l.cat}>{i > 0 && " · "}<b>{nomEnveloppe({ cat: l.cat, nom: l.nom, budget: 1, depense: 0, reste: 0 }, cats)}</b> : {l.c !== null ? `${chf(l.c)} par jour${i === jours.lignes.findLastIndex((x) => x.c !== null) ? ` jusqu'au ${jourLong(jours.au)}` : ""}` : l.reste < 0 ? `dépassé de ${chf(-l.reste)}` : l.reste > 0 ? `reste ${chf(l.reste)}` : "plus rien"}</span>)}
+          {jours.lignes.map((l, i) => <span key={l.cat}>{i > 0 && ", "}<b>{nomEnveloppe({ cat: l.cat, nom: l.nom, budget: 1, depense: 0, reste: 0 }, cats)}</b> : {l.c !== null ? `${chf(l.c)} par jour${i === jours.lignes.findLastIndex((x) => x.c !== null) ? ` jusqu'au ${jourLong(jours.au)}` : ""}` : l.reste < 0 ? `dépassé de ${chf(-l.reste)}` : l.reste > 0 ? `reste ${chf(l.reste)}` : "plus rien"}</span>)}
         </p>
       )}
-      {cloture && (
+      {bandeau === "cloture" && cloture && (
         <button type="button" className="budget-a-remplir" onClick={() => { vibrer(4); onCloture(cloture.annee); }}>
-          <b>{mois.slice(0, 4)} commence · Clôture {cloture.annee}</b><span>Ce que l'année a donné : dépensé, mis de côté, les enveloppes.</span>
+          <b>{mois.slice(0, 4)} commence : clôture {cloture.annee}</b><span>Ce que l'année a donné : dépensé, mis de côté, les enveloppes.</span>
         </button>
       )}
-      {demarrer && (
+      {bandeau === "demarrer" && (
         <button type="button" className="budget-a-remplir" onClick={() => { vibrer(4); onDebut(suivant); }}>
           <b>Le salaire est arrivé ?</b><span>Démarrer {nomMois(suivant).toLowerCase()} aujourd'hui : {nomMois(mois).toLowerCase()} finira hier.</span>
         </button>
@@ -144,7 +149,7 @@ function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, ap
           ))}</ul>
         </section>
       )}
-      {vides > 0 && (
+      {bandeau === "vides" && (
         <button type="button" className="budget-a-remplir" onClick={() => onPartie("charges")}>
           <b>{vides > 1 ? `${vides} montants à remplir` : "1 montant à remplir"}</b><span>Touche les lignes à zéro pour mettre vos vrais chiffres.</span>
         </button>
@@ -153,16 +158,22 @@ function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, ap
         {([proprio, l_autre] as const).map((q) => (
           <button key={q} type="button" className={`g budget-reste ${q}`} onClick={() => onChacun(q)}>
             <span className="lab">{q === proprio ? "Il te reste" : `Il reste à ${noms[q]}`}</span>
-            <Chf c={b.reste[q]} grand />
-            <small>sur {chf(b.revenu[q])} · {chf(b.virement[q])} versés au commun</small>
+            {/* Sans salaire noté, « 0 » se lirait comme un vrai chiffre : la carte dit ce qui manque. */}
+            {b.revenu[q] > 0 ? <>
+              <Chf c={b.reste[q]} grand />
+              <small>sur {chf(b.revenu[q])}, dont {chf(b.virement[q])} versés au commun</small>
+            </> : <>
+              <span className="budget-chiffre grand a-remplir">À remplir</span>
+              <small>{q === proprio ? "Touche pour mettre ton salaire" : `Le salaire de ${noms[q]} n'est pas noté`}</small>
+            </>}
           </button>
         ))}
       </div>
 
       <section className="g budget-commun">
-        <span className="lab">Le commun · il reste</span>
-        <Chf c={b.resteCommun} grand />
-        <button type="button" className="bouton-texte gauche budget-lien" onClick={() => onPartie("charges")}>{chf(b.entree)} versés au compte commun, {chf(b.foyer)} de charges</button>
+        <span className="lab">Il reste au commun</span>
+        {b.entree > 0 || b.foyer > 0 ? <Chf c={b.resteCommun} grand /> : <span className="budget-chiffre grand a-remplir">À remplir</span>}
+        <button type="button" className="bouton-texte gauche budget-lien" onClick={() => onPartie("charges")}>{b.entree > 0 || b.foyer > 0 ? `${chf(b.entree)} versés au compte commun, ${chf(b.foyer)} de charges` : "Mettre les virements et les charges"}</button>
         {b.resteCommun > 0 && (
           <>
             {/* Une barre à 100 % en deux parts : la légende juste dessous redit chaque part en mots, en % et en francs (c'est elle que VoiceOver lit) ;
@@ -190,7 +201,7 @@ function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, ap
             <li key={l.id} className={facture === l.id ? "ouvert" : ""}><div className="corvee">
               <button type="button" className="coche" aria-label={`${l.titre} : c'est payé`} onClick={() => { vibrer(12); payer(l); }} />
               <button type="button" className="stock-ligne" aria-expanded={facture === l.id} onClick={() => setFacture(facture === l.id ? null : l.id)}>
-                <b>{l.titre}<small>{[l.emetteur, `pour le ${jourLong(l.echeance)}`, l.compte ? NOM_COMPTE[l.compte] ?? (l.compte === proprio ? "par toi" : `par ${noms[l.compte as Personne]}`) : ""].filter(Boolean).join(" · ")}</small></b>
+                <b>{l.titre}<small>{[l.emetteur, `pour le ${jourLong(l.echeance)}`, l.compte ? NOM_COMPTE[l.compte] ?? (l.compte === proprio ? "par toi" : `par ${noms[l.compte as Personne]}`) : ""].filter(Boolean).join(", ")}</small></b>
                 <span className={`compte${l.echeance < today ? " attend" : ""}`}>{chf(l.c)}</span>
               </button>
             </div>
@@ -356,7 +367,7 @@ function PointDuMois({ postes, mois, noms, proprio, depenses, categories, apayer
 
       <section className="g liste-stock budget-liste"><span className="lab">Les factures</span>
         <ul>
-          <li><div className="stock-ligne"><b>Encore à payer{p.aPayer.retard > 0 && <small>{p.aPayer.retard > 1 ? `${p.aPayer.retard} en retard` : "1 en retard"}</small>}</b><span className={`compte${p.aPayer.retard ? " attend" : ""}`}>{p.aPayer.nombre ? `${p.aPayer.nombre} · ${chf(p.aPayer.c)}` : "rien"}</span></div></li>
+          <li><div className="stock-ligne"><b>Encore à payer{p.aPayer.retard > 0 && <small>{p.aPayer.retard > 1 ? `${p.aPayer.retard} en retard` : "1 en retard"}</small>}</b><span className={`compte${p.aPayer.retard ? " attend" : ""}`}>{p.aPayer.nombre ? `${p.aPayer.nombre}, ${chf(p.aPayer.c)}` : "rien"}</span></div></li>
           <li><div className="stock-ligne"><b>Payées ce mois</b><span className="compte">{p.payees}</span></div></li>
         </ul>
       </section>
@@ -502,7 +513,7 @@ function Charges({ postes, b, mois, noms, proprio, ouvrir, onChacun, onNouveau, 
           <button key={q} type="button" className={`g budget-reste ${q}`} onClick={() => onChacun(q)}>
             <span className="lab">{q === proprio ? "Toi" : noms[q]}</span>
             <Chf c={b.perso[q]} />
-            <small>de charges perso · voir le détail</small>
+            <small>de charges perso, voir le détail</small>
           </button>
         ))}
       </div>
@@ -531,7 +542,7 @@ function Chacun({ postes, b, mois, noms, proprio, ouvrir, qui, onRetour, onNouve
         {!siens.some((p) => p.sorte === "revenu" && estTreizieme(p)) && <button type="button" className="bouton-texte gauche" onClick={onTreizieme}>{qui === proprio ? "Ton" : "Son"} demi 13e salaire est arrivé</button>}
         <button type="button" className="bouton-texte gauche" onClick={() => onNouveau({ sorte: "revenu", qui, une: true })}>Ajouter une autre entrée ce mois-ci (extra…)</button>
       </section>
-      <section className="g liste-stock budget-liste"><span className="lab">{qui === proprio ? "Tes" : "Ses"} charges perso · {chf(b.perso[qui])}</span>
+      <section className="g liste-stock budget-liste"><span className="lab">{qui === proprio ? "Tes" : "Ses"} charges perso : {chf(b.perso[qui])}</span>
         <ul>{siens.filter((p) => p.sorte === "perso").sort((x, y) => (parMois(y, mois) ?? 0) - (parMois(x, mois) ?? 0)).map((p) => ligne(p, "− "))}</ul>
         <button type="button" className="bouton-texte gauche" onClick={() => onNouveau({ sorte: "perso", qui })}>Ajouter une charge perso</button>
       </section>
@@ -578,7 +589,7 @@ function Comptes({ postes, mois, ouvrir, soldes, depenses, apayer, today, onSold
     return (
       <section className="g budget-compte">
         <div className="budget-tete"><b>{nom}</b>{e ? <span className="budget-estime"><small>environ</small> <Chf c={e.c} /></span> : <span className="budget-vide">Pas encore noté</span>}</div>
-        {s && <small>Noté {chf(s.c)} le {jourLong(s.jour)}{ecart !== 0 ? ` · ${ecart > 0 ? "+" : "−"} ${chf(Math.abs(ecart))} depuis, d'après ce qui est noté dans Budget` : ""}</small>}
+        {s && <small>Noté {chf(s.c)} le {jourLong(s.jour)}{ecart !== 0 ? `, ${ecart > 0 ? "+" : "−"} ${chf(Math.abs(ecart))} depuis, d'après ce qui est noté dans Budget` : ""}</small>}
         {/* Seulement les lignes du compte facture (un groupe sur les deux comptes n'y montre que sa part facture). */}
         {compte === "facture" && duFacture.length > 0 && <div className="budget-puces">{duFacture.map((x) => {
           // Une seule ligne facture (même dans un groupe) : elle s'ouvre directement. Un groupe sur les deux comptes dit que c'est sa part facture.
@@ -600,7 +611,7 @@ function Comptes({ postes, mois, ouvrir, soldes, depenses, apayer, today, onSold
         const an = lignes.reduce((s, p) => s + (valeurDe(p, mois) ?? 0), 0), parM = lignes.reduce((s, p) => s + (parMois(p, mois) ?? 0), 0);
         return (
           <section className="g liste-stock budget-liste" key={g || "seuls"}>
-            <div className="budget-tete colonne"><b>{g ? `Provision ${g.toLowerCase()}` : "Payé une fois par an"}</b><small>{chf(parM)} mis de côté par mois · {chf(an)} par an</small></div>
+            <div className="budget-tete colonne"><b>{g ? `Provision ${g.toLowerCase()}` : "Payé une fois par an"}</b><small>{chf(parM)} mis de côté par mois, {chf(an)} par an</small></div>
             <ul>{lignes.map((p) => (
               <li key={p.id}><button type="button" className="stock-ligne" onClick={() => ouvrir(p.id)}>
                 <b>{p.nom}<small className={p.note ? "note" : ""}>{p.note || (p.echeance ? `Tombe le ${jourLong(`${mois.slice(0, 4)}-${p.echeance}`)}` : "Date à noter")}</small></b>
@@ -702,7 +713,7 @@ export function PageBudget({ noms, proprio, now }: ContexteModule) {
         <button type="button" aria-label="Mois d'avant" data-va="avant" onClick={() => { vibrer(4); setDecalage(decalage - 1); }}><ChevronLeft size={18} strokeWidth={2.4} animated={false} /></button>
         {/* Le nom lu reprend ce qu'on voit, puis l'action (Contrôle vocal, WCAG 2.5.3). */}
         <button type="button" className="budget-mois-titre" onClick={() => { vibrer(4); setDebut(mois); }}>
-          <b>{nomMois(mois)}{mois.endsWith("-01") ? ` ${mois.slice(0, 4)}` : ""}</b><small>{periode(mois)}{debutDuMois(mois).change ? " · début choisi" : ""}</small><span className="vh"> : changer le premier jour</span>
+          <b>{nomMois(mois)}{mois.endsWith("-01") ? ` ${mois.slice(0, 4)}` : ""}</b><small>{periode(mois)}{debutDuMois(mois).change ? ", début choisi" : ""}</small><span className="vh"> : changer le premier jour</span>
         </button>
         <button type="button" aria-label="Mois suivant" data-va="apres" disabled={decalage >= 1} onClick={() => { vibrer(4); setDecalage(decalage + 1); }}><ChevronRight size={18} strokeWidth={2.4} animated={false} /></button>
         {decalage !== 0 && <button type="button" className="bouton-texte" onClick={() => setDecalage(0)}>Revenir à ce mois</button>}
