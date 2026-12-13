@@ -10,13 +10,17 @@ import { marquerGuide, poserReglage, useMaintenant, useNoms, useProfil, useRegla
 import { CodeInvitation } from "../components/Connexion";
 import { SectionIcloud } from "../components/Icloud";
 import { SectionTrajets } from "../components/Trajets";
+import { EtatEcho } from "../components/EtatEcho";
+import { changements, useEnAttente } from "../sync/file";
+import { partagerFichiers } from "../lib/partage";
+import { fichiersBudget } from "../modules/budget/export";
 import { annulables, annulerDuJournal } from "../lib/echo/retour";
 import { NOUVEAUTES } from "../lib/echo/nouveautes";
 import { estConnecte, inviter, type Foyer, type Membre } from "../sync/moteur";
 import { MODULES, basculerModule, useModulesActifs } from "../modules/registre";
 import { exporter, importer, preparerSauvegarde } from "../data/sauvegarde";
-import { RAPPELS_DEFAUT, SOIR_DEFAUT, jourRepas, reglerRappels, soirDe, suivreRepas, type Rappels } from "../data/rappels";
-import { VERSION, mettreAJour, useMiseAJour } from "../data/miseAJour";
+import { COUPES, RAPPELS_DEFAUT, SOIR_DEFAUT, envoyerTest, jourRepas, reglerRappels, soirDe, suivreRepas, type Rappels } from "../data/rappels";
+import { VERSION, mettreAJour, pendant, useMiseAJour } from "../data/miseAJour";
 import type { Manque } from "../lib/echo/outils";
 import { oublier, retenir, type Refus } from "../lib/echo/memoire";
 import { MAX_SOUVENIR, MAX_SOUVENIRS } from "../../supabase/functions/_shared/echo-outils";
@@ -115,6 +119,7 @@ function Sommaire({ taches, noms, masques, proprio, onOuvrir }: { taches: Tache[
   const lautre = noms[proprio === "moi" ? "elle" : "moi"];
   const affiches = MODULES.filter((m) => !masques.includes(m.id)).length;
   const nb = taches.length;
+  const attente = useEnAttente();
 
   const lignes: Array<{ id: Theme; Icone: typeof Users; etat: string }> = [
     { id: "foyer", Icone: Users, etat: !foyer ? "Seulement sur ce téléphone" : membres.length > 1 ? membres.map((m) => m.prenom).join(" et ") : `Invite ${lautre}` },
@@ -122,7 +127,7 @@ function Sommaire({ taches, noms, masques, proprio, onOuvrir }: { taches: Tache[
     { id: "notifications", Icone: Bell, etat: !foyer || !r.actif ? "Éteintes sur ce téléphone" : r.matin ? `Allumées · résumé à ${r.matin.replace(":", " h ")}` : "Allumées" },
     { id: "agenda", Icone: Calendar, etat: icloud ? "Relié à iCloud" : "iCloud pas relié" },
     { id: "modules", Icone: LayoutGrid, etat: `${affiches} affiché${affiches > 1 ? "s" : ""} sur ${MODULES.length}` },
-    { id: "app", Icone: HardDrive, etat: `${nb} tâche${nb > 1 ? "s" : ""} · sauvegarde, guide, version` },
+    { id: "app", Icone: HardDrive, etat: foyer && attente ? changements(attente) : `${nb} tâche${nb > 1 ? "s" : ""} · état, sauvegarde, version` },
   ];
   return (
     <>
@@ -237,17 +242,30 @@ function SectionApp({ taches, onGuide, toi }: { taches: Tache[]; onGuide: () => 
   useEffect(() => { preparerSauvegarde().catch(() => {}); }, []); // les photos des papiers de l'autre, avant « Faire une sauvegarde »
   const nb = taches.length;
   const relie = !!useReglage<Foyer | null>("foyer", null);
+  const budget = useModulesActifs().actifs.some((m) => m.id === "budget");
+  // Le Budget en deux fichiers CSV, préparés d'avance (et refaits à chaque changement du budget) :
+  // l'iPhone n'ouvre la feuille de partage que si elle suit le toucher, sans lecture de la base entre les deux.
+  const csv = useLiveQuery(() => (budget ? fichiersBudget().catch(() => null) : null), [budget]);
+  const exporterBudget = () => {
+    if (!csv) { toast("L'export se prépare encore. Réessaie dans un instant."); return; }
+    partagerFichiers(csv, "Budget Echo").then((parti) => { if (parti) confirmer("Budget exporté"); }).catch(() => toast("L'export n'a pas abouti. Réessaie.", { duration: 7000 }));
+  };
   return (
     <>
+      <EtatEcho />
       <section className="g reglages">
         <span className="lab">Tes données</span>
         <p>{nb} tâche{nb > 1 ? "s" : ""} enregistrée{nb > 1 ? "s" : ""} sur cet appareil.{relie ? " Tâches et horaires sont aussi gardés dans votre foyer ; les photos des tâches restent sur ce téléphone, celles des papiers vont aussi dans le foyer." : " Rien n'est envoyé ailleurs tant que le téléphone n'est pas relié au foyer."} Une sauvegarde de temps en temps ne fait pas de mal.</p>
         <div className="rangee">
           <button className="bouton" onClick={() => exporter().catch((err) => toast(echecEcriture(err).replace("Pas enregistré", "La sauvegarde n'a pas pu être préparée"), { duration: 7000 }))}>Faire une sauvegarde</button>
           <label className="bouton second">Récupérer une sauvegarde
-            <input type="file" accept="application/json,.json" className="vh" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importer(f).catch(() => toast("La sauvegarde n'a pas pu être lue. Rien n'a changé.", { duration: 7000 })); }} /></label>
+            <input type="file" accept="application/json,.json" className="vh" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) pendant(() => importer(f)).catch(() => toast("La sauvegarde n'a pas pu être lue. Rien n'a changé.", { duration: 7000 })); }} /></label>
         </div>
         <p className="aide-champ">La sauvegarde est un fichier qui garde tout : tâches, horaires, Cuisine, Maison, Budget et photos. Sur iPhone, choisis « Enregistrer dans Fichiers » pour la garder. La récupérer ajoute ce qui manque{relie ? " chez vous deux" : " sur ce téléphone"}, même ce qui a été effacé depuis, sans rien remplacer (seule une ligne du Budget encore vide prend le montant du fichier).</p>
+        {budget && <>
+          <div className="rangee"><button className="bouton second" onClick={exporterBudget}>Exporter le budget en tableur</button></div>
+          <p className="aide-champ">Deux fichiers CSV à ouvrir dans Numbers ou Excel : les dépenses, et les postes avec ce qu'ils pèsent ce mois-ci. Une copie à lire, pas une sauvegarde.</p>
+        </>}
         <div className="rangee">
           {taches.some((t) => t.ex)
             ? <button className="bouton second" disabled={occupe} onClick={() => { setOccupe(true); quandFait(effacerExemples(), "Exemples effacés", "Pas effacé. Réessaie.").finally(() => setOccupe(false)); }}>Effacer les exemples</button>
@@ -266,8 +284,7 @@ function SectionApp({ taches, onGuide, toi }: { taches: Tache[]; onGuide: () => 
       </section>
       <section className="g reglages">
         <span className="lab">Mises à jour</span>
-        <p>Echo cherche les nouvelles versions toute seule et affiche un bandeau en haut quand une est prête. Pour la prendre tout de suite, touche « Mettre à jour Echo » en haut des Réglages.</p>
-        <p className="version">Version installée : {VERSION}</p>
+        <p>Echo cherche les nouvelles versions tout seul et les installe quand tu quittes l'app, sauf si tu étais en train d'écrire. Pour en prendre une tout de suite, touche « Mettre à jour Echo » en haut des Réglages.</p>
       </section>
     </>
   );
@@ -314,6 +331,7 @@ export function SectionFoyer({ noms, proprio, onRelier }: { noms: Noms; proprio:
 const JOURS_REPAS: Array<[number | "non", string]> = [[0, "Dimanche"], [1, "Lundi"], [2, "Mardi"], [3, "Mercredi"], [4, "Jeudi"], [5, "Vendredi"], [6, "Samedi"], ["non", "Jamais"]];
 function SectionRappels({ relie }: { relie: boolean }) {
   const r = useReglage<Rappels>("rappels", RAPPELS_DEFAUT);
+  const coupes = useReglage<string | null>(COUPES, null);
   const cuisine = useModulesActifs().actifs.some((m) => m.id === "cuisine");
   const [occupe, setOccupe] = useState(false);
   const regler = async (x: Partial<Rappels>) => {
@@ -321,6 +339,12 @@ function SectionRappels({ relie }: { relie: boolean }) {
     setOccupe(true);
     try { await reglerRappels({ ...r, ...x }); if (x.actif) confirmer("Rappels allumés sur ce téléphone"); }
     catch (e) { toast(e instanceof Error ? e.message : "Ça n'a pas marché. Réessaie.", { duration: 7000 }); }
+    setOccupe(false);
+  };
+  const tester = async () => {
+    if (occupe) return;
+    setOccupe(true);
+    toast(await envoyerTest().catch(() => "Le serveur d'Echo n'a pas pu l'envoyer. Réessaie dans un moment."), { duration: 7000 });
     setOccupe(false);
   };
   return (
@@ -331,6 +355,13 @@ function SectionRappels({ relie }: { relie: boolean }) {
           <span><b>Notifications sur ce téléphone</b><small>Echo te prévient même quand l'app est fermée. Pour tes tâches et celles à faire à deux.</small></span>
           <input type="checkbox" role="switch" className="interrupteur" checked={r.actif} disabled={occupe} onChange={() => regler({ actif: !r.actif })} />
         </label>
+        {r.actif && coupes === "coupees" && (
+          <div className="rangee">
+            <p className="aide-champ">L'iPhone a coupé les notifications d'Echo.</p>
+            <button type="button" className="bouton" disabled={occupe} onClick={() => regler({ actif: true })}>Rallumer sur ce téléphone</button>
+          </div>
+        )}
+        {r.actif && coupes === "refusees" && <p className="aide-champ">Les notifications sont refusées pour Echo : dans les Réglages de l'iPhone, Notifications, Echo, autorise-les.</p>}
         {r.actif && <>
           <label className="module-ligne">
             <span><b>À l'heure d'une tâche</b><small>Pour les tâches qui ont une heure.</small></span>
@@ -365,6 +396,8 @@ function SectionRappels({ relie }: { relie: boolean }) {
             </label>
           )}
         </>}
+        {r.actif && !coupes && <div className="rangee"><button type="button" className="bouton second" disabled={occupe} onClick={tester}>Envoyer une notification test</button></div>}
+        {r.actif && <p className="aide-champ">Matin calme : le lendemain d'un travail fini à 22 h ou plus tard (Mes horaires), rien ne sonne avant 8 h, ou une heure avant ton travail s'il commence plus tôt. Ce qui tombait avant arrive à ce moment-là.</p>}
         <p className="aide-champ">Sur iPhone, les notifications marchent quand Echo est ouvert depuis l'écran d'accueil.</p>
       </>}
     </section>
@@ -401,7 +434,7 @@ export function InterrupteursEcho({ autre: nomAutre }: { autre: string }) {
       <input type="checkbox" role="switch" className="interrupteur" checked={actif} onChange={() => poserReglage("assistantEcho", !actif)} />
     </label>
     <label className="module-ligne">
-      <span><b>Petites choses sans demander</b><small>Echo ajoute, déplace et coche tes choses tout seul, et tu peux l'annuler pendant 7 jours (Réglages, Echo, « Ce qu'Echo a fait »). Effacer, et toucher aux choses de l'autre, restent toujours demandés.</small></span>
+      <span><b>Petites choses sans demander</b><small>Echo ajoute, déplace et coche tes choses tout seul, et tu peux l'annuler pendant 7 jours (Réglages, Echo, « Ce qu'Echo a fait »). Effacer, l'argent (une dépense, une facture), les choses de l'autre et ce qui vient d'une photo restent toujours demandés.</small></span>
       <input type="checkbox" role="switch" className="interrupteur" checked={seul} disabled={!actif} onChange={() => poserReglage("echoSeul", !seul)} />
     </label>
     <label className="module-ligne">

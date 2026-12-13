@@ -1,7 +1,11 @@
 import { Download } from "pulsoicon-react";
 import { useEffect, useRef } from "react";
+import { toast } from "sonner";
 import { useRegisterSW } from "virtual:pwa-register/react";
-import { installer, majEtat, useMiseAJour } from "../data/miseAJour";
+import { auRepos, fichierChoisi, installer, majEtat, majFaiteSeule, noterMajSeule, useMiseAJour } from "../data/miseAJour";
+import { NOUVEAUTES } from "../lib/echo/nouveautes";
+
+let lancee = false; // une seule installation par page : la page se recharge juste après
 
 // Le bandeau en haut de l'écran : « Nouvelle version d'Echo » avec le bouton Mettre à jour.
 export function MiseAJour() {
@@ -19,6 +23,29 @@ export function MiseAJour() {
   const installerMaj = useRef(updateServiceWorker);
   useEffect(() => { installerMaj.current = updateServiceWorker; });
   useEffect(() => { majEtat({ disponible: aMettreAJour, installer: () => installerMaj.current(true) }); }, [aMettreAJour]);
+  // Une version attend : elle s'installe quand on quitte Echo, s'il est au repos. Au retour, l'app est déjà la nouvelle
+  // (sur iPhone, une app de l'écran d'accueil peut rester ouverte en arrière-plan des jours entiers sans jamais se recharger).
+  useEffect(() => {
+    if (!aMettreAJour) return;
+    const quitter = () => {
+      if (!document.hidden || lancee || !auRepos()) return;
+      lancee = true;
+      noterMajSeule();
+      installerMaj.current(true).catch(() => { lancee = false; });
+    };
+    document.addEventListener("visibilitychange", quitter);
+    return () => document.removeEventListener("visibilitychange", quitter);
+  }, [aMettreAJour]);
+  // Choisir un fichier ou prendre une photo fait quitter Echo un moment : pas d'installation pendant ce temps-là.
+  useEffect(() => {
+    const choix = (e: Event) => { if ((e.target as Element | null)?.matches?.("input[type=file]")) fichierChoisi(); };
+    addEventListener("click", choix, true);
+    return () => removeEventListener("click", choix, true);
+  }, []);
+  // Juste après une installation faite seule : on le dit une fois, avec la dernière nouveauté.
+  useEffect(() => {
+    if (majFaiteSeule()) toast("Echo s'est mis à jour", { description: NOUVEAUTES[0] ? `Nouveau : ${NOUVEAUTES[0].titre}. Le détail est dans Réglages, Echo.` : undefined, duration: 7000 });
+  }, []);
 
   const { disponible, enCours } = useMiseAJour();
   if (!disponible) return null;

@@ -2,10 +2,16 @@
 // d.ouvrir (« cuisine/semaine ») : l'endroit d'Echo où mène le rappel, toujours « module/partie » en lettres
 // (la même forme que dans src/lib/ouverture.ts).
 const endroit = (x) => (typeof x === "string" && /^[a-z]{1,20}\/[a-z]{1,20}$/.test(x) ? x : "");
+// Le message arrive au format « déclaratif » (notification : title, body, navigate), que l'iPhone récent affiche sans passer
+// par ici, avec les anciens champs (titre, texte, tag, ouvrir) en plus : ce code ne sert qu'aux téléphones plus anciens.
+const depuisAdresse = (url) => { try { return endroit(new URL(url).hash.slice(1)); } catch { return ""; } };
 self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data.json(); } catch { /* message vide */ }
-  e.waitUntil(self.registration.showNotification(d.titre || "Echo", { body: d.texte || "", tag: d.tag, icon: "icon-192.png", badge: "icon-192.png", data: { ouvrir: endroit(d.ouvrir) } }));
+  const n = d && typeof d.notification === "object" && d.notification ? d.notification : {};
+  const titre = d.titre || n.title || "Echo", texte = d.texte || n.body || "", tag = d.tag || n.tag;
+  const ouvrir = endroit(d.ouvrir) || depuisAdresse(n.navigate);
+  e.waitUntil(self.registration.showNotification(titre, { body: texte, tag, icon: "icon-192.png", badge: "icon-192.png", data: { ouvrir } }));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();

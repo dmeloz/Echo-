@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { aEnvoyer, chezLui, repasDu, type Abonne, type PapierLu, type TacheLue } from "./quoi";
+import { BORNES_TRAVAIL, aEnvoyer, chezLui, finDuCalme, messagePush, repasDu, type Abonne, type PapierLu, type TacheLue } from "./quoi";
+import { CODES } from "../../../src/lib/horaires";
 
 const a: Abonne = { id: "tel1", place: "moi", fuseau: "Europe/Zurich", aLHeure: true, matin: "07:30" };
 const t = (x: Partial<TacheLue>): TacheLue => ({ id: "a", titre: "Vétérinaire", jour: "2026-11-27", heure: "", qui: "moi", fait: null, ...x });
@@ -152,3 +153,78 @@ describe("rappels : la règle anti-doublon suit celle de l'app", () => {
     expect(aEnvoyer({ ...a, place: "elle" }, l, samedi, [], [], { poses: [], fixes: ["elle"] })).toHaveLength(0);
   });
 });
+
+describe("rappels : le message envoyé au téléphone", () => {
+  it("au format que l'iPhone affiche seul, avec l'adresse à ouvrir, et les anciens champs pour les vieux téléphones", () => {
+    const m = JSON.parse(messagePush({ titre: "On prévoit les repas ?", texte: "La semaine est vide.", tag: "repas", ouvrir: "cuisine/semaine" }, "https://exemple.test/Echo-/"));
+    expect(m.web_push).toBe(8030);
+    expect(m.notification).toEqual({ title: "On prévoit les repas ?", body: "La semaine est vide.", lang: "fr", tag: "repas", navigate: "https://exemple.test/Echo-/#cuisine/semaine" });
+    expect(m).toMatchObject({ titre: "On prévoit les repas ?", texte: "La semaine est vide.", tag: "repas", ouvrir: "cuisine/semaine" });
+  });
+  it("sans endroit (ou un endroit qui n'a pas la forme), ouvre l'accueil", () => {
+    for (const ouvrir of [undefined, "../ailleurs", "https://evil.example"]) {
+      const m = JSON.parse(messagePush({ titre: "Echo", texte: "", tag: "", ouvrir }, "https://exemple.test/Echo-/"));
+      expect(m.notification.navigate).toBe("https://exemple.test/Echo-/");
+      expect(m.notification.tag).toBeUndefined();
+      expect(m.ouvrir).toBeUndefined();
+    }
+  });
+});
+
+describe("rappels : respecter le sommeil (V2, AG4)", () => {
+  // Le 26 : coupé, fini à 22 h 30. Le 27 au matin : rien avant 8 h.
+  const tard = { poses: [{ qui: "moi", jour: "2026-11-26", code: "C1" }] };
+  const zh = (h: string) => new Date(`2026-11-27T${h}:00+01:00`);
+  it("les heures de travail recopiées restent celles de l'app", () => {
+    for (const [code, info] of Object.entries(CODES)) {
+      if (!info.travail) { expect(BORNES_TRAVAIL[code]).toBeUndefined(); continue; }
+      expect(BORNES_TRAVAIL[code]).toEqual([info.plages[0][0], info.plages[info.plages.length - 1][1]]);
+    }
+  });
+  it("calme jusqu'à 8 h après un soir tardif, ou une heure avant un travail qui commence plus tôt", () => {
+    expect(finDuCalme("moi", "2026-11-27", tard)).toBe(8 * 60);
+    expect(finDuCalme("moi", "2026-11-27", { poses: [...tard.poses, { qui: "moi", jour: "2026-11-27", code: "C5" }] })).toBe(7 * 60);
+    expect(finDuCalme("moi", "2026-11-27", { poses: [{ qui: "moi", jour: "2026-11-26", code: "C6" }] })).toBeNull();
+    expect(finDuCalme("elle", "2026-11-27", tard)).toBeNull();
+    expect(finDuCalme("moi", "2026-11-27")).toBeNull();
+  });
+  it("rien ne sonne pendant le calme ; à 8 h, ce qui tombait dedans sonne", () => {
+    const l = [t({ id: "1", titre: "Pain", heure: "07:00" }), t({ id: "2", titre: "Garage", heure: "09:00" })];
+    expect(aEnvoyer(a, l, zh("07:00"), [], [], tard)).toEqual([]);
+    expect(aEnvoyer(a, l, zh("07:30"), [], [], tard)).toEqual([]);
+    const a8h = aEnvoyer(a, l, zh("08:00"), [], [], tard);
+    expect(a8h.map((e) => e.tag)).toEqual(["tache-1", "matin"]);
+    expect(a8h[0].texte).toBe("Prévu à 7 h");
+    expect(aEnvoyer(a, l, zh("08:06"), [], [], tard)).toEqual([]);
+    expect(aEnvoyer(a, l, zh("09:00"), [], [], tard).map((e) => e.texte)).toEqual(["C'est l'heure : 9 h"]);
+  });
+  it("sans soir tardif, rien ne change", () => {
+    expect(aEnvoyer(a, [t({ heure: "07:00" })], zh("07:00"), [], [], { poses: [{ qui: "moi", jour: "2026-11-26", code: "C5" }] })).toHaveLength(1);
+  });
+});
+
+describe("rappels : plus de nouvelles d'un téléphone (V2, TE4)", () => {
+  const il = (h: number) => new Date(a7h30.getTime() - h * 3600_000).toISOString();
+  it("le dit une fois, à l'heure du matin, le jour où le silence passe 48 h", () => {
+    const r = aEnvoyer({ ...a, vu: il(50) }, [], a7h30);
+    expect(r).toEqual([{ cle: `v|tel1|${il(50)}`, titre: "Echo attend des nouvelles de ce téléphone", texte: "Pas de synchro depuis 2 jours. Ouvre Echo une fois pour tout remettre à jour.", tag: "nouvelles" }]);
+    expect(aEnvoyer({ ...a, vu: il(50) }, [], a18h00)).toEqual([]);
+  });
+  it("deux matins dans la fenêtre : la même clé, donc une seule notification", () => {
+    const vu = il(47.97);
+    const jour1 = aEnvoyer({ ...a, vu }, [], new Date(a7h30.getTime() + 3 * 60_000));
+    const jour2 = aEnvoyer({ ...a, vu }, [], new Date(a7h30.getTime() + 24 * 3600_000));
+    expect(jour1.map((e) => e.cle)).toEqual([`v|tel1|${vu}`]);
+    expect(jour2.map((e) => e.cle)).toEqual([`v|tel1|${vu}`]);
+  });
+  it("rien avant 48 h, rien après 72 h (une seule fois), rien si on ne sait pas", () => {
+    expect(aEnvoyer({ ...a, vu: il(30) }, [], a7h30)).toEqual([]);
+    expect(aEnvoyer({ ...a, vu: il(80) }, [], a7h30)).toEqual([]);
+    expect(aEnvoyer({ ...a, vu: null }, [], a7h30)).toEqual([]);
+    expect(aEnvoyer({ ...a, vu: "pas une date" }, [], a7h30)).toEqual([]);
+  });
+  it("sans résumé du matin, à 9 h", () => {
+    expect(aEnvoyer({ ...a, matin: null, vu: il(50) }, [], new Date("2026-11-27T08:00:00Z")).map((e) => e.tag)).toEqual(["nouvelles"]);
+  });
+});
+

@@ -1,6 +1,6 @@
 import { db } from "../../data/db";
 import { auJour, nouvelId, z } from "../dates";
-import { MAX_CONVERSATION, MAX_MESSAGES, MAX_PHRASE, MAX_RESULTAT, MAX_SITUATION, MAX_TOURS, photoDe, tailleConversation } from "../../../supabase/functions/_shared/echo-outils";
+import { MAX_CONVERSATION, MAX_MESSAGES, MAX_PHRASE, MAX_RESULTAT, MAX_SITUATION, MAX_TOURS, photoDe, phraseDe, tailleConversation } from "../../../supabase/functions/_shared/echo-outils";
 import { genreFinal, type Action, type ContexteEcho, type Executant } from "./outils";
 import { garderRetours, oublierRetours, suivre } from "./retour";
 import { lireMemoire, memoirePourEcho, type Souvenir } from "./memoire";
@@ -103,6 +103,8 @@ export async function lancerEcho(phrase: string, ctx: ContexteEcho, o: {
     const der = messages[messages.length - 1];
     messages[messages.length - 1] = { role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: o.photo } }, { type: "text", text: der.content as string }] };
   }
+  // Une photo avec cette phrase, ou plus haut dans la discussion (sa note y reste quand l'image est retirée).
+  const photoLue = !!o.photo || messages.some((m) => m.role === "user" && (phraseDe(m.content) ?? "").includes(NOTE_PHOTO));
   const outils = Object.keys(o.outils);
   const sit = situation(ctx, await lireMemoire());
   const aConfirmer: Action[] = [];
@@ -138,7 +140,9 @@ export async function lancerEcho(phrase: string, ctx: ContexteEcho, o: {
         const a = await ex.preparer(d.input, ctx);
         if (typeof a === "string") { resultats.push(res(a, true)); continue; }
         a.genre = genreFinal(a);
-        if (o.seul && a.genre === "petit" && o.noter) {
+        // Seul, Echo ne fait que des petites choses, et jamais dans une discussion où il a lu une photo : ce qu'on y lit
+        // est une donnée, pas un ordre (V2, AS4). Tout le reste attend le oui de la personne, quoi que dise la consigne ou la photo.
+        if (o.seul && !photoLue && a.genre === "petit" && o.noter) {
           const f = await o.noter(a, phrase, ctx);
           faites.push(f);
           resultats.push(res(`Fait : ${a.libelle}${a.details.length ? ` (${a.details.join(", ")})` : ""}.`));

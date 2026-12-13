@@ -1,5 +1,6 @@
 import { toast } from "sonner";
 import { confirmer } from "../lib/messages";
+import { partagerFichiers } from "../lib/partage";
 import type { Tache } from "../lib/types";
 import { nettoyerNoms, nettoyerTache } from "../lib/valider";
 import { NOMS_DEFAUT, db, type Photo } from "./db";
@@ -60,16 +61,8 @@ export async function exporter() {
     : confirmer(texte);
   const nom = `echo-sauvegarde-${f.exporteLe.slice(0, 10)}.json`;
   const fichier = new File([JSON.stringify(f)], nom, { type: "application/json" });
-  // Sur iPhone : la feuille de partage (Enregistrer dans Fichiers, AirDrop, Messages…).
-  if (navigator.canShare?.({ files: [fichier] })) {
-    try { await navigator.share({ files: [fichier], title: "Sauvegarde Echo" }); pret("Sauvegarde prête"); return; }
-    catch (e) { if ((e as Error).name === "AbortError") return; } // autre souci : on passe au téléchargement
-  }
-  const url = URL.createObjectURL(fichier);
-  const a = Object.assign(document.createElement("a"), { href: url, download: nom });
-  document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  pret("Sauvegarde téléchargée");
+  const parti = await partagerFichiers([fichier], "Sauvegarde Echo"); // sur iPhone : la feuille de partage
+  if (parti) pret(parti === "partage" ? "Sauvegarde prête" : "Sauvegarde téléchargée");
 }
 
 // Ce qui est remis depuis le fichier parmi les réglages (le reste est propre à chaque téléphone), chacun avec son nettoyage.

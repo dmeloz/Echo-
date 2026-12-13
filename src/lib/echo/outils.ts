@@ -194,7 +194,7 @@ export const OUTILS_BASE: Record<string, Executant> = {
   modifier_tache: { preparer: modifierTache },
   cocher_tache: { preparer: cocherTache },
   supprimer_tache: { preparer: supprimerTache },
-  // La mémoire : retenir et oublier sont proposés comme des petites choses (le journal les note, Annuler les défait).
+  // La mémoire : retenir est une petite chose ; oublier efface, il attend toujours un oui (le journal les note, Annuler les défait).
   retenir: {
     preparer: async (e, ctx) => {
       const t = texteSouvenir(typeof e.texte === "string" ? e.texte : "");
@@ -215,7 +215,7 @@ export const OUTILS_BASE: Record<string, Executant> = {
       const s = typeof e.id === "string" ? await db.echo_memoire.get(e.id) : undefined;
       if (!s) return "Ce souvenir n'existe pas (regarde les id de ta mémoire).";
       return {
-        outil: "oublier", genre: "petit", libelle: "Oublier", details: [s.texte],
+        outil: "oublier", genre: "gros", libelle: "Oublier", details: [s.texte],
         faire: async () => { await oublier(s.id); return () => db.echo_memoire.put(s); },
       };
     },

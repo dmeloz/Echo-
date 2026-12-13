@@ -4,6 +4,22 @@ export interface Nouveaute { jour: string; titre: string; points: string[] }
 
 export const NOUVEAUTES: Nouveaute[] = [
   {
+    jour: "2026-12-13", titre: "Echo plus calme",
+    points: [
+      "Le résumé du matin montre d'abord ta journée, puis le foyer, et se termine par « C'est tout pour aujourd'hui ».",
+      "Une dépense, une facture, un oubli ou ce qu'Echo lit sur une photo attendent toujours ton oui, même avec « Petites choses sans demander ».",
+      "Le lendemain d'un travail fini tard, rien ne sonne avant 8 h. Et si un téléphone ne donne plus de nouvelles depuis 2 jours, Echo le prévient une fois.",
+    ],
+  },
+  {
+    jour: "2026-12-13", titre: "Echo plus fiable",
+    points: [
+      "Les nouvelles versions s'installent seules quand tu quittes Echo, sauf si tu étais en train d'écrire.",
+      "Les notifications sont vérifiées à chaque ouverture : si l'iPhone les coupe, l'accueil propose de les rallumer. Réglages → Notifications envoie aussi une notification test.",
+      "Réglages → Données et app montre l'état d'Echo (synchro, ce qui n'est pas encore parti, notifications) et exporte le budget en tableur.",
+    ],
+  },
+  {
     jour: "2026-11-30", titre: "Le nouveau départ",
     points: [
       "Echo repart de zéro avec vos vraies données : un court parcours fait relire le foyer, les rappels, l'agenda, le budget et la cuisine.",

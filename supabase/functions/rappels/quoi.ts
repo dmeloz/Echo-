@@ -2,7 +2,8 @@
 
 // repas : le jour de la semaine du rappel « On prévoit les repas ? » (0 = dimanche … 6 = samedi), absent ou null = pas de rappel.
 // soir : l'heure du point du soir (« 20:30 »), absent ou null = pas de notification du soir.
-export interface Abonne { id: string; place: "moi" | "elle"; fuseau: string; aLHeure: boolean; matin: string | null; repas?: number | null; soir?: string | null }
+// vu : la dernière synchro réussie de ce téléphone (ISO), notée par l'app ; absent ou null = on ne sait pas, rien n'est dit.
+export interface Abonne { id: string; place: "moi" | "elle"; fuseau: string; aLHeure: boolean; matin: string | null; repas?: number | null; soir?: string | null; vu?: string | null }
 export interface TacheLue { id: string; titre: string; jour: string; heure: string; qui: "moi" | "elle" | "nous"; fait: number | null; evt?: boolean; ical?: unknown }
 // Mes horaires du foyer : les jours posés (seuls qui et jour comptent ici), et qui a des horaires fixes (lundi à vendredi, comme lib/fixes.ts).
 export interface HorairesLus { poses: Array<{ qui: string; jour: string; code?: string }>; fixes?: string[] }
@@ -10,6 +11,20 @@ export interface HorairesLus { poses: Array<{ qui: string; jour: string; code?: 
 export interface PapierLu { id: string; titre: string; quoi: string; echeance?: string; fait?: string; montant?: number }
 // ouvrir : où Echo s'ouvre quand on touche la notification (« module/partie »). Absent : là où il était.
 export interface Envoi { cle: string; titre: string; texte: string; tag: string; ouvrir?: string }
+
+// Le message envoyé au téléphone. Au format « déclaratif » (web_push: 8030, iPhone depuis iOS 18.4) : l'iPhone affiche la
+// notification lui-même, sans réveiller le code d'Echo. Avec l'ancien format, une notification que le code n'affichait pas
+// (plantage, téléphone pressé) faisait couper l'abonnement par iOS. navigate : l'adresse ouverte au toucher (#module/partie).
+// Les anciens champs (titre, texte, tag, ouvrir) restent pour les téléphones plus anciens, lus par public/push.js.
+export const SITE = "https://dmeloz.github.io/Echo-/";
+export function messagePush(e: Pick<Envoi, "titre" | "texte" | "tag" | "ouvrir">, site = SITE): string {
+  const ouvrir = e.ouvrir && /^[a-z]{1,20}\/[a-z]{1,20}$/.test(e.ouvrir) ? e.ouvrir : undefined;
+  return JSON.stringify({
+    web_push: 8030,
+    notification: { title: e.titre, body: e.texte, lang: "fr", navigate: site + (ouvrir ? "#" + ouvrir : ""), ...(e.tag ? { tag: e.tag } : {}) },
+    titre: e.titre, texte: e.texte, tag: e.tag, ouvrir,
+  });
+}
 // Un repas du soir du foyer (Cuisine → Semaine). propose = une proposition d'Echo pas encore acceptée.
 export interface RepasLu { jour: string; propose?: boolean }
 
@@ -65,21 +80,44 @@ export function sansDoublons(taches: TacheLue[], h: HorairesLus = { poses: [] })
   });
 }
 
+// Respecter le sommeil (V2, AG4) : le lendemain d'un travail fini à 22 h ou plus tard, rien ne sonne avant 8 h,
+// ou une heure avant le début du travail s'il commence plus tôt. Ce qui devait sonner pendant ce temps sonne à la fin du calme.
+// Le début et la fin de chaque code de travail de src/lib/horaires.ts, recopiés ici (un test vérifie qu'ils restent pareils).
+export const BORNES_TRAVAIL: Record<string, [string, string]> = {
+  C1: ["09:00", "22:30"], C2: ["09:00", "15:00"], C3: ["14:00", "22:00"], C4: ["09:00", "14:00"], C5: ["08:00", "16:30"], C6: ["12:00", "21:00"], FIX: ["07:30", "17:00"],
+};
+export const FIN_TARDIVE = "22:00";
+export const REVEIL = "08:00";
+// La minute où le calme finit ce jour-là pour cette place, ou null si la veille n'a pas fini tard.
+export function finDuCalme(place: string, jour: string, h: HorairesLus = { poses: [] }): number | null {
+  const code = (j: string) => h.poses.find((x) => x.qui === place && x.jour === j)?.code
+    ?? (h.fixes?.includes(place) && jourSemaine(j) % 6 !== 0 ? "FIX" : "");
+  const veille = Object.hasOwn(BORNES_TRAVAIL, code(plusJours(jour, -1))) ? BORNES_TRAVAIL[code(plusJours(jour, -1))] : null;
+  if (!veille || min(veille[1]) < min(FIN_TARDIVE)) return null;
+  const debut = Object.hasOwn(BORNES_TRAVAIL, code(jour)) ? min(BORNES_TRAVAIL[code(jour)][0]) - 60 : Infinity;
+  return Math.max(0, Math.min(min(REVEIL), debut));
+}
+
 export function aEnvoyer(a: Abonne, tachesLues: TacheLue[], now: Date, papiers: PapierLu[] = [], repas: RepasLu[] = [], horaires: HorairesLus = { poses: [] }): Envoi[] {
   let ici: { jour: string; minutes: number };
   try { ici = chezLui(now, a.fuseau); } catch { ici = chezLui(now, "Europe/Zurich"); }
+  const calme = finDuCalme(a.place, ici.jour, horaires);
+  if (calme !== null && ici.minutes < calme) return [];
+  // À l'heure dite ; et à la fin du calme, ce qui tombait pendant le calme.
+  const tard = (heure: string) => calme !== null && min(heure) < calme && ici.minutes - calme >= 0 && ici.minutes - calme < FENETRE;
+  const sonne = (heure: string) => due(heure, ici.minutes) || tard(heure);
   const taches = sansDoublons(tachesLues, horaires);
   const miennes = taches.filter((t) => !t.fait && (t.qui === a.place || t.qui === "nous"));
   const envois: Envoi[] = [];
 
   if (a.aLHeure) {
     for (const t of miennes) {
-      if (t.jour !== ici.jour || !t.heure || !due(t.heure, ici.minutes)) continue;
-      envois.push({ cle: `h|${a.id}|${t.id}|${t.jour}|${t.heure}`, titre: t.titre, texte: `C'est l'heure : ${heureFr(t.heure)}${t.qui === "nous" ? " · à faire à deux" : ""}`, tag: `tache-${t.id}` });
+      if (t.jour !== ici.jour || !t.heure || !sonne(t.heure)) continue;
+      envois.push({ cle: `h|${a.id}|${t.id}|${t.jour}|${t.heure}`, titre: t.titre, texte: `${tard(t.heure) ? "Prévu à" : "C'est l'heure :"} ${heureFr(t.heure)}${t.qui === "nous" ? " · à faire à deux" : ""}`, tag: `tache-${t.id}` });
     }
   }
 
-  if (a.matin && due(a.matin, ici.minutes)) {
+  if (a.matin && sonne(a.matin)) {
     // Un rendez-vous n'a pas de case à cocher : seuls ceux du jour comptent (comme le résumé dans l'app).
     const jour = miennes.filter((t) => (t.evt ? t.jour === ici.jour : t.jour <= ici.jour));
     if (jour.length) {
@@ -94,7 +132,7 @@ export function aEnvoyer(a: Abonne, tachesLues: TacheLue[], now: Date, papiers: 
     }
   }
   // Le point du soir : ce qui reste ouvert ; la notification ouvre la carte du soir de l'accueil (Tout à demain, dépense du jour).
-  if (a.soir && due(a.soir, ici.minutes)) {
+  if (a.soir && sonne(a.soir)) {
     const reste = miennes.filter((t) => !t.evt && t.jour <= ici.jour).length;
     envois.push({
       cle: `s|${a.id}|${ici.jour}`,
@@ -103,7 +141,7 @@ export function aEnvoyer(a: Abonne, tachesLues: TacheLue[], now: Date, papiers: 
       tag: "soir", ouvrir: "aujourdhui/soir",
     });
   }
-  if (a.matin && due(a.matin, ici.minutes)) {
+  if (a.matin && sonne(a.matin)) {
     for (const p of papiers) {
       if (!p || typeof p.titre !== "string" || typeof p.quoi !== "string" || !Object.hasOwn(QUOI_PAPIER, p.quoi) || p.fait || typeof p.echeance !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(p.echeance)) continue;
       const n = ecartJours(ici.jour, p.echeance);
@@ -117,6 +155,16 @@ export function aEnvoyer(a: Abonne, tachesLues: TacheLue[], now: Date, papiers: 
       });
     }
   }
+  // Plus de nouvelles depuis 48 h (V2, TE4) : on le dit à l'heure du résumé du matin (9 h sans résumé), quand le silence
+  // est entre 48 et 72 h, et une seule fois par silence (la clé suit la date des dernières nouvelles).
+  // Ce qui n'a pas pu partir de ce téléphone partira à l'ouverture.
+  const silence = a.vu ? now.getTime() - Date.parse(a.vu) : NaN;
+  if (silence >= 48 * 3600_000 && silence < 72 * 3600_000 && sonne(a.matin ?? "09:00")) envois.push({
+    cle: `v|${a.id}|${a.vu}`,
+    titre: "Echo attend des nouvelles de ce téléphone",
+    texte: "Pas de synchro depuis 2 jours. Ouvre Echo une fois pour tout remettre à jour.",
+    tag: "nouvelles", // ouvrir Echo suffit : la synchro part à l'ouverture
+  });
   const jourRepas = repasDu(a, now);
   if (jourRepas) {
     // Les sept soirs qui viennent, à partir de demain. Les propositions d'Echo pas encore acceptées ne comptent pas.

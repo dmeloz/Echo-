@@ -30,3 +30,16 @@ export function libelleJour(jour: string, now = new Date()) {
 }
 export const sansAccents = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 export const nouvelId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+// « à l'instant », « il y a 5 min », « il y a 2 h », « hier à 18 h 05 », « le 3 déc. à 9 h 10 ».
+export function depuis(t: number, now: Date): string {
+  const min = Math.floor((now.getTime() - t) / 60_000);
+  if (min < 1) return "à l'instant";
+  if (min < 60) return `il y a ${min} min`;
+  if (min < 6 * 60) return `il y a ${Math.floor(min / 60)} h`;
+  const d = new Date(t), heure = d.toLocaleTimeString("fr-FR", { hour: "numeric", minute: "2-digit" }).replace(":", " h ");
+  const jour = (x: Date) => x.toDateString();
+  if (jour(d) === jour(now)) return `aujourd'hui à ${heure}`;
+  if (jour(d) === jour(new Date(now.getTime() - 86400_000))) return `hier à ${heure}`;
+  return `le ${d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} à ${heure}`;
+}

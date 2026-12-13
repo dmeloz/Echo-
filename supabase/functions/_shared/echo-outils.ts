@@ -6,8 +6,10 @@
 //   lire  : regarder les données, jamais de confirmation.
 //   petit : une petite chose (ajouter, déplacer, cocher). Confirmée par défaut ; le réglage
 //           « Petites choses sans demander » permet à Echo de le faire seul (avec Annuler).
-//   gros  : effacer, ou toucher ce qui est à l'autre. Toujours confirmé.
+//   gros  : effacer (un souvenir compris), toucher à l'argent (un montant), ou toucher ce qui est à l'autre. Toujours confirmé.
 // L'app peut rendre un outil « petit » plus strict (« gros ») selon la tâche visée, jamais l'inverse.
+// C'est le code de l'app qui tient cette règle (src/lib/echo/boucle.ts), pas la consigne donnée à Claude : une phrase,
+// une tâche ou une photo ne peut pas la contourner. Ce qui vient d'une phrase avec photo attend toujours un oui.
 
 export type GenreOutil = "lire" | "petit" | "gros";
 
@@ -216,7 +218,7 @@ export const OUTILS_ECHO: OutilEcho[] = [
   },
   {
     name: "ajouter_depense",
-    genre: "petit",
+    genre: "gros", // de l'argent : toujours confirmé (V2, AS4)
     description: "Note dans le Budget une dépense DÉJÀ faite (« j'ai payé 45 fr. à la Migros », « resto hier 80 francs »). Pas pour une facture à payer plus tard (ranger_papier), ni pour une chose à acheter (courses). Ne paie rien : c'est une ligne dans le budget.",
     input_schema: {
       type: "object", additionalProperties: false, required: ["montantFrancs", "quoi", "categorie", "payePar", "jour", "memeSiDejaNotee"],
@@ -244,7 +246,7 @@ export const OUTILS_ECHO: OutilEcho[] = [
   },
   {
     name: "oublier",
-    genre: "petit",
+    genre: "gros", // effacer un souvenir : toujours confirmé (V2, AS4)
     description: "Retire un souvenir de ta mémoire : quand on te le demande, ou quand il n'est plus vrai (remplace-le alors avec retenir).",
     input_schema: { type: "object", additionalProperties: false, required: ["id"], properties: { id: { type: "string", description: "l'id entre crochets dans ta mémoire" } } },
   },

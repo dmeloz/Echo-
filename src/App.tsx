@@ -11,6 +11,7 @@ import { vibrer } from "./lib/gestes";
 import { FeuilleTache } from "./components/FeuilleTache";
 import { MenuGlissant } from "./components/MenuGlissant";
 import { MiseAJour } from "./components/MiseAJour";
+import { RappelsCoupes } from "./components/RappelsCoupes";
 import type { Compris } from "./lib/comprendre";
 import type { Tache } from "./lib/types";
 import { premierLancement, viderVieilleCorbeille, viderVieuxJournal } from "./data/actions";
@@ -205,6 +206,7 @@ export default function App() {
             </>}
           </header>
           <HorsLigne />
+          {page === "aujourdhui" && <RappelsCoupes />}
           {recherche !== null ? (
             <ResultatsRecherche taches={liste} q={recherche} noms={noms} now={now} onOuvrir={(t) => ouvrir(t)} onExemple={setRecherche} />
           ) : <Secours key={vue.id}>

@@ -8,7 +8,7 @@ const etat = vi.hoisted(() => {
   return etat;
 });
 
-import { DUREE, finirOuverture, lireOuverture, noterOuverture } from "./ouverture";
+import { DUREE, finirOuverture, lireOuverture, noterOuverture, suivreOuvertures } from "./ouverture";
 
 describe("ouvrir Echo à un endroit depuis une notification", () => {
   afterEach(() => { finirOuverture("cuisine"); });
@@ -34,5 +34,23 @@ describe("ouvrir Echo à un endroit depuis une notification", () => {
     vi.advanceTimersByTime(2);
     expect(lireOuverture("cuisine")).toBeNull();
     vi.useRealTimers();
+  });
+  it("Echo ouvert : l'iPhone change l'adresse en #module/partie, Echo la range et prévient la page", () => {
+    const ecoutes = new Map<string, () => void>(), envoyes: string[] = [];
+    vi.stubGlobal("navigator", {});
+    vi.stubGlobal("addEventListener", (nom: string, f: () => void) => ecoutes.set(nom, f));
+    vi.stubGlobal("removeEventListener", (nom: string) => ecoutes.delete(nom));
+    vi.stubGlobal("dispatchEvent", (e: Event) => { envoyes.push(e.type); return true; });
+    const fin = suivreOuvertures();
+    etat.hash = "#budget/mois";
+    ecoutes.get("hashchange")!();
+    expect(etat.hash).toBe("#budget");
+    expect(lireOuverture("budget")).toBe("mois");
+    expect(envoyes).toEqual(["hashchange", "echo-ouvrir"]);
+    ecoutes.get("hashchange")!(); // l'adresse rangée (#budget) ne relance rien
+    expect(envoyes).toHaveLength(2);
+    fin();
+    expect(ecoutes.has("hashchange")).toBe(false);
+    finirOuverture("budget");
   });
 });

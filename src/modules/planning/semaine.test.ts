@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { auJour } from "../../lib/dates";
 import type { Tache } from "../../lib/types";
-import { construireResume } from "../../lib/resume";
+import { construireResume, texteLu } from "../../lib/resume";
 import { dansCombien, duJour, joursAVenir, proposerDeplacement, proposerRepos } from "./semaine";
 import { ligneAccueil, type Code } from "../../lib/horaires";
 
@@ -50,10 +50,10 @@ describe("résumé du matin", () => {
       t({ titre: "Dentiste", jour: auJour(2, now), heure: "09:00" }),
     ];
     const r = construireResume(liste, noms, "moi", now);
-    expect(r.sections.map((s) => s.id)).toEqual(["agenda", "important", "autre", "semaine"]);
+    expect(r.sections.map((s) => s.id)).toEqual(["agenda", "important", "semaine", "autre"]);
     expect(r.phrase).toContain("2 choses pour toi et 1 rendez-vous à 10 h");
-    expect(r.sections[2].titre).toBe("Sarah aujourd'hui");
-    expect(r.texteLu.startsWith("Bonjour Melo.")).toBe(true);
+    expect(r.sections[3].titre).toBe("Sarah aujourd'hui");
+    expect(texteLu(r).startsWith("Bonjour Melo.")).toBe(true);
   });
 
   it("vu du téléphone de Sarah, l'autre est Melo", () => {

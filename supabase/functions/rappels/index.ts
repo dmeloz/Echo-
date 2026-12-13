@@ -1,19 +1,24 @@
 // Envoie les rappels d'Echo : à l'heure d'une tâche, le résumé du matin, le matin les papiers qui arrivent à échéance,
 // une fois par semaine « On prévoit les repas ? » (le jour choisi sur le téléphone), et le point du soir.
-// Appelée chaque minute par la base (pg_cron). Elle refuse tout appel sans le secret echo_cron.
+// Appelée chaque minute par la base (pg_cron), avec le secret echo_cron. Sans ce secret, elle n'accepte qu'une chose :
+// une notification test, demandée par un membre connecté pour son propre téléphone (une par minute au plus).
 // Les secrets (echo_cron et les clés d'envoi) sont fabriqués et gardés par le serveur, dans le coffre de la base :
 // jamais dans l'app ni dans le dépôt.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
-import { aEnvoyer, repasDu, type Abonne, type HorairesLus, type PapierLu, type RepasLu, type TacheLue } from "./quoi.ts";
+import { aEnvoyer, messagePush, repasDu, SITE, type Abonne, type HorairesLus, type PapierLu, type RepasLu, type TacheLue } from "./quoi.ts";
 
-interface Ligne { id: string; user_id: string; endpoint: string; p256dh: string; auth: string; fuseau: string; a_l_heure: boolean; matin: string | null; repas?: number | null; soir?: string | null }
+interface Ligne { id: string; user_id: string; endpoint: string; p256dh: string; auth: string; fuseau: string; a_l_heure: boolean; matin: string | null; repas?: number | null; soir?: string | null; vu?: string | null }
 
 Deno.serve(async (req) => {
   const base = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   // Les secrets sont dans le coffre de la base (vault) : echo_cron, vapid_publique, vapid_privee.
   const { data: coffre } = await base.rpc("secrets_rappels");
   const secrets = Object.fromEntries(((coffre ?? []) as Array<{ nom: string; valeur: string }>).map((x) => [x.nom, x.valeur]));
+  if (!req.headers.has("x-echo-cron") && req.headers.has("authorization") && secrets.vapid_publique && secrets.vapid_privee) {
+    webpush.setVapidDetails(SITE, secrets.vapid_publique, secrets.vapid_privee);
+    return envoyerTest(req, base);
+  }
   if (!secrets.echo_cron || req.headers.get("x-echo-cron") !== secrets.echo_cron) return new Response("non", { status: 401 });
   // Premier passage : le serveur fabrique lui-même ses clés d'envoi et les range dans le coffre.
   if (!secrets.vapid_publique || !secrets.vapid_privee) {
@@ -21,14 +26,15 @@ Deno.serve(async (req) => {
     const { error: e } = await base.rpc("poser_cles_rappels", { p_publique: k.publicKey, p_privee: k.privateKey });
     return Response.json(e ? { erreur: e.message } : { cles: "créées" }, { status: e ? 500 : 200 });
   }
-  webpush.setVapidDetails("https://dmeloz.github.io/Echo-/", secrets.vapid_publique, secrets.vapid_privee);
+  webpush.setVapidDetails(SITE, secrets.vapid_publique, secrets.vapid_privee);
   const now = new Date();
 
-  // Les colonnes « repas » et « soir » arrivent avec des migrations : tant qu'elles ne sont pas là, les autres rappels partent quand même.
+  // Les colonnes « repas », « soir » et « vu » arrivent avec des migrations : tant qu'elles ne sont pas là, les autres rappels partent quand même.
   const champs = "id, user_id, endpoint, p256dh, auth, fuseau, a_l_heure, matin";
   const lire = async (c: string) => { const { data, error } = await base.from("abonnements").select(c); return { abonnes: data as unknown as Ligne[] | null, error }; };
-  let { abonnes, error } = await lire(`${champs}, repas, soir`);
-  if (error?.code === "42703") ({ abonnes, error } = await lire(`${champs}, repas`)); // colonne absente, et seulement ça
+  let { abonnes, error } = await lire(`${champs}, repas, soir, vu`);
+  if (error?.code === "42703") ({ abonnes, error } = await lire(`${champs}, repas, soir`)); // colonne absente, et seulement ça
+  if (error?.code === "42703") ({ abonnes, error } = await lire(`${champs}, repas`));
   if (error?.code === "42703") ({ abonnes, error } = await lire(champs));
   if (error) return Response.json({ erreur: error.message }, { status: 500 });
   if (!abonnes?.length) return Response.json({ envoyes: 0 });
@@ -118,7 +124,7 @@ Deno.serve(async (req) => {
   for (const l of abonnes) {
     const m = parUser.get(l.user_id);
     if (!m) continue;
-    const a: Abonne = { id: l.id, place: m.place, fuseau: l.fuseau, aLHeure: l.a_l_heure, matin: l.matin, repas: l.repas, soir: l.soir ?? null };
+    const a: Abonne = { id: l.id, place: m.place, fuseau: l.fuseau, aLHeure: l.a_l_heure, matin: l.matin, repas: l.repas, soir: l.soir ?? null, vu: l.vu ?? null };
     const envois = aEnvoyer(a, taches.get(m.foyer_id) ?? [], now, papiers.get(m.foyer_id) ?? [], repas.get(m.foyer_id) ?? [], horaires.get(m.foyer_id));
     if (!envois.length) continue;
     // Une clé déjà notée = déjà envoyé : seules les nouvelles reviennent.
@@ -126,7 +132,7 @@ Deno.serve(async (req) => {
     const aFaire = new Set((nouvelles ?? []).map((n) => n.cle));
     for (const e of envois.filter((x) => aFaire.has(x.cle))) {
       try {
-        await webpush.sendNotification({ endpoint: l.endpoint, keys: { p256dh: l.p256dh, auth: l.auth } }, JSON.stringify({ titre: e.titre, texte: e.texte, tag: e.tag, ouvrir: e.ouvrir }), { TTL: 3600, urgency: "high" });
+        await webpush.sendNotification({ endpoint: l.endpoint, keys: { p256dh: l.p256dh, auth: l.auth } }, messagePush(e), { TTL: 3600, urgency: "high" });
         envoyes++;
       } catch (err) {
         const code = (err as { statusCode?: number }).statusCode;
@@ -145,3 +151,31 @@ Deno.serve(async (req) => {
   await base.from("rappels_envoyes").delete().lt("quand", new Date(now.getTime() - 3 * 86400_000).toISOString());
   return Response.json({ envoyes });
 });
+
+// La notification test de Réglages → Notifications : seulement vers un abonnement de la personne connectée, une par minute.
+// Réponses : { ok } ; { erreur: "pas_inscrit" } (le serveur ne connaît pas ce téléphone : il se réinscrit) ;
+// { erreur: "coupe" } (le service d'Apple dit que l'abonnement n'existe plus) ; { erreur: "attends" } ; { erreur: "envoi" }.
+type Base = ReturnType<typeof createClient>;
+async function envoyerTest(req: Request, base: Base): Promise<Response> {
+  const jeton = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const { data: qui } = await base.auth.getUser(jeton);
+  if (!qui.user) return Response.json({ erreur: "connexion" }, { status: 401 });
+  let corps: { endpoint?: unknown } = {};
+  try { corps = await req.json(); } catch { /* corps vide */ }
+  if (typeof corps.endpoint !== "string" || corps.endpoint.length > 1000) return Response.json({ erreur: "pas_inscrit" }, { status: 400 });
+  const { data: l } = await base.from("abonnements").select("id, endpoint, p256dh, auth").eq("endpoint", corps.endpoint).eq("user_id", qui.user.id).maybeSingle();
+  if (!l) return Response.json({ erreur: "pas_inscrit" }, { status: 404 });
+  const minute = new Date().toISOString().slice(0, 16);
+  const { data: nouvelle } = await base.from("rappels_envoyes").upsert({ cle: `test:${l.id}:${minute}` }, { onConflict: "cle", ignoreDuplicates: true }).select("cle");
+  if (!nouvelle?.length) return Response.json({ erreur: "attends" }, { status: 429 });
+  try {
+    await webpush.sendNotification({ endpoint: l.endpoint, keys: { p256dh: l.p256dh, auth: l.auth } },
+      messagePush({ titre: "Notification test", texte: "Si tu lis ceci, les rappels d'Echo arrivent bien sur ce téléphone.", tag: "test" }), { TTL: 600, urgency: "high" });
+    return Response.json({ ok: true });
+  } catch (err) {
+    const code = (err as { statusCode?: number }).statusCode;
+    if (code === 404 || code === 410) { await base.from("abonnements").delete().eq("id", l.id); return Response.json({ erreur: "coupe" }, { status: 410 }); }
+    console.warn("[rappels] test", code, (err as Error).message);
+    return Response.json({ erreur: "envoi" }, { status: 502 });
+  }
+}
