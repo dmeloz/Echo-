@@ -8,7 +8,9 @@ import { autre, type Noms, type Personne, type Tache } from "./types";
 
 export interface LigneResume { heure?: string; texte: string }
 export interface SectionResume { id: "agenda" | "important" | "autre" | "semaine"; titre: string; phrase?: string; lignes: LigneResume[]; dit: string }
-export interface Resume { phrase: string; sections: SectionResume[]; texteLu: string }
+// sections : d'abord ce qui concerne celui qui lit (agenda, à ne pas oublier, la semaine), puis la journée de l'autre.
+// fin : la phrase qui clôt le résumé (« C'est tout pour aujourd'hui. »), pour qu'il se termine au lieu de défiler.
+export interface Resume { salut: string; phrase: string; sections: SectionResume[]; fin: string }
 
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
 
@@ -56,11 +58,6 @@ export function construireResume(taches: Tache[], noms: Noms, proprio: Personne,
     ].filter(Boolean);
     sections.push({ id: "important", titre: "À ne pas oublier", phrase: bouts.join(" "), lignes: [], dit: bouts.join(" ") });
   }
-  if (siennes.length) {
-    const premiere = [...siennes].sort((a, b) => (a.heure ? minutes(a.heure) : 9999) - (b.heure ? minutes(b.heure) : 9999))[0];
-    const p = `${premiere.titre}${premiere.heure ? " à " + hh(premiere.heure) : ""}${siennes.length > 1 ? `, et ${siennes.length - 1} autre${siennes.length > 2 ? "s choses" : " chose"}` : ""}.`;
-    sections.push({ id: "autre", titre: `${noms[lautre]} ${quand}`, phrase: p, lignes: [], dit: `${noms[lautre]} : ${p}` });
-  }
   // Le soir, « now » est demain matin : « demain » voudrait dire après-demain. On écrit alors le nom du jour.
   const nomJour = (j: string) => demain ? new Date(j + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long" }).replace(/^./, (c) => c.toUpperCase()) : libelleJour(j, now);
   if (semaine.length) sections.push({
@@ -68,6 +65,13 @@ export function construireResume(taches: Tache[], noms: Noms, proprio: Personne,
     lignes: semaine.slice(0, 4).map((t) => ({ heure: nomJour(t.jour) + (t.heure ? " " + hh(t.heure) : ""), texte: t.titre })),
     dit: (demain ? "Ensuite : " : "Cette semaine : ") + semaine.slice(0, 4).map((t) => `${t.titre}, ${nomJour(t.jour).toLowerCase()}`).join(" ; ") + ".",
   });
+
+  // La journée de l'autre vient après tout ce qui est à soi.
+  if (siennes.length) {
+    const premiere = [...siennes].sort((a, b) => (a.heure ? minutes(a.heure) : 9999) - (b.heure ? minutes(b.heure) : 9999))[0];
+    const p = `${premiere.titre}${premiere.heure ? " à " + hh(premiere.heure) : ""}${siennes.length > 1 ? `, et ${siennes.length - 1} autre${siennes.length > 2 ? "s choses" : " chose"}` : ""}.`;
+    sections.push({ id: "autre", titre: `${noms[lautre]} ${quand}`, phrase: p, lignes: [], dit: `${noms[lautre]} : ${p}` });
+  }
 
   let phrase: string;
   if (!miennes.length && !siennes.length) phrase = `Rien de prévu ${quand}. Profite.`;
@@ -79,5 +83,12 @@ export function construireResume(taches: Tache[], noms: Noms, proprio: Personne,
   // Le temps dehors, en tête (« Dehors : 3°, neige ce matin. »), seulement si on l'a.
   if (temps) phrase = `Dehors${demain ? " demain" : ""} : ${temps}. ${phrase}`;
   const salut = `${demain ? "Bonsoir" : "Bonjour"} ${noms[proprio]}.`;
-  return { phrase, sections, texteLu: [salut, phrase, ...sections.map((s) => s.dit)].join(" ") };
+  return { salut, phrase, sections, fin: `C'est tout pour ${quand}.` };
+}
+
+// Ce qu'on entend avec « Écouter », dans l'ordre de l'écran : soi, puis ce que disent les modules (le commun), puis l'autre, puis la fin.
+export function texteLu(r: Resume, modules: string[] = []): string {
+  const soi = r.sections.filter((s) => s.id !== "autre").map((s) => s.dit);
+  const lautre = r.sections.filter((s) => s.id === "autre").map((s) => s.dit);
+  return [r.salut, r.phrase, ...soi, ...modules, ...lautre, r.fin].join(" ");
 }

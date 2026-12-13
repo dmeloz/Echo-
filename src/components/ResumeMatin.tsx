@@ -2,7 +2,7 @@ import { CalendarDays, LayoutGrid, ListChecks, Moon, Sunrise, User, Volume2, X }
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { auJour } from "../lib/dates";
-import { construireResume, type SectionResume } from "../lib/resume";
+import { construireResume, texteLu, type SectionResume } from "../lib/resume";
 import { meteo, phraseMeteo, type Meteo } from "../lib/meteo";
 import type { Noms, Personne, Tache } from "../lib/types";
 import type { Module } from "../modules/contrat";
@@ -95,11 +95,27 @@ export function ResumeMatin({ taches: toutes, noms, proprio, now, modules = [] }
   const ecouter = () => {
     if (!parle()) return;
     if (speechSynthesis.speaking) { speechSynthesis.cancel(); setLecture(false); return; }
-    const u = new SpeechSynthesisUtterance([sansProfite(r.texteLu), ...modulesDits.map((d) => `${d.libelle} : ${d.phrases.join(" ")}`)].join(" "));
+    const u = new SpeechSynthesisUtterance(texteLu({ ...r, phrase: sansProfite(r.phrase) }, modulesDits.map((d) => `${d.libelle} : ${d.phrases.join(" ")}`)));
     u.lang = "fr-FR";
     u.onend = () => setLecture(false);
     setLecture(true);
     speechSynthesis.speak(u);
+  };
+  // D'abord ce qui est à soi, puis le commun (ce que disent les modules), puis la journée de l'autre.
+  const soi = r.sections.filter((s) => s.id !== "autre");
+  const lautre = r.sections.find((s) => s.id === "autre");
+  const bloc = (s: SectionResume, i: number) => {
+    const Icone = ICONES[s.id];
+    return (
+      <section key={s.id} className={`resume-bloc${s.id === "autre" ? " elle" : ""}`} style={{ animationDelay: `${120 + i * 45}ms` }}>
+        <span className="resume-icone" aria-hidden="true"><Icone size={18} strokeWidth={1.8} /></span>
+        <div>
+          <h3>{s.titre}</h3>
+          {s.phrase && <p>{s.phrase}</p>}
+          {s.lignes.length > 0 && <ul>{s.lignes.map((l, k) => <li key={k}>{l.heure && <span>{l.heure}</span>}{l.texte}</li>)}</ul>}
+        </div>
+      </section>
+    );
   };
   const date = (soir ? demainMatin : now).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 
@@ -120,21 +136,9 @@ export function ResumeMatin({ taches: toutes, noms, proprio, now, modules = [] }
             <span className="resume-date">{date}</span>
             <h2 id="resume-titre">{soir ? `Demain, ${noms[proprio]}` : `Bonjour ${noms[proprio]}`}</h2>
             <p className="resume-phrase">{sansProfite(r.phrase)}</p>
-            {r.sections.map((s, i) => {
-              const Icone = ICONES[s.id];
-              return (
-                <section key={s.id} className={`resume-bloc${s.id === "autre" ? " elle" : ""}`} style={{ animationDelay: `${120 + i * 45}ms` }}>
-                  <span className="resume-icone" aria-hidden="true"><Icone size={18} strokeWidth={1.8} /></span>
-                  <div>
-                    <h3>{s.titre}</h3>
-                    {s.phrase && <p>{s.phrase}</p>}
-                    {s.lignes.length > 0 && <ul>{s.lignes.map((l, k) => <li key={k}>{l.heure && <span>{l.heure}</span>}{l.texte}</li>)}</ul>}
-                  </div>
-                </section>
-              );
-            })}
+            {soi.map((s, i) => bloc(s, i))}
             {modulesDits.map((d, i) => (
-              <section key={d.id} className="resume-bloc" style={{ animationDelay: `${120 + (r.sections.length + i) * 45}ms` }}>
+              <section key={d.id} className="resume-bloc" style={{ animationDelay: `${120 + (soi.length + i) * 45}ms` }}>
                 <span className="resume-icone" aria-hidden="true"><LayoutGrid size={18} strokeWidth={1.8} /></span>
                 <div>
                   <h3>{d.libelle}</h3>
@@ -142,6 +146,9 @@ export function ResumeMatin({ taches: toutes, noms, proprio, now, modules = [] }
                 </div>
               </section>
             ))}
+            {lautre && bloc(lautre, soi.length + modulesDits.length)}
+            {/* Il se termine : une phrase de fin, une fois que les modules ont parlé (elle ne saute pas au-dessus d'eux). */}
+            {dits !== null && (r.sections.length > 0 || modulesDits.length > 0) && <p className="resume-fin" style={{ animationDelay: `${120 + (r.sections.length + modulesDits.length) * 45}ms` }}>{r.fin}</p>}
             {!r.sections.length && dits !== null && !dits.length && <p className="resume-vide">{soir ? "Rien d'écrit pour demain. Note une chose avec l'étoile si elle te vient ce soir." : "Rien d'écrit pour aujourd'hui. Note une chose en bas de l'accueil quand elle te vient."}</p>}
           </div>
           <div className="resume-pied">
