@@ -154,8 +154,7 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
       {parLautre.length > 0 && (
         <p className="autre-fait" key={`${parLautre[0].id}-${parLautre.length}`}>{noms[lautre]} a fait « {parLautre[0].titre} »{parLautre.length > 1 ? ` et ${parLautre.length - 1} autre${parLautre.length > 2 ? "s" : ""} chose${parLautre.length > 2 ? "s" : ""}` : ""}.</p>
       )}
-      {pointSoir && <PointDuSoir today={today} faites={faitesMiennes} reste={resteSoir} avecBudget={avecBudget} onDepense={noterDepense} onFermer={() => setSoirDemande(false)} />}
-      {travail && codeDuJour && <p className={`travail-accueil code-${codeDuJour.toLowerCase()}`}>{travail}{pars ? ` · ${pars}` : ""}</p>}
+      {travail && codeDuJour && <p className={`travail-accueil code-${codeDuJour.toLowerCase()}`}>{travail}{pars ? `, ${pars}` : ""}</p>}
       <LigneDuTemps aHeure={aHeure} travail={codeDuJour} trajets={trajetsDuJour} nowMin={nowMin} onOuvrir={onOuvrir} />
       {taches.some((t) => t.ex) && (
         <div className="exemples">
@@ -212,6 +211,8 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
         </section>
       )}
 
+      {/* Le point du soir vient sous la journée : les blocs du haut gardent leur place à toute heure (V2, AU1). */}
+      {pointSoir && <PointDuSoir today={today} faites={faitesMiennes} reste={resteSoir} avecBudget={avecBudget} onDepense={noterDepense} onFermer={() => setSoirDemande(false)} />}
       {/* Le foyer en direct : une carte vivante par module (glisser pour passer de l'une à l'autre), l'urgente devant.
           Un module sans carte garde sa ligne calme de la journée. */}
       {modules.some((m) => m.Carte && m.etat === "construit") && (
@@ -238,7 +239,7 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
           <div className="taches-tete"><span className="lab" id="lab-semaine"><CalendarDays size={15} strokeWidth={1.5} animated={false} /> Cette semaine</span><span className="compte">{cetteSemaine.length}</span></div>
           <ul className="demain-liste">
             {cetteSemaine.slice(0, 3).map((t) => (
-              <li key={t.id}><button onClick={() => onOuvrir(t)}><span>{t.titre}</span><small>{nomJour(t.jour)}{t.heure ? ` · ${heureFr(t.heure)}` : ""}</small></button></li>
+              <li key={t.id}><button onClick={() => onOuvrir(t)}><span>{t.titre}</span><small>{nomJour(t.jour)}{t.heure ? `, ${heureFr(t.heure)}` : ""}</small></button></li>
             ))}
           </ul>
           {cetteSemaine.length > 3 && <p className="demain-plus">et {cetteSemaine.length - 3} autre{cetteSemaine.length - 3 > 1 ? "s" : ""}</p>}

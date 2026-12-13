@@ -54,7 +54,7 @@ export function CartePremier({ t, noms, proprio, now, respire, onFait, onOuvrir 
           <button className="focus-titre" onClick={() => onOuvrir(t)}>{t.titre}</button>
           <span className="focus-quand">
             {t.jour < today && <b className="retard">{t.jour === auJour(-1, now) ? "D'hier" : "En retard"}</b>}
-            {[t.heure && heureFr(t.heure), t.qui === "nous" ? "à faire à deux" : `pour ${nomDe(noms, t.qui)}`].filter(Boolean).join(" · ")}
+            {[t.heure && heureFr(t.heure), t.qui === "nous" ? "à faire à deux" : `pour ${nomDe(noms, t.qui)}`].filter(Boolean).join(", ")}
           </span>
           {etapes.length > 0 && <span className="focus-etapes"><ListChecks size={15} strokeWidth={1.8} animated={false} /> {faites} sur {etapes.length} étapes</span>}
           <div className="focus-pied">

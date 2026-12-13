@@ -59,7 +59,7 @@ export function ApercuTicket({ lu, now, onFini }: { lu: LectureTicket; now: Date
     try { await rangerTicket(lu, gardees, now); vibrer(12); onFini(); }
     catch { setEnvoi(false); toast("Pas enregistré. Libère un peu de place sur le téléphone, puis réessaie."); }
   };
-  const tete = [lu.magasin, libelleJour(jourDuTicket(lu, now), now).toLowerCase(), lu.total ? montant(lu.total, lu.monnaie) : ""].filter(Boolean).join(" · ");
+  const tete = [lu.magasin, libelleJour(jourDuTicket(lu, now), now).toLowerCase(), lu.total ? montant(lu.total, lu.monnaie) : ""].filter(Boolean).join(", ");
 
   return (
     <div className="reglage-page ticket">
@@ -74,7 +74,7 @@ export function ApercuTicket({ lu, now, onFini }: { lu: LectureTicket; now: Date
             <button type="button" className={`case${l.garde ? " cochee" : ""}`} role="checkbox" aria-checked={l.garde} aria-label={`Garder ${l.nom}`} onClick={() => changer(l.id, { garde: !l.garde })}>{l.garde && <Coche />}</button>
             <div className="ticket-nom">
               <b>{l.nom}{l.qte && <i> {l.qte}</i>}</b>
-              <span>{[l.prix ? montant(l.prix, lu.monnaie) : "", l.course && l.garde ? "coche « " + l.course + " »" : "", l.sur ? "" : "à vérifier"].filter(Boolean).join(" · ")}</span>
+              <span>{[l.prix ? montant(l.prix, lu.monnaie) : "", l.course && l.garde ? "coche « " + l.course + " »" : "", l.sur ? "" : "à vérifier"].filter(Boolean).join(", ")}</span>
             </div>
             <button type="button" className={`puce lieu-ticket${l.lieu === "aucun" ? " aucun" : ""}`} disabled={!l.garde} aria-label={`Rangement de ${l.nom} : ${RANGEMENTS.find((r) => r.id === l.lieu)!.nom}. Toucher pour changer.`} onClick={() => changer(l.id, { lieu: suivant(l.lieu) })}>
               {RANGEMENTS.find((r) => r.id === l.lieu)!.nom}

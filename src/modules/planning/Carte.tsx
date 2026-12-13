@@ -21,14 +21,14 @@ export function CarteAgenda({ proprio, now, aller, ouvrir }: ContexteModule) {
   const codeDemain = horaires.find((h) => h.qui === proprio && h.jour === demain)?.code;
   const choses = nbDemain ? `${nbDemain} chose${nbDemain > 1 ? "s" : ""}` : "";
   const travailDemain = codeDemain && CODES[codeDemain].travail ? `travail ${heuresDe(codeDemain) || CODES[codeDemain].libelle.toLowerCase()}` : "";
-  const ligneDemain = travailDemain ? `Demain : ${[travailDemain, choses].filter(Boolean).join(" · ")}` : choses ? `Demain : ${choses}` : "Demain est libre";
+  const ligneDemain = travailDemain ? `Demain : ${[travailDemain, choses].filter(Boolean).join(", ")}` : choses ? `Demain : ${choses}` : "Demain est libre";
   const ecart = suivante ? minutes(suivante.heure) - nowMin : Infinity;
   return (
     <CarteVivante id="planning" titre="Agenda" urgent={ecart <= 60} aller={aller}>
       {suivante ? (
         <button type="button" className="cv-corps" onClick={() => ouvrir(suivante)}>
           <span className="cv-grand">{suivante.titre}</span>
-          <span className="cv-petit cv-chiffre">{heureFr(suivante.heure)} · <b className={ecart <= 60 ? "cv-bientot" : ""}>{ecart < 0 && suivante.evt ? "en cours" : dansCombien(ecart)}</b></span>
+          <span className="cv-petit cv-chiffre">{heureFr(suivante.heure)}, <b className={ecart <= 60 ? "cv-bientot" : ""}>{ecart < 0 && suivante.evt ? "en cours" : dansCombien(ecart)}</b></span>
         </button>
       ) : <p className="cv-grand">Plus rien à heure fixe aujourd'hui</p>}
       <p className="cv-petit">{ligneDemain}</p>

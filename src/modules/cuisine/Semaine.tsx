@@ -83,7 +83,7 @@ export function Semaine({ now, noms, proprio, prochaine, setProchaine, onBatch }
           <Sparkles size={18} strokeWidth={2} className="etoile" animated={false} />
           <b>Proposition d'Echo</b>
           <button type="button" className="rond-champ" aria-label="Refuser la proposition" onClick={() => refuserProposition(jours)}><X size={18} strokeWidth={2.2} /></button>
-          <button type="button" className="bouton petit" onClick={() => validerSemaine(jours)}>Valider</button>
+          <button type="button" className="bouton petit" onClick={() => validerSemaine(jours)}>Garder ces repas</button>
         </div>
       )}
       {!pense && !proposes.length && !rienDuTout && aPrevoir.length > 0 && (

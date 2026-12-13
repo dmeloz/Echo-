@@ -12,7 +12,7 @@ describe("horaires de travail", () => {
 
   it("dit les heures comme sur la fiche", () => {
     expect(heuresDe("C1")).toBe("9 h – 14 h et 18 h 30 – 22 h 30");
-    expect(phraseDe("C5")).toBe("Travail C5 · 8 h – 16 h 30");
+    expect(phraseDe("C5")).toBe("Travail C5, 8 h – 16 h 30");
     expect(phraseDe("VAC")).toBe("Vacances");
     expect(phraseDe("CHR")).toBe("Congé");
   });

@@ -1,7 +1,7 @@
 // Vérification automatique avant chaque version (lancée par la mise en ligne).
 // Tient les règles d'interface et de modules qui se vérifient sans jugement (voir CLAUDE.md) :
 // rien sous 13 px, pas d'emoji, -webkit-backdrop-filter avant backdrop-filter, pas de courbe à rebond écrite à la main,
-// un appui jamais sous 0,95, et les modules qui ne s'importent pas entre eux.
+// un appui jamais sous 0,95, pas de « ! » ni de bouton « OK » ou « Valider », et les modules qui ne s'importent pas entre eux.
 // Usage : node scripts/verifier-ui.mjs [dossier] (src par défaut ; un autre dossier sert à prouver qu'une faute est vue).
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -76,6 +76,16 @@ for (const f of fichiers(RACINE).filter((f) => f.endsWith(".tsx") && !/\.test\.t
   const texte = readFileSync(f, "utf8");
   for (const m of texte.matchAll(/whileTap\s*=\s*\{\{[^}]*?scale\s*:\s*([\d.]+)/g))
     if (Number(m[1]) < 0.95) fautes.push(`${f}:${numero(texte, m.index)} appui à l'échelle ${m[1]} (minimum 0,95)`);
+}
+
+// Les mots (V2, LI2, LI4) : pas de point d'exclamation dans ce qu'on lit, et un bouton dit ce qu'il fait (jamais « OK » ou « Valider » seul).
+// Seul le texte entre guillemets ou dans le JSX compte : « !x » ou « !== » dans le code ne sont pas vus.
+for (const f of fichiers(RACINE).filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && !f.includes(`${sep}atelier${sep}`))) {
+  readFileSync(f, "utf8").split("\n").forEach((l, i) => {
+    if (/^\s*\/\//.test(l)) return;
+    if (/[\p{L}}][\s\u00a0\u202f]?!(?=["'`<]|\s+\p{Lu})/u.test(l)) fautes.push(`${f}:${i + 1} point d'exclamation dans un texte (une phrase calme suffit)`);
+    if (/>\s*(?:OK|Ok|Valider)\s*<|label:\s*"(?:OK|Ok|Valider)"/.test(l)) fautes.push(`${f}:${i + 1} bouton « OK » ou « Valider » : dire ce qu'il fait (un verbe et son objet)`);
+  });
 }
 
 // Les modules ne s'importent pas entre eux : ce qu'ils partagent passe par la base.

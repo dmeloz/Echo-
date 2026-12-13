@@ -28,7 +28,7 @@ export function CarteMaison({ noms, proprio, now, aller }: ContexteModule) {
   return (
     <CarteVivante id="maison" titre="Maison" urgent={retard || (!!c && deborde(c, now))} aller={aller}>
       {c ? <>
-        <p className="cv-grand">{c.nom}<small> · {minutesDe(c.taille)} min</small></p>
+        <p className="cv-grand">{c.nom}<small>, {minutesDe(c.taille)} min</small></p>
         <p className="cv-petit">{miennes.length > 1 ? `Puis ${miennes.length - 1} autre${miennes.length > 2 ? "s" : ""} pour toi` : "La dernière pour toi aujourd'hui"}</p>
         <button type="button" className="cv-action pleine" onClick={() => { vibrer(10); cocherCorvee(c, proprio); }}>C'est fait</button>
       </> : <p className="cv-grand">{siennes ? `Rien pour toi. ${noms[autre(proprio)]} en a ${siennes}.` : "Tout est fait pour aujourd'hui"}</p>}

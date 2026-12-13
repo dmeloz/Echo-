@@ -33,14 +33,14 @@ export function JourneeMaison({ proprio, now, aller, jour }: ContexteModule) {
       {miennes.length > 0 && (
         <a className="ligne-journee" href="#maison" onClick={ouvrir(partieCorvees)}>
           <span className="tuile-icone" aria-hidden="true"><House size={16} strokeWidth={1.8} animated={false} /></span>
-          <span><b>Maison</b> · {miennes.length === 1 ? miennes[0].nom : `${miennes.length} choses à faire`}, {`${min}\u00a0min`}</span>
+          <span><b>Maison</b> : {miennes.length === 1 ? miennes[0].nom : `${miennes.length} choses à faire`}, {`${min}\u00a0min`}</span>
           <ChevronRight size={16} strokeWidth={2.2} animated={false} aria-hidden="true" />
         </a>
       )}
       {papiers.length > 0 && (
         <a className="ligne-journee" href="#maison" onClick={ouvrir("papiers")}>
           <span className="tuile-icone" aria-hidden="true"><FileText size={16} strokeWidth={1.8} animated={false} /></span>
-          <span><b>Papiers</b> · {ditPapiers}</span>
+          <span><b>Papiers</b> : {ditPapiers}</span>
           <ChevronRight size={16} strokeWidth={2.2} animated={false} aria-hidden="true" />
         </a>
       )}

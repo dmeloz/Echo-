@@ -122,7 +122,7 @@ export function NouveauDepart({ noms, proprio, actifs, now, onRelier, onFini }: 
         <div className="bv-boutons">
           {i > 0 && <button type="button" className="bouton-texte" disabled={occupe} onClick={() => aller(i - 1)}>Retour</button>}
           <button type="button" className="bouton" disabled={occupe} onClick={() => (i === 0 ? commencer() : derniere ? finir() : aller(i + 1))}>
-            {occupe ? "Un instant…" : i === 0 ? "Commencer" : derniere ? `C'est parti, ${toi} !` : "Suivant"}
+            {occupe ? "Un instant…" : i === 0 ? "Commencer" : derniere ? `C'est parti, ${toi}` : "Suivant"}
           </button>
         </div>
       </div>
@@ -137,7 +137,7 @@ function Horaires({ noms, now }: { noms: Noms; now: Date }) {
   const nom = (m: string) => new Date(`${m}-01T12:00:00`).toLocaleDateString("fr-FR", { month: "long" }).replace(/^./, (c) => c.toUpperCase());
   const lignes = (["moi", "elle"] as Personne[]).flatMap((qui) => {
     const parMois = mois.map((m) => ({ m, n: bilanMois(horaires.filter((h) => h.qui === qui), m).travail })).filter((x) => x.n > 0);
-    return parMois.length ? [{ qui, texte: parMois.map(({ m, n }) => `${nom(m)} : ${n} jour${n > 1 ? "s" : ""} de travail`).join(" · ") }] : [];
+    return parMois.length ? [{ qui, texte: parMois.map(({ m, n }) => `${nom(m)} : ${n} jour${n > 1 ? "s" : ""} de travail`).join(", ") }] : [];
   });
   return (
     <section className="g reglages">
@@ -187,7 +187,7 @@ function BudgetDepart({ noms, now }: { noms: Noms; now: Date }) {
       <p>{nomMois(mois)} va du {jourLong(du)} au {jourLong(au)}, avec les salaires de {avant}.</p>
       <section className="g liste-stock budget-liste">
         <ul>
-          {ligne("Salaires", b.revenu.moi + b.revenu.elle, `${noms.moi} ${chf(b.revenu.moi)} · ${noms.elle} ${chf(b.revenu.elle)}`)}
+          {ligne("Salaires", b.revenu.moi + b.revenu.elle, `${noms.moi} ${chf(b.revenu.moi)}, ${noms.elle} ${chf(b.revenu.elle)}`)}
           {ligne("Vers le compte commun", b.entree)}
           {ligne("Charges du foyer", b.foyer)}
           {ligne("Reste au commun", b.resteCommun)}

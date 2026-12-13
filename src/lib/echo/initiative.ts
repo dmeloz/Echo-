@@ -33,7 +33,7 @@ export async function initiativePermise(): Promise<Record<string, Executant> | n
 
 // Ce qu'Echo reçoit à la place d'une phrase de la personne (rien de cela n'apparaît dans la discussion).
 // La consigne part en note de l'app : la phrase reste courte, et Echo répond avec Haiku (pas de plan à faire).
-export const PHRASE_BONJOUR = "Bonjour Echo !";
+export const PHRASE_BONJOUR = "Bonjour Echo.";
 export const NOTE_BONJOUR = "c'est le matin, la personne vient d'ouvrir l'app et n'a encore rien écrit. Écris-lui un petit mot pour bien commencer : "
   + "bonjour, puis ce qui compte aujourd'hui pour elle (rendez-vous, travail, choses importantes), en deux ou trois phrases courtes. "
   + "Une seule idée utile si tu en vois une. Regarde son agenda avant. Ne propose aucune action.";

@@ -22,6 +22,7 @@ export const OUTILS_CUISINE: Record<string, Executant> = {
       return {
         outil: "ajouter_courses", genre: "petit", libelle: lus.length > 1 ? `Courses : ${lus.length} articles` : `Courses : ${lus[0].nom}`,
         details: lus.length > 1 ? lus.map((l) => (l.qte ? `${l.nom} (${l.qte})` : l.nom)) : lus[0].qte ? [lus[0].qte] : [],
+        bouton: "Ajouter aux courses", recu: `Ajouté aux courses : ${lus.map((l) => l.nom).join(", ")}`,
         faire: async () => {
           // Un article déjà là peut revenir dans la liste (décoché) ou changer de quantité : on garde son état d'avant.
           const cles = new Set(lus.map((l) => cleDe(l.nom)));

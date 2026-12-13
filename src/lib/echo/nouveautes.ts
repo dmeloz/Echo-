@@ -4,6 +4,14 @@ export interface Nouveaute { jour: string; titre: string; points: string[] }
 
 export const NOUVEAUTES: Nouveaute[] = [
   {
+    jour: "2026-12-14", titre: "Echo plus sûr et plus lisible",
+    points: [
+      "Les boutons d'Echo disent ce qu'ils font (« Ajouter les 3 », « Enregistrer 42.50 CHF »). L'argent et ce qui efface se confirment un par un, et ce qu'Echo a deviné est écrit sous sa proposition.",
+      "Après chaque action, une ligne dit ce qui a été fait, avec Annuler. Réglages → Echo montre aussi ce qu'Echo a fait seul, et jusqu'à quand on peut l'annuler.",
+      "Réglages → Données et app : « Verre plus opaque » rend les cartes blanches, plus faciles à lire.",
+    ],
+  },
+  {
     jour: "2026-12-13", titre: "Echo plus calme",
     points: [
       "Le résumé du matin montre d'abord ta journée, puis le foyer, et se termine par « C'est tout pour aujourd'hui ».",

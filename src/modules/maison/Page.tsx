@@ -1,5 +1,5 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { Check, ChevronRight, Plus } from "pulsoicon-react";
+import { Broom, Check, ChevronRight, Plus } from "pulsoicon-react";
 import { useCallback, useEffect, useState } from "react";
 import { db } from "../../data/db";
 import { poserReglage, useReglage } from "../../data/hooks";
@@ -85,7 +85,7 @@ export function PageMaison(ctx: ContexteModule) {
   const ligne = (c: Corvee, sous: string) => <LigneCorvee key={c.id} c={c} sous={sous} ouvert={ouvert === c.id} onOuvrir={setOuvert} noms={noms} proprio={proprio} now={now} />;
   // L'app retient qui l'a faite : « il y a 8 jours par Sarah ». Une corvée donnée à moi le dit.
   const qui = (p?: Personne) => (p ? (p === proprio ? "toi" : noms[p]) : "");
-  const sousDue = (c: Corvee) => [pour(c, now) === proprio ? "pour toi" : c.piece, [depuis(c, now), c.fait && c.par ? `par ${qui(c.par)}` : ""].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
+  const sousDue = (c: Corvee) => [pour(c, now) === proprio ? "pour toi" : c.piece, [depuis(c, now), c.fait && c.par ? `par ${qui(c.par)}` : ""].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   const ajouter = () => { const lu = lireCorvee(texte); if (!lu) return; ajouterCorvees([lu]); setTexte(""); };
 
   return (
@@ -93,7 +93,9 @@ export function PageMaison(ctx: ContexteModule) {
       {choix}
       {corvees.length === 0 ? (
         <section className="g vide">
-          <p>Aucune corvée pour l'instant.</p>
+          <span className="vide-icone" aria-hidden="true"><Broom size={24} strokeWidth={1.8} animated={false} /></span>
+          <h2>Pas encore de corvées</h2>
+          <p>Choisis celles qui reviennent chez vous : l'app montre quand c'est le moment de les refaire.</p>
           <button type="button" className="bouton" onClick={() => setChoisir(true)}>Choisir dans la liste</button>
         </section>
       ) : (

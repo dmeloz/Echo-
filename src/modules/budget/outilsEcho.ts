@@ -97,6 +97,7 @@ async function noterDepense(e: Record<string, unknown>, ctx: ContexteEcho): Prom
   if (e.memeSiDejaNotee !== true && depenses.some((d) => d.jour === jour && d.c === c && d.cat === cat.id)) return `Une dépense de ${fr(c)} en ${cat.nom} est déjà notée pour le ${jourLong(jour)} (peut-être par un ticket de caisse). Demande à la personne ; si elle confirme que c'est une autre dépense, rappelle l'outil avec memeSiDejaNotee true.`;
   return {
     outil: "ajouter_depense", genre: "gros", libelle: `Dépense : ${quoi || cat.nom}, ${fr(c)}`,
+    bouton: `Enregistrer ${fr(c)}`, recu: `Dépense enregistrée : ${quoi || cat.nom}, ${fr(c)}`, raison: "Argent",
     details: [cat.nom, qui === "commun" ? "compte commun" : `payé par ${prenoms(ctx)[qui]}`, ...(jour !== today ? [jourLong(jour)] : [])],
     faire: async () => {
       const d = await ajouterDepense({ c, quoi, cat: cat.id, qui, jour }, ctx.now, true);

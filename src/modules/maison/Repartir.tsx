@@ -58,7 +58,7 @@ export function Repartir({ corvees, noms, proprio, now, onQuitter }: Pick<Contex
               {parts.map((p) => (
                 <li key={p.corvee.id}>
                   <div className="stock-ligne repartir-ligne">
-                    <b>{p.corvee.nom}<small>{p.fois > 1 ? `${p.fois} fois, ` : ""}{p.min} min{p.fixe ? " · toujours à cette personne" : ""}</small></b>
+                    <b>{p.corvee.nom}<small>{p.fois > 1 ? `${p.fois} fois, ` : ""}{p.min} min{p.fixe ? ", toujours à cette personne" : ""}</small></b>
                     <button type="button" className={`puce${p.qui === "elle" ? " p-elle" : ""}`} aria-pressed="true" disabled={p.fixe} aria-label={`${p.corvee.nom} : ${prenom(p.qui)}. Toucher pour donner à ${prenom(autre(p.qui))}`}
                       onClick={() => { vibrer(4); setChanges((c) => ({ ...c, [p.corvee.id]: autre(p.qui) })); }}>{prenom(p.qui)}</button>
                   </div>
@@ -69,7 +69,7 @@ export function Repartir({ corvees, noms, proprio, now, onQuitter }: Pick<Contex
           <p className="aide-champ">Pour la semaine : {noms[proprio]} {m[proprio]} min, {noms[l_autre]} {m[l_autre]} min. Jusqu'à {libelleJour(prop.jusqu, now).toLowerCase()}, puis tout redevient libre.</p>
           <div className="rangee gouts-pied">
             <button type="button" className="bouton-texte" onClick={onQuitter}>Plus tard</button>
-            {aRepartir.length > 0 && <button type="button" className="bouton" disabled={envoi} onClick={valider}>Valider</button>}
+            {aRepartir.length > 0 && <button type="button" className="bouton" disabled={envoi} onClick={valider}>Répartir comme ça</button>}
           </div>
         </>
       )}

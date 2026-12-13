@@ -3,6 +3,7 @@ import { auJour, nouvelId, z } from "../dates";
 import { MAX_CONVERSATION, MAX_MESSAGES, MAX_PHRASE, MAX_RESULTAT, MAX_SITUATION, MAX_TOURS, photoDe, phraseDe, tailleConversation } from "../../../supabase/functions/_shared/echo-outils";
 import { genreFinal, type Action, type ContexteEcho, type Executant } from "./outils";
 import { garderRetours, oublierRetours, suivre } from "./retour";
+import { ligneDe } from "./confirmation";
 import { lireMemoire, memoirePourEcho, type Souvenir } from "./memoire";
 
 // La boucle d'Echo. La phrase part au serveur (qui garde la clé et parle à Claude). Claude répond par du texte,
@@ -34,6 +35,8 @@ export interface ResultatEcho {
   faites: Faite[]; // déjà faites (petites choses sans demander)
   // La discussion à reprendre pour la phrase suivante (null : elle s'est arrêtée en route, on repartira de zéro).
   suite: Message[] | null;
+  // Echo a lu une photo dans cette discussion : la barre le dit à côté de ce qu'il propose (V2, EC2).
+  photoLue?: boolean;
 }
 
 // Une discussion trop longue repart à neuf, avec un court rappel de la dernière réponse d'Echo.
@@ -86,7 +89,7 @@ const estOutil = (b: Bloc): b is Extract<Bloc, { type: "tool_use" }> =>
 export async function lancerEcho(phrase: string, ctx: ContexteEcho, o: {
   appeler: Appeler; outils: Record<string, Executant>; seul: boolean;
   // Une action faite sans demander : notée au journal tout de suite.
-  noter?: (a: Action, phrase: string, ctx: ContexteEcho) => Promise<Faite>;
+  noter?: (a: Action, phrase: string, ctx: ContexteEcho, seul: boolean) => Promise<Faite>;
   // Où ranger ce qui est fait sans demander : l'appelant le garde même si un tour suivant échoue (pour proposer Annuler).
   faites?: Faite[];
   // La discussion jusque-là (Echo se souvient de ce qui a été dit), et la note de l'app sur la proposition précédente.
@@ -122,7 +125,7 @@ export async function lancerEcho(phrase: string, ctx: ContexteEcho, o: {
     dernierTexte = texteDe(blocs);
     const demandes = blocs.filter(estOutil);
     // La discussion ne se garde que si elle finit par une vraie réponse (le serveur refuse une réponse vide ou un outil sans résultat).
-    if (r.stop_reason !== "tool_use" || !demandes.length) return { reponse: dernierTexte, aConfirmer, faites, suite: blocs.length && !demandes.length ? sansPhoto(messages) : null };
+    if (r.stop_reason !== "tool_use" || !demandes.length) return { reponse: dernierTexte, aConfirmer, faites, suite: blocs.length && !demandes.length ? sansPhoto(messages) : null, photoLue };
 
     // Tous les résultats d'un tour partent ensemble, dans un seul message.
     const resultats: ResultatOutil[] = [];
@@ -143,15 +146,15 @@ export async function lancerEcho(phrase: string, ctx: ContexteEcho, o: {
         // Seul, Echo ne fait que des petites choses, et jamais dans une discussion où il a lu une photo : ce qu'on y lit
         // est une donnée, pas un ordre (V2, AS4). Tout le reste attend le oui de la personne, quoi que dise la consigne ou la photo.
         if (o.seul && !photoLue && a.genre === "petit" && o.noter) {
-          const f = await o.noter(a, phrase, ctx);
+          const f = await o.noter(a, phrase, ctx, true);
           faites.push(f);
-          resultats.push(res(`Fait : ${a.libelle}${a.details.length ? ` (${a.details.join(", ")})` : ""}.`));
+          resultats.push(res(`Fait : ${ligneDe(a)}.`));
           continue;
         }
         // Une 2e action sur la même tâche remplace la 1re.
         const i = a.cible ? aConfirmer.findIndex((x) => x.cible === a.cible) : -1;
         if (i >= 0) aConfirmer.splice(i, 1, a); else aConfirmer.push(a);
-        resultats.push(res(`Proposé à ${ctx.noms[ctx.proprio]} : ${a.libelle}${a.details.length ? ` (${a.details.join(", ")})` : ""}. Ce sera fait s'il ou elle dit oui.`));
+        resultats.push(res(`Proposé à ${ctx.noms[ctx.proprio]} : ${ligneDe(a)}. Ce sera fait s'il ou elle dit oui.`));
       } catch {
         resultats.push(res("L'app n'a pas pu faire cette action.", true));
       }
@@ -159,16 +162,17 @@ export async function lancerEcho(phrase: string, ctx: ContexteEcho, o: {
     messages.push({ role: "user", content: resultats });
   }
   // Le serveur force une réponse au dernier tour ; si elle manque, on le dit simplement.
-  return { reponse: dernierTexte || "J'ai dû m'arrêter là. Voici ce que j'ai préparé.", aConfirmer, faites, suite: null };
+  return { reponse: dernierTexte || "J'ai dû m'arrêter là. Voici ce que j'ai préparé.", aConfirmer, faites, suite: null, photoLue };
 }
 
 // Faire une action et la noter au journal. Annuler défait l'action et marque la ligne comme annulée.
-export async function executer(a: Action, phrase: string, ctx: ContexteEcho): Promise<Faite> {
+// seul : Echo l'a fait sans demander (« Petites choses sans demander ») ; le journal le dit (V2, EC5).
+export async function executer(a: Action, phrase: string, ctx: ContexteEcho, seul = false): Promise<Faite> {
   // Les lignes touchées sont notées : l'action pourra s'annuler plus tard depuis le journal (retour.ts).
   const { resultat: defaire, retours } = await suivre(() => a.faire());
   const id = nouvelId();
-  const ligne = [a.libelle, ...a.details].join(" · ");
-  await db.echo_journal.add({ id, quand: Date.now(), par: ctx.noms[ctx.proprio], demande: phrase.slice(0, 1000), action: ligne.slice(0, 200), outil: a.outil });
+  const ligne = ligneDe(a);
+  await db.echo_journal.add({ id, quand: Date.now(), par: ctx.noms[ctx.proprio], demande: phrase.slice(0, 1000), action: ligne.slice(0, 200), outil: a.outil, ...(seul ? { seul: true } : {}) });
   await garderRetours(id, retours).catch(() => {});
   return {
     action: a, ligne,

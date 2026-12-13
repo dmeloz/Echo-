@@ -71,7 +71,7 @@ export function Bienvenue({ noms, proprio, onFini, codeRecu }: { noms: Noms; pro
         </div>
         <div className="bv-boutons">
           {i < pages.length - 1 && <button className="bouton-texte" onClick={fin}>Passer</button>}
-          <button className="bouton" onClick={() => (i < pages.length - 1 ? setI(i + 1) : fin())}>{i < pages.length - 1 ? "Suivant" : `C'est parti, ${noms[qui]} !`}</button>
+          <button className="bouton" onClick={() => (i < pages.length - 1 ? setI(i + 1) : fin())}>{i < pages.length - 1 ? "Suivant" : `C'est parti, ${noms[qui]}`}</button>
         </div>
       </div>
     </div>

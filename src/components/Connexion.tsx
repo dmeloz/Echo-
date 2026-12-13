@@ -38,7 +38,7 @@ export function Connexion({ prenom: prenomConnu, proprio, onFini, onPlusTard, re
       value={prenomSaisi} onChange={(e) => setPrenomSaisi(e.target.value)} />
   );
   const creer = () => essayer(async () => { await creerFoyer(prenom, proprio); setInvitation(await inviter()); setEtape("inviter"); });
-  const rejoindre = (c: string) => essayer(async () => { await rejoindreFoyer(c, prenom); toast("Bienvenue dans le foyer !"); fini(); });
+  const rejoindre = (c: string) => essayer(async () => { await rejoindreFoyer(c, prenom); toast("Bienvenue dans le foyer. Tout ce que vous ajoutez se voit maintenant chez vous deux."); fini(); });
 
   const erreurs = erreur && <p className="bv-erreur" role="alert">{erreur}</p>;
   let corps: ReactNode;

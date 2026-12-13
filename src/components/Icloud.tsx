@@ -2,6 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { poserReglage, useReglage } from "../data/hooks";
 import { brancherIcloud, synchroniserIcloud, type Calendrier } from "../sync/icloud";
+import { INTERRUPTEUR } from "../lib/gestes";
 
 // Réglages · le calendrier iCloud : un interrupteur, le calendrier où vont les événements d'Echo, et c'est tout.
 export function SectionIcloud({ relie }: { relie: boolean }) {
@@ -28,7 +29,7 @@ export function SectionIcloud({ relie }: { relie: boolean }) {
       <span className="lab">Calendrier iCloud</span>
       <label className="module-ligne">
         <span><b>Relier à iCloud</b><small>Tes événements iCloud arrivent dans l'Agenda, et ceux que tu crées dans Echo partent dans iCloud.</small></span>
-        <input type="checkbox" role="switch" className="interrupteur" checked={actif} disabled={occupe || !relie} onChange={basculer} />
+        <input type="checkbox" role="switch" {...INTERRUPTEUR} className="interrupteur" checked={actif} disabled={occupe || !relie} onChange={basculer} />
       </label>
       {!relie && <p className="aide-champ">Relie d'abord ce téléphone au foyer, dans Réglages → Foyer.</p>}
       {occupe && <p className="aide-champ" aria-live="polite">Je parle à iCloud…</p>}

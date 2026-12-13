@@ -6,7 +6,8 @@ import type { Message } from "./boucle";
 
 // Une ligne d'action montrée sous la réponse d'Echo, et ce qu'elle est devenue.
 export type EtatAction = "fait" | "propose" | "oui" | "non" | "annule";
-export interface LigneEchange { texte: string; etat: EtatAction }
+// raison : pourquoi une grosse proposition se confirme seule (« Argent ») ; deduits : ce qu'Echo a deviné (V2, EC2, EC3).
+export interface LigneEchange { texte: string; etat: EtatAction; raison?: string; deduits?: string[] }
 // photo : une photo accompagnait la phrase (elle n'est pas gardée, seulement le fait qu'il y en avait une).
 export interface Echange { moi: string; echo: string; actions?: LigneEchange[]; photo?: boolean }
 // suite : la conversation à renvoyer au serveur ; note : ce que l'app dira à Echo avant la phrase suivante.

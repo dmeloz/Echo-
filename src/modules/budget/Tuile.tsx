@@ -14,7 +14,7 @@ export function TuileBudget({ proprio, now, aller }: ContexteModule) {
     const mois = moisDe(auJour(0, now)), b = bilan(d.postes, mois);
     const du = resteAPayer(d.apayer)[0];
     texte = du && du.echeance <= auJour(7, now) ? `À payer : ${du.titre}, ${chf(du.c)}`
-      : !d.postes.some((p) => aRemplir(p, mois)) || b.revenu[proprio] > 0 ? `Il te reste ${chfRond(b.reste[proprio])} · commun ${chfRond(b.resteCommun)}` : "Des montants à remplir";
+      : !d.postes.some((p) => aRemplir(p, mois)) || b.revenu[proprio] > 0 ? `Il te reste ${chfRond(b.reste[proprio])}, au commun ${chfRond(b.resteCommun)}` : "Des montants à remplir";
   }
   return (
     <a className="tuile" href="#budget" onClick={(e) => { e.preventDefault(); aller("budget"); }}>

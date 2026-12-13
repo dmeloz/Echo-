@@ -10,6 +10,7 @@ export interface LigneJournal {
   action: string;  // ce qu'Echo a fait, en mots simples (« Ajouté : Dentiste, jeudi 15 h »)
   outil: string;
   annule?: number; // quand la personne l'a annulé
+  seul?: true;     // Echo l'a fait sans demander (« Petites choses sans demander »)
 }
 
 const txt = (x: unknown, n: number) => (typeof x === "string" ? x.slice(0, n) : "");
@@ -20,7 +21,7 @@ export function nettoyerJournal(x: unknown): LigneJournal | null {
   const id = txt(o.id, 80), quand = nb(o.quand), action = txt(o.action, 200);
   if (!id || quand === null || !action) return null;
   const annule = nb(o.annule);
-  return { id, quand, par: txt(o.par, 40), demande: txt(o.demande, 1000), action, outil: txt(o.outil, 40), ...(annule ? { annule } : {}) };
+  return { id, quand, par: txt(o.par, 40), demande: txt(o.demande, 1000), action, outil: txt(o.outil, 40), ...(annule ? { annule } : {}), ...(o.seul === true ? { seul: true as const } : {}) };
 }
 
 // Le journal garde 90 jours : au démarrage, les lignes plus vieilles s'en vont (et partent aussi du foyer).

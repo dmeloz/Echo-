@@ -6,6 +6,8 @@ import App from "./App";
 import { suivreClavier } from "./lib/clavier";
 import { suivreMouvement } from "./lib/mouvement";
 import { poserRessorts } from "./lib/ressorts";
+import { appliquerVerre } from "./lib/verre";
+import { suivreTypo } from "./lib/typo";
 import "./styles.css";
 import "./finitions.css";
 
@@ -18,5 +20,7 @@ addEventListener("unhandledrejection", (e) => {
 suivreClavier();
 suivreMouvement();
 poserRessorts();
+appliquerVerre();
+suivreTypo();
 
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);

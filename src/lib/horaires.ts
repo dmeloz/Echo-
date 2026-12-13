@@ -33,13 +33,13 @@ const plageFr = ([a, b]: [string, string]) => `${h(a)} – ${h(b)}`;
 export const heuresDe = (code: Code) => CODES[code].plages.map(plageFr).join(" et ");
 export const debutDe = (code: Code) => CODES[code].plages[0]?.[0] ?? "";
 export const minutesDe = (code: Code) => CODES[code].plages.reduce((n, [a, b]) => n + minutes(b) - minutes(a), 0);
-// Ce qu'on affiche pour un jour : « Travail C5 · 8 h – 16 h 30 », « Vacances », « Repos ».
+// Ce qu'on affiche pour un jour : « Travail C5, 8 h – 16 h 30 », « Vacances », « Repos ».
 export function phraseDe(code: Code) {
   const c = CODES[code];
   if (!c.travail) return c.libelle;
   const heures = heuresDe(code);
-  if (!heures) return `Travail · ${c.libelle}`;
-  return c.court ? `Travail ${c.court} · ${heures}` : `Travail · ${heures}`;
+  if (!heures) return `Travail, ${c.libelle.toLowerCase()}`;
+  return c.court ? `Travail ${c.court}, ${heures}` : `Travail, ${heures}`;
 }
 
 // La petite ligne de l'accueil : ce qui reste du travail aujourd'hui, ou le jour off. Rien une fois le travail fini.
