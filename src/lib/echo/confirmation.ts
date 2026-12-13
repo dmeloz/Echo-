@@ -48,14 +48,16 @@ const chiffres = (t: string) => (t.match(/\d+/g) ?? []).map((n) => String(Number
 const mots = (t: string) => sansAccents(t.toLowerCase()).split(/[^a-z]+/).filter((m) => m.length >= 4);
 
 export function deduits(a: Action, phrases: string[], moi: string): string[] {
+  if (a.sansDeduits) return [];
   const dit = phrases.join(" ");
   const ditChiffres = new Set(chiffres(dit));
   const ditMots = new Set(mots(dit));
   return a.details.filter((d) => {
     // Un changement « avant → après » : seul l'après a pu être deviné.
     const v = d.includes("→") ? d.slice(d.lastIndexOf("→") + 1).trim() : d;
-    if (!v || NE_COMPTE_PAS.has(v) || /^\d+ étapes?$/.test(v) || v === moi) return false;
-    const m = mots(v).filter((x) => x !== sansAccents(moi.toLowerCase()));
+    // Un détail qui nomme celui qui écrit (« Dany », « payé par Dany ») : c'est lui, pas une devinette.
+    if (!v || NE_COMPTE_PAS.has(v) || /^\d+ étapes?$/.test(v) || mots(v).includes(sansAccents(moi.toLowerCase()))) return false;
+    const m = mots(v);
     const c = chiffres(v);
     // « Jeudi 18 déc. » : dit si le jour (« jeudi ») ou la date (« le 18 ») l'a été ; un montant : ses chiffres.
     if (c.length) return !(c.every((n) => ditChiffres.has(n)) || m.some((x) => ditMots.has(x)));

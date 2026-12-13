@@ -26,6 +26,8 @@ export interface Action {
   recu?: string;
   // Pourquoi une grosse action se confirme seule, en un mot (« Argent », « Suppression ») ; sans raison : elle touche l'autre (V2, EC2).
   raison?: string;
+  // Les détails décrivent ce qui existe déjà (la tâche cochée ou effacée, un souvenir) : rien n'y est deviné par Echo.
+  sansDeduits?: true;
   // Fait l'action, et rend de quoi l'annuler.
   faire: () => Promise<() => Promise<unknown>>;
 }
@@ -158,7 +160,7 @@ async function modifierTache(e: Record<string, unknown>, ctx: ContexteEcho): Pro
     maj.niveau === 2 ? "devient important" : maj.niveau === 1 ? "n'est plus important" : "",
   ].filter(Boolean);
   // Seuls le jour ou l'heure changent : le bouton dit où la tâche va.
-  const deplace = !!apres && Object.keys(maj).every((k) => ["jour", "heure", "fin"].includes(k));
+  const deplace = (!!maj.jour || !!maj.heure) && Object.keys(maj).every((k) => ["jour", "heure", "fin"].includes(k));
   return {
     outil: "modifier_tache", genre: maj.qui === autre(ctx.proprio) ? "gros" : genrePour(t, ctx), cible: t.id, libelle: `Changer : ${t.titre}`, details: changes,
     bouton: deplace ? `Déplacer à ${apres}` : "Changer", recu: deplace ? `Déplacé à ${apres} : ${t.titre}` : `Changé : ${t.titre}`,
@@ -179,7 +181,7 @@ async function cocherTache(e: Record<string, unknown>, ctx: ContexteEcho): Promi
   if (t.evt) return "Un rendez-vous ne se coche pas.";
   if (t.fait) return "Cette tâche est déjà faite.";
   return {
-    outil: "cocher_tache", genre: genrePour(t, ctx), cible: t.id, libelle: `Fait : ${t.titre}`, details: [libelleJour(t.jour, ctx.now)],
+    outil: "cocher_tache", genre: genrePour(t, ctx), cible: t.id, sansDeduits: true, libelle: `Fait : ${t.titre}`, details: [libelleJour(t.jour, ctx.now)],
     bouton: "Cocher", recu: `Coché : ${t.titre}`,
     faire: async () => {
       // Déjà cochée entre-temps (par l'autre, par exemple) : Annuler ne doit pas défaire son geste.
@@ -193,7 +195,7 @@ async function supprimerTache(e: Record<string, unknown>, ctx: ContexteEcho): Pr
   const t = await cible(e);
   if (typeof t === "string") return t;
   return {
-    outil: "supprimer_tache", genre: "gros", cible: t.id, libelle: `Effacer : ${t.titre}`, details: [quand(t.jour, t.heure, ctx.now), nomDe(ctx.noms, t.qui)],
+    outil: "supprimer_tache", genre: "gros", cible: t.id, sansDeduits: true, libelle: `Effacer : ${t.titre}`, details: [quand(t.jour, t.heure, ctx.now), nomDe(ctx.noms, t.qui)],
     bouton: "Effacer", recu: `Mis à la corbeille : ${t.titre}`, raison: "Suppression",
     faire: async () => {
       const fait = await mettreCorbeille(t.id);
@@ -217,7 +219,7 @@ export const OUTILS_BASE: Record<string, Executant> = {
       const refus = await refusSouvenir(t);
       if (refus) return REFUS_ECHO[refus];
       return {
-        outil: "retenir", genre: "petit", libelle: "Retenir", details: [t], bouton: "Retenir", recu: `Retenu : ${t}`,
+        outil: "retenir", genre: "petit", sansDeduits: true, libelle: "Retenir", details: [t], bouton: "Retenir", recu: `Retenu : ${t}`,
         faire: async () => {
           const s = await retenir(t, ctx.noms[ctx.proprio]);
           if (typeof s === "string") throw new Error(REFUS_ECHO[s]);
@@ -231,7 +233,7 @@ export const OUTILS_BASE: Record<string, Executant> = {
       const s = typeof e.id === "string" ? await db.echo_memoire.get(e.id) : undefined;
       if (!s) return "Ce souvenir n'existe pas (regarde les id de ta mémoire).";
       return {
-        outil: "oublier", genre: "gros", libelle: "Oublier", details: [s.texte], bouton: "Oublier", recu: `Oublié : ${s.texte}`, raison: "Suppression",
+        outil: "oublier", genre: "gros", sansDeduits: true, libelle: "Oublier", details: [s.texte], bouton: "Oublier", recu: `Oublié : ${s.texte}`, raison: "Suppression",
         faire: async () => { await oublier(s.id); return () => db.echo_memoire.put(s); },
       };
     },

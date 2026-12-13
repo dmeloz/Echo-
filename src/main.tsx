@@ -21,6 +21,7 @@ suivreClavier();
 suivreMouvement();
 poserRessorts();
 appliquerVerre();
-suivreTypo();
+// Pas dans l'Atelier (l'app y tourne dans un cadre) : il relève les textes de l'écran pour les retrouver dans le code, tels quels.
+if (window.top === window.self) suivreTypo();
 
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);

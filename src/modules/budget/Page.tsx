@@ -113,7 +113,9 @@ function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, ap
   const jours = enCours ? parJourDuMois(postes, depenses, mois, today, categories) : null;
   // Un seul bandeau à la fois (« une seule chose forte par écran ») : les montants à remplir d'abord, sans eux rien n'est juste ;
   // puis la clôture de l'année, puis le mois suivant. Les autres attendent leur tour.
-  const bandeau = vides > 0 ? "vides" : cloture ? "cloture" : demarrer ? "demarrer" : null;
+  // Un seul bandeau à la fois (V2, UN2). Ceux qui n'ont qu'un temps (la clôture en janvier, démarrer le mois en fin de mois)
+  // passent avant les montants à remplir, qui attendent : sinon une ligne restée à 0 les cacherait pour de bon.
+  const bandeau = cloture ? "cloture" : demarrer ? "demarrer" : vides > 0 ? "vides" : null;
   return (
     <>
       {jours && (

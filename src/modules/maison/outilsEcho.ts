@@ -73,7 +73,7 @@ export const OUTILS_MAISON: Record<string, Executant> = {
       const travail = (["moi", "elle"] as const).map((q) => `${ctx.noms[q]} ${prop.travail[q] ? heuresDites(prop.travail[q]) : "pas d'horaires posés"}`).join(", ");
       return {
         // Donner des corvées à l'autre : toujours demandé.
-        outil: "repartir_semaine", genre: "gros", libelle: "Répartir la semaine", bouton: "Répartir", recu: "Semaine répartie", raison: "Pour vous deux",
+        outil: "repartir_semaine", genre: "gros", sansDeduits: true, libelle: "Répartir la semaine", bouton: "Répartir", recu: "Semaine répartie", raison: "Pour vous deux",
         details: [...libres.map((p) => `${p.corvee.nom} : ${ctx.noms[p.qui]}`), `Corvées : ${ctx.noms.moi} ${m.moi} min, ${ctx.noms.elle} ${m.elle} min`, `Au travail : ${travail}`],
         // L'accord peut venir plus tard : on ne touche qu'aux corvées encore libres et pas changées entre-temps, et la semaine part du jour de l'accord.
         faire: async () => {

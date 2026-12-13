@@ -23,9 +23,10 @@ interface Props {
 }
 
 // Une proposition d'Echo : restent = les places (dans r.aConfirmer) de ce qui attend encore un oui ou un non (V2, EC2).
-type Proposition = { etat: "propose"; r: ResultatEcho; phrase: string; restent: number[] };
+// fil : la discussion où elle a été faite (passé ses 15 minutes, elle n'est plus à l'écran et ne se confirme plus).
+type Proposition = { etat: "propose"; r: ResultatEcho; phrase: string; restent: number[]; fil: string };
 type EtatEcho = null | { etat: "pense"; phrase: string; direct?: string; photo?: boolean } | Proposition;
-const proposition = (r: ResultatEcho, phrase: string): Proposition => ({ etat: "propose", r, phrase, restent: r.aConfirmer.map((_, k) => k) });
+const proposition = (r: ResultatEcho, phrase: string, fil: string): Proposition => ({ etat: "propose", r, phrase, restent: r.aConfirmer.map((_, k) => k), fil });
 
 // La discussion avec Echo (src/lib/echo/discussions.ts) : gardée sur le téléphone, même si l'app se ferme.
 // Elle reste « en cours » 15 minutes après le dernier message ; ensuite elle part chez les anciennes, qu'on peut relire et reprendre.
@@ -54,6 +55,9 @@ export function BarreAjout({ noms, proprio, ouverte, ecoute, texte, saisie, onTe
   const relie = !!useReglage<unknown>("foyer", null); // relié au foyer : la session suffit, pas besoin du code
   const seul = useReglage("echoSeul", false); // « Petites choses sans demander »
   const [echo, setEcho] = useState<EtatEcho>(null);
+  // Ce qui est à l'écran maintenant : un oui qui finit plus tard regarde ici si la proposition attend encore.
+  const echoRef = useRef<EtatEcho>(null);
+  useEffect(() => { echoRef.current = echo; }, [echo]);
   const [tache, setTache] = useState(false); // « Plutôt une tâche » : la phrase n'est pas pour un module
   const [simple, setSimple] = useState(false); // Echo n'a pas répondu : on reste en mode simple pour cette phrase
   // Une photo à montrer à Echo (un courrier, le frigo, un mot écrit à la main) : elle part avec la phrase, et n'est gardée nulle part.
@@ -227,6 +231,12 @@ export function BarreAjout({ noms, proprio, ouverte, ecoute, texte, saisie, onTe
     const { r, phrase } = e;
     // L'échange de cette proposition (le dernier) : ses lignes sont ce qu'Echo a fait seul, puis ses propositions, dans l'ordre.
     const f = filActuel();
+    // La discussion a passé ses 15 minutes : elle est rangée, Echo l'a oubliée, et on ne fait rien de ce qui n'est plus à l'écran.
+    if (f?.id !== e.fil) {
+      annulerEcho();
+      toast("Cette proposition date de plus de 15 minutes : rien n'a été fait. Redemande-la à Echo si tu la veux toujours.", { duration: 7000 });
+      return;
+    }
     const id = f?.id ?? "", i = (f?.echanges.length ?? 0) - 1, base = r.faites.length;
     const poser = (ls: number[], etat: EtatAction) => poserActions(id, i, (l) => l.map((a, j) => (ls.includes(j - base) ? { ...a, etat } : a)));
     // Ces propositions passent à « fait » tout de suite ; s'il en manque, la suite passe à « pas fait ».
@@ -239,17 +249,31 @@ export function BarreAjout({ noms, proprio, ouverte, ecoute, texte, saisie, onTe
     const enCours = (async () => {
       await precedent; // un oui à la fois, dans l'ordre des touchers
       const faites: Faite[] = [];
-      const fait = () => noter(dire(noms[proprio], `a dit oui. Fait : ${faites.map((x) => x.ligne).join(" ; ")}.${faites.length < actions.length ? " La suite n'a pas pu être faite." : ""}${restent.length ? " Le reste de ta proposition attend encore sa réponse." : ""}`));
+      // La proposition est-elle encore à l'écran (la même, ou plus rien depuis ce oui) ? Lu à la fin, pas au toucher :
+      // entre-temps on a pu dire « Non » au reste, ou envoyer une autre phrase.
+      const memeEncore = (x: EtatEcho) => x?.etat === "propose" && x.r === r;
+      const fait = () => {
+        const attend = memeEncore(echoRef.current) && (echoRef.current as Proposition).restent.length > 0;
+        noter(dire(noms[proprio], `a dit oui. Fait : ${faites.map((x) => x.ligne).join(" ; ")}.${faites.length < actions.length ? " La suite n'a pas pu être faite." : ""}${attend ? " Le reste de ta proposition attend encore sa réponse." : ""}`));
+      };
       try {
         for (const a of actions) faites.push(await executer(a, phrase, ctx()));
       } catch {
         if (!faites.length) {
-          // Rien de fait : ces propositions reviennent, avec leurs boutons, pour réessayer.
-          poser(ks, "propose");
-          setEcho((x) => (x?.etat === "propose" && x.r === r ? { ...x, restent: [...x.restent, ...ks].sort((a, b) => a - b) }
-            : !x && num === demande.current ? { ...proposition(r, phrase), restent: ks } : x));
           trembler(boite.current);
-          toast("Pas enregistré : le téléphone manque peut-être de place. La proposition est gardée : libère un peu de stockage, puis touche de nouveau le bouton.", { duration: 8000 });
+          const x = echoRef.current;
+          if (memeEncore(x) || (!x && num === demande.current)) {
+            // Rien de fait, et la proposition est toujours là : ces lignes reviennent, avec leurs boutons, pour réessayer.
+            poser(ks, "propose");
+            setEcho((y) => (memeEncore(y) ? { ...(y as Proposition), restent: [...(y as Proposition).restent, ...ks].sort((a, b) => a - b) }
+              : !y && num === demande.current ? { ...proposition(r, phrase, e.fil), restent: ks } : y));
+            toast("Pas enregistré : le téléphone manque peut-être de place. La proposition est gardée : libère un peu de stockage, puis touche de nouveau le bouton.", { duration: 8000 });
+            return;
+          }
+          // Une autre phrase est partie depuis : plus de bouton pour réessayer, on le dit (à l'écran et à Echo).
+          poser(ks, "non");
+          noter(dire(noms[proprio], `a dit oui, mais l'enregistrement a raté : ${actions.map(ligneDe).join(" ; ")}. Rien de cela n'a été fait.`));
+          toast("Pas enregistré : le téléphone manque peut-être de place. Rien n'a été fait : libère un peu de stockage, puis redemande à Echo.", { duration: 8000 });
           return;
         }
         // Une partie faite : on ne la refait pas, on propose de l'annuler.
@@ -318,7 +342,7 @@ export function BarreAjout({ noms, proprio, ouverte, ecoute, texte, saisie, onTe
       };
       const base = filActuel() ?? avant ?? nouveauFil();
       setFil({ ...base, suite: r.suite ?? [], echanges: [...base.echanges, echange].slice(-MAX_ECHANGES), quand: Date.now(), parle: Date.now(), note: undefined });
-      setEcho(r.aConfirmer.length ? proposition(r, phrase) : null);
+      setEcho(r.aConfirmer.length ? proposition(r, phrase, base.id) : null);
     } catch (e) {
       // Echo a fait des petites choses avant de s'arrêter : on le dit, avec Annuler, et on ne repasse pas en mode simple (doublons).
       if (dejaFaites.length) {
@@ -416,7 +440,7 @@ export function BarreAjout({ noms, proprio, ouverte, ecoute, texte, saisie, onTe
               </>}
             </>}
           </div>
-          {!vueAnciennes && echo?.etat === "propose" && echo.restent.length > 0 && (
+          {!vueAnciennes && fil && echo?.etat === "propose" && echo.restent.length > 0 && (
             <Confirmation e={echo} autre={noms[autre(proprio)]} onOui={(ks) => confirmer(echo, ks)} onNon={() => refuser(echo)}
               onModifier={() => {
                 const { note: _note, ...pre } = echo.r.aConfirmer[echo.restent[0]].brouillon!;
@@ -498,16 +522,20 @@ function Confirmation({ e, autre, onOui, onNon, onModifier }: { e: Proposition; 
   const modifier = e.restent.length === 1 && actions[e.restent[0]].brouillon
     ? <button type="button" className="bouton-texte" onPointerDown={garder} onClick={onModifier}>Modifier</button> : null;
   const non = <button type="button" className="bouton-texte" onPointerDown={garder} onClick={onNon}>{e.restent.length < actions.length ? "Non pour le reste" : "Non"}</button>;
-  const oui = (ks: number[]) => <button type="button" className="bouton echo-ok" onPointerDown={garder} onClick={() => onOui(ks)}>{boutonDe(actions, ks)}</button>;
+  // Une seule ligne : un bouton plein. Plusieurs : des boutons clairs, chacun relié au texte de sa ligne
+  // (deux « Ajouter » se distinguent par ce qu'ils ajoutent) ; rien ne crie plus fort qu'une autre ligne.
+  const oui = (ks: number[], ligne?: string) => (
+    <button type="button" className={`bouton echo-ok${ligne ? " second" : ""}`} aria-describedby={ligne} onPointerDown={garder} onClick={() => onOui(ks)}>{boutonDe(actions, ks)}</button>
+  );
   if (gs.length === 1) return <div className="pied-ap echo-choix">{non}{modifier}{oui(gs[0].ks)}</div>;
   return (
     <div className="echo-choix-liste">
       {gs.map((g) => {
-        const a = actions[g.ks[0]];
+        const a = actions[g.ks[0]], ligne = `echo-ligne-${g.ks.join("-")}`;
         return (
           <div key={g.ks.join("-")} className={`echo-choix-ligne${g.gros ? " gros" : ""}`}>
-            <span>{g.gros && <span className="tag imp">{raisonDe(a, autre)}</span>}{g.ks.length > 1 ? `${g.ks.length} petites choses` : a.libelle}</span>
-            {oui(g.ks)}
+            <span id={ligne}>{g.gros && <span className="tag imp">{raisonDe(a, autre)}</span>}{g.ks.length > 1 ? `${g.ks.length} petites choses` : a.libelle}</span>
+            {oui(g.ks, ligne)}
           </div>
         );
       })}

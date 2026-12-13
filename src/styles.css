@@ -349,9 +349,11 @@ details.faites summary { padding: 6px 4px; color: var(--discret); }
 .clavier-ouvert .barre-bas { bottom: calc(var(--clavier) + 8px); }
 .clavier-ouvert .capsule { bottom: calc(var(--clavier) + 5px); }
 .barre-ouverte [data-sonner-toaster] { bottom: calc(env(safe-area-inset-bottom, 0px) + 17px + 68px) !important; }
-/* La discussion avec Echo ouverte : les messages passent en haut, sous sa tête, pour ne pas cacher les boutons
-   de ce qui attend encore un oui (V2, EC2 : on confirme une chose à la fois). */
+/* La discussion avec Echo ouverte : les messages passent en haut, sous sa tête (Nouvelle, Fermer), pour ne pas cacher
+   les boutons de ce qui attend encore un oui (V2, EC2 : on confirme une chose à la fois). Chaque message est accroché
+   par le haut et les plus anciens se rangent dessous (--lift), comme le ferait un Toaster placé en haut. */
 :root:has(.echo-ecran) [data-sonner-toaster] { top: calc(env(safe-area-inset-top, 0px) + 70px) !important; bottom: auto !important; }
+:root:has(.echo-ecran) [data-sonner-toaster] [data-sonner-toast] { top: 0 !important; bottom: auto !important; --lift: 1; }
 .menu-ouvert [data-sonner-toaster], .feuille-ouverte [data-sonner-toaster] { opacity: 0; pointer-events: none; }
 #root { height: 100%; }
 
@@ -1113,8 +1115,8 @@ button.jour-repas:active { background: rgb(255 255 255 / .55); }
    les petites ensemble. Une grosse a un contour un peu plus marqué. */
 .echo-choix-liste { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid rgb(18 40 58 / .08); }
 .echo-choix-liste .echo-choix { padding-top: 0; border-top: 0; }
-.echo-choix-ligne { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 10px; border-radius: var(--r2); background: rgb(18 40 58 / .04); font-size: 14px; }
-.echo-choix-ligne.gros { box-shadow: inset 0 0 0 1px rgb(18 40 58 / .18); }
+.echo-choix-ligne { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 10px; border-radius: var(--r2); background: var(--verre-fort); font-size: 14px; }
+.echo-choix-ligne.gros { box-shadow: inset 0 0 0 1px var(--trait), inset 0 0 0 1px var(--trait); }
 .echo-choix-ligne > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .echo-choix-ligne .tag { display: inline-block; margin-right: 6px; border-radius: 999px; padding: 2px 8px; font-size: 13px; font-weight: 600; background: var(--bleu-pale); color: var(--accent-texte); }
 .echo-choix-ligne .echo-ok { flex: none; max-width: 55%; padding: 8px 14px; min-height: 44px; text-wrap: balance; }

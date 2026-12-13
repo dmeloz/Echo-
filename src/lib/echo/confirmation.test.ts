@@ -64,6 +64,11 @@ describe("ce qu'Echo a deviné (V2, EC3)", () => {
   });
   it("le prénom de celui qui écrit et les mots fixes ne comptent pas", () => {
     expect(deduits(action({ details: ["Demain", "Dany", "revient", "important", "3 étapes"] }), ["demain"], "Dany")).toEqual([]);
+    expect(deduits(action({ details: ["par Dany"] }), ["vaisselle faite"], "Dany")).toEqual([]);
+    expect(deduits(action({ details: ["par Sarah"] }), ["vaisselle faite"], "Dany")).toEqual(["par Sarah"]);
+  });
+  it("ce qui existe déjà (une tâche à cocher, un souvenir) n'est jamais deviné", () => {
+    expect(deduits(action({ sansDeduits: true, details: ["Mardi 9 déc.", "Sarah"] }), ["efface le garage"], "Dany")).toEqual([]);
   });
   it("un montant : ses chiffres, avec ou sans virgule", () => {
     const d = action({ details: ["Courses", "compte commun"] });

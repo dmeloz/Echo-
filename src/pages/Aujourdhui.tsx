@@ -108,12 +108,22 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
   const soir = heureSoir(useReglage<Rappels>("rappels", RAPPELS_DEFAUT));
   // La notification du soir touchée (« aujourdhui/soir ») : la carte revient, même déjà fermée ce soir.
   const [soirDemande, setSoirDemande] = useState(() => lireOuverture("aujourdhui") === "soir");
+  // Chaque notification touchée compte : la carte est sous la journée, on la fait venir à l'écran (V2, AU1).
+  const [appelSoir, setAppelSoir] = useState(() => (soirDemande ? 1 : 0));
   useEffect(() => {
     finirOuverture("aujourdhui");
-    const ouvrir = () => { if (lireOuverture("aujourdhui") === "soir") setSoirDemande(true); finirOuverture("aujourdhui"); };
+    const ouvrir = () => { if (lireOuverture("aujourdhui") === "soir") { setSoirDemande(true); setAppelSoir((n) => n + 1); } finirOuverture("aujourdhui"); };
     addEventListener("echo-ouvrir", ouvrir);
     return () => removeEventListener("echo-ouvrir", ouvrir);
   }, []);
+  useEffect(() => {
+    if (!appelSoir) return;
+    const id = requestAnimationFrame(() => {
+      const reduit = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      document.querySelector(".point-soir")?.scrollIntoView({ behavior: reduit ? "auto" : "smooth", block: "center" });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [appelSoir]);
   const carteSoir = useReglage("pointSoir", true), soirVu = useReglage<string>("soirVu", "");
   const pointSoir = soirDemande || (carteSoir && soirVu !== today && nowMin >= minutes(soir));
   const faitesMiennes = faites.filter((t) => t.qui === proprio || t.qui === "nous").length;
@@ -213,7 +223,8 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
 
       {/* Le point du soir vient sous la journée : les blocs du haut gardent leur place à toute heure (V2, AU1). */}
       {pointSoir && <PointDuSoir today={today} faites={faitesMiennes} reste={resteSoir} avecBudget={avecBudget} onDepense={noterDepense} onFermer={() => setSoirDemande(false)} />}
-      {/* Le foyer en direct : une carte vivante par module (glisser pour passer de l'une à l'autre), l'urgente devant.
+      {/* Le foyer en direct : une carte vivante par module (glisser pour passer de l'une à l'autre). Les cartes gardent leur place ;
+          la bande s'ouvre une fois sur la carte urgente (CarteVivante).
           Un module sans carte garde sa ligne calme de la journée. */}
       {modules.some((m) => m.Carte && m.etat === "construit") && (
         <section className="foyer-direct" aria-label="Le foyer en direct">
