@@ -55,8 +55,9 @@ export function fauxServeur() {
       if (enPanne(quoi)) return PANNE;
       if (this.ecriture || this.changement) { const f = etat.juste_avant_ecriture; etat.juste_avant_ecriture = null; f?.(); }
       if (this.changement && this.table === "abonnements") {
-        for (const l of etat.abonnements.filter((x) => this.filtres.every((f) => f(x)))) Object.assign(l, this.changement);
-        return { data: null, error: null, status: 204 };
+        const visees = etat.abonnements.filter((x) => this.filtres.every((f) => f(x)));
+        for (const l of visees) Object.assign(l, this.changement);
+        return { data: visees.map((l) => ({ id: l.id })), error: null, status: 200 };
       }
       if (this.changement) {
         const visees = etat.elements.filter((l) => this.filtres.every((f) => f(l as unknown as Record<string, unknown>)));

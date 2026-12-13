@@ -95,7 +95,8 @@ export function ResumeMatin({ taches: toutes, noms, proprio, now, modules = [] }
   const ecouter = () => {
     if (!parle()) return;
     if (speechSynthesis.speaking) { speechSynthesis.cancel(); setLecture(false); return; }
-    const u = new SpeechSynthesisUtterance(texteLu({ ...r, phrase: sansProfite(r.phrase) }, modulesDits.map((d) => `${d.libelle} : ${d.phrases.join(" ")}`)));
+    // Comme à l'écran : la phrase de fin seulement une fois que les modules ont parlé.
+    const u = new SpeechSynthesisUtterance(texteLu({ ...r, phrase: sansProfite(r.phrase), fin: dits === null ? "" : r.fin }, modulesDits.map((d) => `${d.libelle} : ${d.phrases.join(" ")}`)));
     u.lang = "fr-FR";
     u.onend = () => setLecture(false);
     setLecture(true);

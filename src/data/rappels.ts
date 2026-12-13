@@ -153,13 +153,18 @@ async function abonnementActuel() {
 
 // Les nouvelles de ce téléphone (V2, TE4) : après une synchro réussie, au plus une fois par heure, le serveur note l'heure.
 // S'il n'a plus de nouvelles depuis 48 h, il prévient ce téléphone une fois (« ouvre Echo »). Un serveur sans la colonne : rien.
+// Noté par abonnement : un nouvel abonnement (nouvelle adresse) est noté tout de suite. Une erreur (serveur sans la colonne,
+// réseau) fait attendre une heure aussi ; une ligne pas encore créée, non : on réessaie à la synchro suivante.
 const VU = "echo-vu";
 export async function noterVu(now = Date.now()): Promise<void> {
-  try { if (now - Number(localStorage.getItem(VU) ?? 0) < 3600_000) return; } catch { return; }
   const a = await abonnementActuel();
   if (!a) return;
-  const { error } = await (await serveur()).from("abonnements").update({ vu: new Date(now).toISOString() }).eq("endpoint", a.endpoint);
-  if (!error) try { localStorage.setItem(VU, String(now)); } catch { /* stockage fermé : on réessaiera */ }
+  let dernier: { e?: string; t?: number } = {};
+  try { dernier = JSON.parse(localStorage.getItem(VU) ?? "{}") ?? {}; } catch { /* rien de noté */ }
+  if (dernier.e === a.endpoint && now - Number(dernier.t ?? 0) < 3600_000) return;
+  const { data, error } = await (await serveur()).from("abonnements").update({ vu: new Date(now).toISOString() }).eq("endpoint", a.endpoint).select("id");
+  if (!error && !data?.length) return;
+  try { localStorage.setItem(VU, JSON.stringify({ e: a.endpoint, t: now })); } catch { /* stockage fermé : on réessaiera */ }
 }
 
 // La notification test de Réglages → Notifications : le serveur l'envoie à ce téléphone. Rend une phrase à montrer.

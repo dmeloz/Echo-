@@ -473,8 +473,10 @@ describe("les papiers", () => {
     expect(await OUTILS_MAISON.ranger_papier.preparer!({ titre: "Prime ménage", aFaire: "payer", pourLe: "2026-02-31", montantFrancs: 300 }, ctx)).toMatch(/date/);
     const a = await OUTILS_MAISON.ranger_papier.preparer!({ titre: "Prime assurance ménage", dossier: "assurances", aFaire: "payer", pourLe: "2026-12-31", montantFrancs: 312.5, revient: "an", deQui: "La Mobilière", note: "" }, ctx);
     if (typeof a === "string") throw new Error(a);
-    // Un montant à payer : de l'argent, toujours demandé (V2, AS4).
+    // Une facture à payer : de l'argent, toujours demandé (V2, AS4), même sans montant lu ; un papier à garder reste une petite chose.
     expect(a).toMatchObject({ genre: "gros", libelle: "Papier : Prime assurance ménage" });
+    expect(await OUTILS_MAISON.ranger_papier.preparer!({ titre: "Facture Swisscom", aFaire: "payer", pourLe: "2026-12-31", montantFrancs: 0 }, ctx)).toMatchObject({ genre: "gros" });
+    expect(await OUTILS_MAISON.ranger_papier.preparer!({ titre: "Contrat de bail", aFaire: "", pourLe: "", montantFrancs: 0 }, ctx)).toMatchObject({ genre: "petit" });
     const defaire = await a.faire();
     expect(await OUTILS_MAISON.voir_papiers.lire!({}, ctx)).toMatchObject({ papiers: [{ titre: "Prime assurance ménage", dossier: "Assurances", deQui: "La Mobilière", aFaire: "à payer", pourLe: "2026-12-31", revient: "chaque année" }] });
     expect(await OUTILS_MAISON.ranger_papier.preparer!({ titre: "prime assurance ménage", aFaire: "", pourLe: "" }, ctx)).toMatch(/déjà rangé/);

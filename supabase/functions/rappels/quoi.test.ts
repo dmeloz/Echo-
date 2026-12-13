@@ -207,8 +207,15 @@ describe("rappels : plus de nouvelles d'un téléphone (V2, TE4)", () => {
   const il = (h: number) => new Date(a7h30.getTime() - h * 3600_000).toISOString();
   it("le dit une fois, à l'heure du matin, le jour où le silence passe 48 h", () => {
     const r = aEnvoyer({ ...a, vu: il(50) }, [], a7h30);
-    expect(r).toEqual([{ cle: "v|tel1|2026-11-27", titre: "Echo attend des nouvelles de ce téléphone", texte: "Pas de synchro depuis 2 jours. Ouvre Echo une fois pour tout remettre à jour.", tag: "nouvelles" }]);
+    expect(r).toEqual([{ cle: `v|tel1|${il(50)}`, titre: "Echo attend des nouvelles de ce téléphone", texte: "Pas de synchro depuis 2 jours. Ouvre Echo une fois pour tout remettre à jour.", tag: "nouvelles" }]);
     expect(aEnvoyer({ ...a, vu: il(50) }, [], a18h00)).toEqual([]);
+  });
+  it("deux matins dans la fenêtre : la même clé, donc une seule notification", () => {
+    const vu = il(47.97);
+    const jour1 = aEnvoyer({ ...a, vu }, [], new Date(a7h30.getTime() + 3 * 60_000));
+    const jour2 = aEnvoyer({ ...a, vu }, [], new Date(a7h30.getTime() + 24 * 3600_000));
+    expect(jour1.map((e) => e.cle)).toEqual([`v|tel1|${vu}`]);
+    expect(jour2.map((e) => e.cle)).toEqual([`v|tel1|${vu}`]);
   });
   it("rien avant 48 h, rien après 72 h (une seule fois), rien si on ne sait pas", () => {
     expect(aEnvoyer({ ...a, vu: il(30) }, [], a7h30)).toEqual([]);

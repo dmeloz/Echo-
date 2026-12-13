@@ -155,11 +155,12 @@ export function aEnvoyer(a: Abonne, tachesLues: TacheLue[], now: Date, papiers: 
       });
     }
   }
-  // Plus de nouvelles depuis 48 h (V2, TE4) : on le dit une fois, à l'heure du résumé du matin (9 h sans résumé),
-  // le seul jour où le silence est entre 48 et 72 h. Ce qui n'a pas pu partir de ce téléphone partira à l'ouverture.
+  // Plus de nouvelles depuis 48 h (V2, TE4) : on le dit à l'heure du résumé du matin (9 h sans résumé), quand le silence
+  // est entre 48 et 72 h, et une seule fois par silence (la clé suit la date des dernières nouvelles).
+  // Ce qui n'a pas pu partir de ce téléphone partira à l'ouverture.
   const silence = a.vu ? now.getTime() - Date.parse(a.vu) : NaN;
   if (silence >= 48 * 3600_000 && silence < 72 * 3600_000 && sonne(a.matin ?? "09:00")) envois.push({
-    cle: `v|${a.id}|${ici.jour}`,
+    cle: `v|${a.id}|${a.vu}`,
     titre: "Echo attend des nouvelles de ce téléphone",
     texte: "Pas de synchro depuis 2 jours. Ouvre Echo une fois pour tout remettre à jour.",
     tag: "nouvelles", // ouvrir Echo suffit : la synchro part à l'ouverture

@@ -270,11 +270,14 @@ export function BarreAjout({ noms, proprio, ouverte, ecoute, texte, saisie, onTe
     const vivante = parleRecemment(avant);
     const aEcran = !!avant?.echanges.some((e) => e.moi);
     const rappel = vivante || sansRappel ? "" : aEcran && avant ? rappelDe(avant, Date.now(), 700, true) : rappelDe(anciennes()[0]);
+    // La discussion reprise, ou celle dont Echo reçoit un rappel : si Echo y a lu une photo, rien n'est fait seul (V2, AS4).
+    const reprise = vivante ? avant : sansRappel ? undefined : aEcran && avant ? avant : anciennes()[0];
+    const photoLue = !!reprise?.echanges.some((e) => e.photo);
     sansRappel = false;
     const dejaFaites: Faite[] = [];
     try {
       const r = await lancerEcho(phrase, ctx(), {
-        appeler: appelerServeur(code), outils: outilsEcho(actifs), seul, noter: executer, faites: dejaFaites,
+        appeler: appelerServeur(code), outils: outilsEcho(actifs), seul: seul && !photoLue, noter: executer, faites: dejaFaites,
         discussion: vivante ? avant?.suite : undefined, note: [rappel, avant?.note].filter(Boolean).join(" "), photo: jointe ?? undefined,
         // La réponse s'écrit sous les yeux, comme dans l'app Claude.
         enDirect: (t) => { if (num === demande.current) setEcho({ etat: "pense", phrase, direct: t, photo: !!jointe }); },

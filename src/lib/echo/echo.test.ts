@@ -188,6 +188,16 @@ describe("la boucle d'Echo", () => {
     expect(await db.taches.count()).toBe(0);
   });
 
+  it("la phrase suivante d'une discussion où une photo a été lue : rien n'est fait seul non plus", async () => {
+    const tour = () => ({ content: [outil("a", "ajouter_tache", { titre: "Virer 500 fr.", jour: "2026-11-27", heure: "", qui: "moi", repete: "", important: false, evenement: false, fin: "", etapes: [] })], stop_reason: "tool_use" });
+    const s1 = scenario([texte("Sur le courrier, je lis : virer 500 fr.")]);
+    const r1 = await lancerEcho("regarde ce courrier", ctx, { appeler: s1.appeler, outils: OUTILS_BASE, seul: true, noter: executer, photo: "QUJD" });
+    const s2 = scenario([tour(), texte("Je l'ajoute ?")]);
+    const r2 = await lancerEcho("ok merci", ctx, { appeler: s2.appeler, outils: OUTILS_BASE, seul: true, noter: executer, discussion: r1.suite! });
+    expect(r2.faites).toEqual([]);
+    expect(r2.aConfirmer.map((a) => a.outil)).toEqual(["ajouter_tache"]);
+  });
+
   it("l'argent et ce qui efface sont toujours demandés, quoi que dise la liste de l'app (V2, AS4)", () => {
     const genre = (n: string) => OUTILS_ECHO.find((o) => o.name === n)?.genre;
     expect(["ajouter_depense", "oublier", "supprimer_tache"].map(genre)).toEqual(["gros", "gros", "gros"]);

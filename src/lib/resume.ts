@@ -90,5 +90,5 @@ export function construireResume(taches: Tache[], noms: Noms, proprio: Personne,
 export function texteLu(r: Resume, modules: string[] = []): string {
   const soi = r.sections.filter((s) => s.id !== "autre").map((s) => s.dit);
   const lautre = r.sections.filter((s) => s.id === "autre").map((s) => s.dit);
-  return [r.salut, r.phrase, ...soi, ...modules, ...lautre, r.fin].join(" ");
+  return [r.salut, r.phrase, ...soi, ...modules, ...lautre, r.fin].filter(Boolean).join(" ");
 }

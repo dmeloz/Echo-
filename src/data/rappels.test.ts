@@ -15,12 +15,14 @@ const pushManager = {
   subscribe: async () => { if (!telephone.peutSAbonner) throw new Error("NotAllowedError"); telephone.abonne = true; return sub; },
 };
 vi.stubGlobal("navigator", { onLine: true, serviceWorker: { ready: Promise.resolve({ pushManager }), getRegistration: async () => ({ pushManager }) } });
+const memoire = new Map<string, string>();
+vi.stubGlobal("localStorage", { getItem: (k: string) => memoire.get(k) ?? null, setItem: (k: string, v: string) => void memoire.set(k, v), removeItem: (k: string) => void memoire.delete(k) });
 
 import { db } from "./db";
 import { envoyerTest, noterVu, rattacherRappels, reglerRappels, suivreRepas, verifierRappels } from "./rappels";
 
 beforeEach(async () => {
-  await db.reglages.clear(); etat.appels.length = 0; etat.abonnements.length = 0; etat.panne = false; etat.fonctions = {};
+  await db.reglages.clear(); memoire.clear(); etat.appels.length = 0; etat.abonnements.length = 0; etat.panne = false; etat.fonctions = {};
   Object.assign(telephone, { permission: "granted", abonne: true, peutSAbonner: true });
 });
 
@@ -159,8 +161,6 @@ describe("les rappels vérifiés à chaque ouverture", () => {
 
 describe("les nouvelles de ce téléphone (V2, TE4)", () => {
   it("après une synchro, l'heure est notée sur son abonnement, au plus une fois par heure", async () => {
-    const memoire = new Map<string, string>();
-    vi.stubGlobal("localStorage", { getItem: (k: string) => memoire.get(k) ?? null, setItem: (k: string, v: string) => void memoire.set(k, v) });
     etat.abonnements.push({ endpoint: abonnement.endpoint, vu: null }, { endpoint: "https://autre", vu: null });
     const t0 = Date.parse("2026-12-13T08:00:00Z");
     await noterVu(t0);
@@ -169,6 +169,13 @@ describe("les nouvelles de ce téléphone (V2, TE4)", () => {
     expect(etat.abonnements[0].vu).toBe("2026-12-13T08:00:00.000Z");
     await noterVu(t0 + 61 * 60_000);
     expect(etat.abonnements[0].vu).toBe("2026-12-13T09:01:00.000Z");
+  });
+  it("une ligne pas encore créée : rien n'est noté, on réessaie à la synchro suivante", async () => {
+    const t0 = Date.parse("2026-12-13T08:00:00Z");
+    await noterVu(t0);
+    etat.abonnements.push({ endpoint: abonnement.endpoint, vu: null });
+    await noterVu(t0 + 60_000);
+    expect(etat.abonnements[0].vu).toBe("2026-12-13T08:01:00.000Z");
   });
 });
 
