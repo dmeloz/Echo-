@@ -4,6 +4,14 @@ export interface Nouveaute { jour: string; titre: string; points: string[] }
 
 export const NOUVEAUTES: Nouveaute[] = [
   {
+    jour: "2026-12-13", titre: "Echo plus fiable",
+    points: [
+      "Les nouvelles versions s'installent seules quand tu quittes Echo, sauf si tu étais en train d'écrire.",
+      "Réglages → Données et app montre l'état d'Echo : la dernière synchro, ce qui n'est pas encore parti au foyer, les notifications.",
+      "Le budget s'exporte en tableur (deux fichiers CSV pour Numbers ou Excel).",
+    ],
+  },
+  {
     jour: "2026-11-30", titre: "Le nouveau départ",
     points: [
       "Echo repart de zéro avec vos vraies données : un court parcours fait relire le foyer, les rappels, l'agenda, le budget et la cuisine.",

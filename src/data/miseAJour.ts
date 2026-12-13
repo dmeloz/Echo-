@@ -74,5 +74,20 @@ export async function mettreAJour(): Promise<ResultatMaj> {
   return nouvelle.state === "installing" ? "telecharge" : "erreur"; // abandonnée (« redundant ») : le téléchargement a échoué
 }
 
+// Echo est « au repos » : rien en train de s'écrire, aucune feuille ni fenêtre ouverte, la barre d'Echo rangée.
+// C'est seulement là qu'une nouvelle version s'installe d'elle-même (le rechargement ne fait rien perdre).
+const ECRIT = "input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, [contenteditable=true]";
+const OUVERT = "[data-vaul-drawer], [role=dialog], dialog[open], #barre-ecriture:not(.ferme)";
+export function auRepos(d: Pick<Document, "activeElement" | "querySelector"> = document): boolean {
+  return !d.activeElement?.matches(ECRIT) && !d.querySelector(OUVERT);
+}
+
+// Après une mise à jour faite seule (en quittant l'app), Echo le dit une fois au retour.
+const FAITE_SEULE = "echo-maj-seule";
+export function noterMajSeule() { try { sessionStorage.setItem(FAITE_SEULE, "1"); } catch { /* rien : pas de message au retour */ } }
+export function majFaiteSeule(): boolean {
+  try { const oui = sessionStorage.getItem(FAITE_SEULE) === "1"; sessionStorage.removeItem(FAITE_SEULE); return oui; } catch { return false; }
+}
+
 // Le numéro de version : la date de construction et le code du changement.
 export const VERSION = `${__DATE_VERSION__}${__CODE_VERSION__ ? " · " + __CODE_VERSION__ : ""}`;

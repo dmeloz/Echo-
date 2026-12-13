@@ -10,6 +10,9 @@ import { marquerGuide, poserReglage, useMaintenant, useNoms, useProfil, useRegla
 import { CodeInvitation } from "../components/Connexion";
 import { SectionIcloud } from "../components/Icloud";
 import { SectionTrajets } from "../components/Trajets";
+import { EtatEcho, changements, useEnAttente } from "../components/EtatEcho";
+import { partagerFichiers } from "../lib/partage";
+import { fichiersBudget } from "../modules/budget/export";
 import { annulables, annulerDuJournal } from "../lib/echo/retour";
 import { NOUVEAUTES } from "../lib/echo/nouveautes";
 import { estConnecte, inviter, type Foyer, type Membre } from "../sync/moteur";
@@ -115,6 +118,7 @@ function Sommaire({ taches, noms, masques, proprio, onOuvrir }: { taches: Tache[
   const lautre = noms[proprio === "moi" ? "elle" : "moi"];
   const affiches = MODULES.filter((m) => !masques.includes(m.id)).length;
   const nb = taches.length;
+  const attente = useEnAttente();
 
   const lignes: Array<{ id: Theme; Icone: typeof Users; etat: string }> = [
     { id: "foyer", Icone: Users, etat: !foyer ? "Seulement sur ce téléphone" : membres.length > 1 ? membres.map((m) => m.prenom).join(" et ") : `Invite ${lautre}` },
@@ -122,7 +126,7 @@ function Sommaire({ taches, noms, masques, proprio, onOuvrir }: { taches: Tache[
     { id: "notifications", Icone: Bell, etat: !foyer || !r.actif ? "Éteintes sur ce téléphone" : r.matin ? `Allumées · résumé à ${r.matin.replace(":", " h ")}` : "Allumées" },
     { id: "agenda", Icone: Calendar, etat: icloud ? "Relié à iCloud" : "iCloud pas relié" },
     { id: "modules", Icone: LayoutGrid, etat: `${affiches} affiché${affiches > 1 ? "s" : ""} sur ${MODULES.length}` },
-    { id: "app", Icone: HardDrive, etat: `${nb} tâche${nb > 1 ? "s" : ""} · sauvegarde, guide, version` },
+    { id: "app", Icone: HardDrive, etat: foyer && attente ? changements(attente) : `${nb} tâche${nb > 1 ? "s" : ""} · état, sauvegarde, version` },
   ];
   return (
     <>
@@ -231,14 +235,23 @@ function Corbeille({ toi }: { toi: string }) {
   );
 }
 
+// Le Budget en deux fichiers CSV, partagés juste après le toucher.
+async function exporterBudget() {
+  try {
+    if (await partagerFichiers(await fichiersBudget(), "Budget Echo")) confirmer("Budget exporté");
+  } catch { toast("L'export n'a pas pu être préparé. Réessaie.", { duration: 7000 }); }
+}
+
 function SectionApp({ taches, onGuide, toi }: { taches: Tache[]; onGuide: () => void; toi: string }) {
   const [sur, setSur] = useState(false);
   const [occupe, setOccupe] = useState(false); // exemples ou « Tout effacer » en cours : pas de deuxième toucher
   useEffect(() => { preparerSauvegarde().catch(() => {}); }, []); // les photos des papiers de l'autre, avant « Faire une sauvegarde »
   const nb = taches.length;
   const relie = !!useReglage<Foyer | null>("foyer", null);
+  const budget = useModulesActifs().actifs.some((m) => m.id === "budget");
   return (
     <>
+      <EtatEcho />
       <section className="g reglages">
         <span className="lab">Tes données</span>
         <p>{nb} tâche{nb > 1 ? "s" : ""} enregistrée{nb > 1 ? "s" : ""} sur cet appareil.{relie ? " Tâches et horaires sont aussi gardés dans votre foyer ; les photos des tâches restent sur ce téléphone, celles des papiers vont aussi dans le foyer." : " Rien n'est envoyé ailleurs tant que le téléphone n'est pas relié au foyer."} Une sauvegarde de temps en temps ne fait pas de mal.</p>
@@ -248,6 +261,10 @@ function SectionApp({ taches, onGuide, toi }: { taches: Tache[]; onGuide: () => 
             <input type="file" accept="application/json,.json" className="vh" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importer(f).catch(() => toast("La sauvegarde n'a pas pu être lue. Rien n'a changé.", { duration: 7000 })); }} /></label>
         </div>
         <p className="aide-champ">La sauvegarde est un fichier qui garde tout : tâches, horaires, Cuisine, Maison, Budget et photos. Sur iPhone, choisis « Enregistrer dans Fichiers » pour la garder. La récupérer ajoute ce qui manque{relie ? " chez vous deux" : " sur ce téléphone"}, même ce qui a été effacé depuis, sans rien remplacer (seule une ligne du Budget encore vide prend le montant du fichier).</p>
+        {budget && <>
+          <div className="rangee"><button className="bouton second" onClick={exporterBudget}>Exporter le budget en tableur</button></div>
+          <p className="aide-champ">Deux fichiers CSV à ouvrir dans Numbers ou Excel : les dépenses, et les postes avec ce qu'ils pèsent ce mois-ci. Une copie à lire, pas une sauvegarde.</p>
+        </>}
         <div className="rangee">
           {taches.some((t) => t.ex)
             ? <button className="bouton second" disabled={occupe} onClick={() => { setOccupe(true); quandFait(effacerExemples(), "Exemples effacés", "Pas effacé. Réessaie.").finally(() => setOccupe(false)); }}>Effacer les exemples</button>
@@ -266,8 +283,7 @@ function SectionApp({ taches, onGuide, toi }: { taches: Tache[]; onGuide: () => 
       </section>
       <section className="g reglages">
         <span className="lab">Mises à jour</span>
-        <p>Echo cherche les nouvelles versions toute seule et affiche un bandeau en haut quand une est prête. Pour la prendre tout de suite, touche « Mettre à jour Echo » en haut des Réglages.</p>
-        <p className="version">Version installée : {VERSION}</p>
+        <p>Echo cherche les nouvelles versions tout seul et les installe quand tu quittes l'app, sauf si tu étais en train d'écrire. Pour en prendre une tout de suite, touche « Mettre à jour Echo » en haut des Réglages.</p>
       </section>
     </>
   );

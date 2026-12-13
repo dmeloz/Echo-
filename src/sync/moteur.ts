@@ -12,6 +12,7 @@ import { annoncer, motDeLAutre } from "../lib/echo/discussions";
 import { cleHoraire, garderBases, lireBases, lireFile, marquerDistante, noter, poserBase, retirer, surChangement, viderFile } from "./file";
 import { fusionner3, pareil } from "./fusion";
 import { rattacherRappels } from "../data/rappels";
+import { noterEchec, noterRecu } from "./etat";
 
 // La synchro du foyer. Chaque téléphone garde toutes les données chez lui (Echo marche hors ligne)
 // et échange ses changements avec le serveur : il envoie ce qui a changé ici, il reçoit ce qui a changé ailleurs.
@@ -374,6 +375,9 @@ async function envoyer() {
       retirer(Object.fromEntries(lot.filter((c) => !refus.has(c) && !gardees.has(c) && !changees.has(c)).map((c) => [c, file[c]])));
       if (changees.size) bientot(envoyer, 300);
     }
+  } catch (e) {
+    noterEchec();
+    throw e;
   } finally {
     if (conflits.length) await direConflits(conflits);
   }
@@ -382,6 +386,10 @@ async function envoyer() {
 async function recevoir() {
   if (!foyer || !navigator.onLine) return;
   if (await db.reglages.get(A_PARTAGER)) return; // juste entré dans le foyer : on partage d'abord, sinon ce qui arrive écraserait ce qu'il faut comparer
+  try { await recevoirTout(foyer); } catch (e) { noterEchec(); throw e; }
+  noterRecu();
+}
+async function recevoirTout(foyer: Foyer) {
   relireSiNouveauxGenres();
   let curseur: string | null = null;
   try { curseur = localStorage.getItem(CURSEUR); } catch { /* rien */ }
@@ -492,6 +500,8 @@ async function chargerMembres() {
 }
 
 // Une étape qui échoue n'empêche pas les suivantes (sauf recevoir, qui attend que partager ait réussi).
+// Pour la page « État d'Echo » : réessayer tout de suite (sans foyer, il n'y a rien à faire).
+export const synchroniserMaintenant = () => (foyer ? synchroniser() : Promise.resolve());
 const synchroniser = () => enFile(async () => {
   const rate: unknown[] = [];
   for (const etape of [partager, envoyer, recevoir, chargerMembres]) await etape().catch((e) => rate.push(e));

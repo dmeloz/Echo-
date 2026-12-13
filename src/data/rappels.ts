@@ -110,6 +110,21 @@ export async function rattacherRappels(compte: string) {
   await db.reglages.put({ cle: COMPTE, valeur: compte });
 }
 
+// L'état des notifications sur ce téléphone, pour la page « État d'Echo ».
+// coupees : allumées dans Echo, mais l'iPhone n'a plus d'abonnement (il le retire parfois de lui-même) ou plus l'autorisation.
+export type EtatNotif = "impossible" | "eteintes" | "refusees" | "coupees" | "allumees";
+export async function etatNotifications(): Promise<EtatNotif> {
+  if (!rappelsPossibles()) return "impossible";
+  const r = (await db.reglages.get("rappels"))?.valeur as Rappels | undefined;
+  if (!r?.actif) return "eteintes";
+  if (Notification.permission === "denied") return "refusees";
+  if (Notification.permission !== "granted") return "coupees";
+  // getRegistration et pas ready : sans service worker (navigateur de bureau, atelier), ready n'arrive jamais.
+  const reg = await navigator.serviceWorker.getRegistration().catch(() => undefined);
+  const a = await reg?.pushManager.getSubscription().catch(() => null);
+  return a ? "allumees" : "coupees";
+}
+
 async function couperRappels(r: Rappels) {
   await ranger({ ...r, actif: false });
   if (!rappelsPossibles()) return;

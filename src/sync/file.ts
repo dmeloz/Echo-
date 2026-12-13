@@ -10,6 +10,10 @@ const CLE = "echo-a-envoyer";
 type File = Record<string, number>; // clé → numéro du dernier changement
 let compteur = Date.now();
 const abonnes = new Set<() => void>();
+// Ceux qui montrent combien de changements attendent (l'état d'Echo, le bandeau hors ligne) : prévenus aussi quand la file se vide.
+// À part des abonnés ci-dessus, qui envoient : leur dire « c'est parti » relancerait un envoi.
+const vues = new Set<() => void>();
+const direAuxVues = () => vues.forEach((fn) => fn());
 
 export function lireFile(): File {
   try { return JSON.parse(localStorage.getItem(CLE) || "{}") as File; } catch { return {}; }
@@ -49,6 +53,7 @@ export function noter(cle: string, base?: unknown) {
   f[cle] = ++compteur;
   ecrire(f);
   abonnes.forEach((fn) => fn());
+  direAuxVues();
 }
 // Beaucoup de changements d'un coup (récupérer une sauvegarde, écrite dans une transaction marquée « en lot ») : notés une
 // fois la transaction réussie, en lisant et en écrivant la file une seule fois (une écriture par ligne figerait l'iPhone).
@@ -63,19 +68,25 @@ export function noterTout(changements: Array<[cle: string, base?: unknown]>) {
   if (bases) ecrireBases(b);
   ecrire(f);
   abonnes.forEach((fn) => fn());
+  direAuxVues();
 }
 // Retire ce qui est bien parti, sauf si ça a encore changé pendant l'envoi.
 export function retirer(envoyes: File) {
   const f = lireFile();
   for (const [c, n] of Object.entries(envoyes)) if (f[c] === n) { delete f[c]; poserBase(c); }
   ecrire(f);
+  direAuxVues();
 }
 // En entrant dans un autre foyer : ce qui attendait ne vaut plus rien (les clés peuvent même avoir changé de place),
 // c'est « partager » qui décide de ce qui part.
 export function viderFile() {
   try { localStorage.removeItem(CLE); localStorage.removeItem(BASES); } catch { /* rien */ }
+  direAuxVues();
 }
 export const surChangement = (fn: () => void) => { abonnes.add(fn); return () => abonnes.delete(fn); };
+// Combien de changements faits ici ne sont pas encore partis au foyer, et qui veut le savoir.
+export const enAttente = () => Object.keys(lireFile()).length;
+export const surFile = (fn: () => void) => { vues.add(fn); return () => { vues.delete(fn); }; };
 
 export const cleHoraire = (qui: string, jour: string) => `horaire:${qui}|${jour}`;
 

@@ -445,7 +445,6 @@ details.faites summary { padding: 6px 4px; color: var(--discret); }
 .bm-texte small { display: block; font-size: var(--t-petit); color: var(--discret); }
 .bandeau-maj .bouton:disabled { opacity: .7; }
 .menu-ouvert .bandeau-maj { opacity: 0; pointer-events: none; }
-.version { font-variant-numeric: tabular-nums; color: var(--discret); font-size: 13px; }
 
 /* ===== Idées de Kora appliquées à l'accueil ===== */
 /* Cascade : les cartes arrivent l'une après l'autre (70 ms d'écart) */
