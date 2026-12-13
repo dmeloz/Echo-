@@ -143,7 +143,8 @@ export const OUTILS_MAISON: Record<string, Executant> = {
       const dossier = DOSSIERS.find((d) => d.id === e.dossier)?.id ?? devinerDossier(titre);
       const repete = REPETES.find((r) => r.id === e.revient)?.id ?? "";
       return {
-        outil: "ranger_papier", genre: "petit", libelle: `Papier : ${titre}`,
+        // Un papier avec un montant à payer, c'est de l'argent : toujours confirmé (V2, AS4).
+        outil: "ranger_papier", genre: quoi === "payer" && montant ? "gros" : "petit", libelle: `Papier : ${titre}`,
         details: [nomDossier(dossier), quoi ? `${QUOIS.find((q) => q.id === quoi)!.nom.toLowerCase()} pour le ${echeance}` : "", montant ? texteMontant(montant) : ""].filter(Boolean),
         faire: async () => {
           const p = await ajouterPapier({ titre, dossier, quoi, echeance: quoi ? echeance : undefined, montant: quoi === "payer" ? montant : undefined, repete: quoi ? repete : "", emetteur: court(e.deQui, 60), note: court(e.note, 300) }, true);

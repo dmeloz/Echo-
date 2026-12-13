@@ -421,7 +421,7 @@ describe("lot 3 : le point du mois et les outils d'Echo", () => {
   it("Echo note une dépense : une petite chose, rien n'est écrit avant le oui, et on peut l'annuler", async () => {
     await db.budget_postes.bulkAdd(FOYER);
     const a = await OUTILS_BUDGET.ajouter_depense.preparer!({ montantFrancs: 45.5, quoi: "Migros", categorie: "courses", payePar: "commun", jour: "" }, ctx) as Action;
-    expect(a).toMatchObject({ outil: "ajouter_depense", genre: "petit", details: ["Courses", "compte commun"] });
+    expect(a).toMatchObject({ outil: "ajouter_depense", genre: "gros", details: ["Courses", "compte commun"] });
     expect(await db.budget_depenses.count()).toBe(0);
     const defaire = await a.faire();
     expect(await db.budget_depenses.toArray()).toMatchObject([{ c: 4_550, quoi: "Migros", cat: "courses", qui: "commun", jour: TODAY }]);

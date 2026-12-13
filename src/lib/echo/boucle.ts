@@ -138,7 +138,9 @@ export async function lancerEcho(phrase: string, ctx: ContexteEcho, o: {
         const a = await ex.preparer(d.input, ctx);
         if (typeof a === "string") { resultats.push(res(a, true)); continue; }
         a.genre = genreFinal(a);
-        if (o.seul && a.genre === "petit" && o.noter) {
+        // Seul, Echo ne fait que des petites choses, et jamais à partir d'une photo : ce qu'on y lit est une donnée,
+        // pas un ordre (V2, AS4). Tout le reste attend le oui de la personne, quoi que dise la consigne ou la photo.
+        if (o.seul && !o.photo && a.genre === "petit" && o.noter) {
           const f = await o.noter(a, phrase, ctx);
           faites.push(f);
           resultats.push(res(`Fait : ${a.libelle}${a.details.length ? ` (${a.details.join(", ")})` : ""}.`));

@@ -177,6 +177,22 @@ describe("la boucle d'Echo", () => {
     expect(r.aConfirmer[0]).toMatchObject({ outil: "cocher_tache", genre: "gros" });
   });
 
+  it("à partir d'une photo, rien n'est fait seul, même une petite chose (V2, AS4)", async () => {
+    const s = scenario([
+      { content: [outil("a", "ajouter_tache", { titre: "Garage", jour: "2026-11-27", heure: "", qui: "moi", repete: "", important: false, evenement: false, fin: "", etapes: [] })], stop_reason: "tool_use" },
+      texte("J'ajoute le garage ?"),
+    ]);
+    const r = await lancerEcho("regarde ce courrier", ctx, { appeler: s.appeler, outils: OUTILS_BASE, seul: true, noter: executer, photo: "QUJD" });
+    expect(r.faites).toEqual([]);
+    expect(r.aConfirmer.map((a) => a.outil)).toEqual(["ajouter_tache"]);
+    expect(await db.taches.count()).toBe(0);
+  });
+
+  it("l'argent et ce qui efface sont toujours demandés, quoi que dise la liste de l'app (V2, AS4)", () => {
+    const genre = (n: string) => OUTILS_ECHO.find((o) => o.name === n)?.genre;
+    expect(["ajouter_depense", "oublier", "supprimer_tache"].map(genre)).toEqual(["gros", "gros", "gros"]);
+  });
+
   it("ajouter pour l'autre, ou lui donner une tâche, est toujours demandé", async () => {
     await db.taches.add(tache({ titre: "Courses" }));
     const ajout = await OUTILS_BASE.ajouter_tache.preparer!({ titre: "Pharmacie", jour: "2026-11-27", heure: "", qui: "elle", repete: "", important: false, evenement: false, fin: "", etapes: [] }, ctx);

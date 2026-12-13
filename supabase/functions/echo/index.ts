@@ -4,7 +4,8 @@
 //    sur ses données et qui demande l'accord de la personne : ici on ne touche à aucune donnée du foyer.
 // 2. L'ancienne façon (une phrase → des tâches proposées), gardée pour les téléphones qui n'ont pas encore la mise à jour.
 // Modèle (mode agent) : Haiku 5.5 pour les phrases simples, Sonnet 5.5 pour organiser une journée ou une semaine (voir demandeTour). Haiku pour l'ancienne façon. La clé reste ici (secret ANTHROPIC_API_KEY), jamais dans l'app.
-// Qui peut l'appeler : un membre connecté d'un foyer, ou le code secret du foyer (voir ../_shared/garde.ts). Appels comptés.
+// Qui peut l'appeler : un membre connecté d'un foyer, ou le code secret du foyer (voir ../_shared/garde.ts). Appels comptés,
+// et un plafond de dépense par jour : pour le foyer, et pour chaque membre (PART_PERSONNE).
 import Anthropic from "npm:@anthropic-ai/sdk@1.12.0";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { garder } from "../_shared/garde.ts";
@@ -119,7 +120,7 @@ Deno.serve(async (req) => {
   const g = await garder(req, agent ? "echo-agent" : "echo", agent ? { parPersonne: 240, tous: 400 } : { parPersonne: 60, tous: 200 });
   if (!g.ok) return repondre({ erreur: g.erreur }, g.statut, origine);
   if (!Deno.env.get("ANTHROPIC_API_KEY")) return repondre({ erreur: "cle" }, 503, origine);
-  if (agent) return tourAgent(d, g.source, origine);
+  if (agent) return tourAgent(d, g.source, g.qui, origine);
 
   const texte = court(d.texte, MAX_TEXTE);
   if (!texte) return repondre({ erreur: "texte" }, 400, origine);
@@ -173,6 +174,8 @@ const budgetJour = (source: "membre" | "code") => {
   const total = Number.isFinite(b) && b > 0 ? b : 1;
   return source === "code" ? total / 5 : total;
 };
+// Chacun son plafond (V2, AS4) : un membre utilise au plus cette part du budget des membres, l'autre garde toujours le reste.
+const PART_PERSONNE = 0.6;
 // Le coût d'un tour : coutMicro (../_shared/echo-outils.ts), au prix du modèle qui a vraiment répondu.
 
 
@@ -212,7 +215,7 @@ function conversationValide(m: any): m is Anthropic.Beta.BetaMessageParam[] {
     : x?.role === "user" && (phraseValide(x.content) || photoValide(x.content, i) || (Array.isArray(x.content) && x.content.length > 0 && x.content.every(resultatValide))));
 }
 
-async function tourAgent(d: DemandeAgent, source: "membre" | "code", origine: string | null) {
+async function tourAgent(d: DemandeAgent, source: "membre" | "code", qui: string, origine: string | null) {
   const situation = typeof d.situation === "string" && d.situation.length <= MAX_SITUATION && (d.situation.startsWith("Le foyer :") || d.situation.startsWith("Aujourd'hui :")) ? d.situation : ""; // « Aujourd'hui : » : les apps pas encore à jour
   if (!situation || !conversationValide(d.messages)) return repondre({ erreur: "requete" }, 400, origine);
   const messages = d.messages;
@@ -222,14 +225,25 @@ async function tourAgent(d: DemandeAgent, source: "membre" | "code", origine: st
   const db = base();
   const { data: depense, error: errDepense } = await db.rpc("depense_echo_du_jour", { p_source: source });
   if (errDepense) { console.error("[echo] depense", errDepense.message); return repondre({ erreur: "service" }, 502, origine); }
-  const reste = budgetJour(source) * 1e6 - Number(depense ?? 0);
+  let reste = budgetJour(source) * 1e6 - Number(depense ?? 0);
+  const membre = source === "membre";
+  if (membre) {
+    const { data: sienne, error: errSienne } = await db.rpc("depense_echo_de", { p_qui: qui });
+    if (errSienne) { console.error("[echo] depense_de", errSienne.message); return repondre({ erreur: "service" }, 502, origine); }
+    reste = Math.min(reste, budgetJour(source) * PART_PERSONNE * 1e6 - Number(sienne ?? 0));
+  }
   if (reste <= 0) return repondre({ erreur: "budget" }, 429, origine);
 
   const client = new Anthropic();
   const demande = demandeTour(situation, messages, outils, { sansPlan: reste < RESERVE_PLAN });
   const noterCout = async (modele: string | undefined, usage: Parameters<typeof coutMicro>[1]) => {
-    const { error: errNote } = await db.rpc("noter_depense_echo", { p_source: source, p_micro: coutMicro(modele ?? demande.model, usage) });
+    const micro = coutMicro(modele ?? demande.model, usage);
+    const [{ error: errNote }, sienne] = await Promise.all([
+      db.rpc("noter_depense_echo", { p_source: source, p_micro: micro }),
+      membre ? db.rpc("noter_depense_echo_de", { p_qui: qui, p_micro: micro }) : Promise.resolve({ error: null }),
+    ]);
     if (errNote) console.error("[echo] noter_depense", errNote.message);
+    if (sienne.error) console.error("[echo] noter_depense_de", sienne.error.message);
   };
   // En direct : la réponse arrive mot à mot, une ligne JSON par morceau ({ t }), puis le tour entier ({ fin }) ou { erreur }.
   // Le texte en direct n'est qu'un aperçu : c'est le tour entier, à la fin, qui compte (outils, réflexion, repli).

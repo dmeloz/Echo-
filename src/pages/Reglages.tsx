@@ -433,7 +433,7 @@ export function InterrupteursEcho({ autre: nomAutre }: { autre: string }) {
       <input type="checkbox" role="switch" className="interrupteur" checked={actif} onChange={() => poserReglage("assistantEcho", !actif)} />
     </label>
     <label className="module-ligne">
-      <span><b>Petites choses sans demander</b><small>Echo ajoute, déplace et coche tes choses tout seul, et tu peux l'annuler pendant 7 jours (Réglages, Echo, « Ce qu'Echo a fait »). Effacer, et toucher aux choses de l'autre, restent toujours demandés.</small></span>
+      <span><b>Petites choses sans demander</b><small>Echo ajoute, déplace et coche tes choses tout seul, et tu peux l'annuler pendant 7 jours (Réglages, Echo, « Ce qu'Echo a fait »). Effacer, l'argent (une dépense, une facture), les choses de l'autre et ce qui vient d'une photo restent toujours demandés.</small></span>
       <input type="checkbox" role="switch" className="interrupteur" checked={seul} disabled={!actif} onChange={() => poserReglage("echoSeul", !seul)} />
     </label>
     <label className="module-ligne">
