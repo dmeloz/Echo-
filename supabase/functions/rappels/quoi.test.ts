@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { aEnvoyer, chezLui, messagePush, repasDu, type Abonne, type PapierLu, type TacheLue } from "./quoi";
+import { BORNES_TRAVAIL, aEnvoyer, chezLui, finDuCalme, messagePush, repasDu, type Abonne, type PapierLu, type TacheLue } from "./quoi";
+import { CODES } from "../../../src/lib/horaires";
 
 const a: Abonne = { id: "tel1", place: "moi", fuseau: "Europe/Zurich", aLHeure: true, matin: "07:30" };
 const t = (x: Partial<TacheLue>): TacheLue => ({ id: "a", titre: "Vétérinaire", jour: "2026-11-27", heure: "", qui: "moi", fait: null, ...x });
@@ -167,5 +168,37 @@ describe("rappels : le message envoyé au téléphone", () => {
       expect(m.notification.tag).toBeUndefined();
       expect(m.ouvrir).toBeUndefined();
     }
+  });
+});
+
+describe("rappels : respecter le sommeil (V2, AG4)", () => {
+  // Le 26 : coupé, fini à 22 h 30. Le 27 au matin : rien avant 8 h.
+  const tard = { poses: [{ qui: "moi", jour: "2026-11-26", code: "C1" }] };
+  const zh = (h: string) => new Date(`2026-11-27T${h}:00+01:00`);
+  it("les heures de travail recopiées restent celles de l'app", () => {
+    for (const [code, info] of Object.entries(CODES)) {
+      if (!info.travail) { expect(BORNES_TRAVAIL[code]).toBeUndefined(); continue; }
+      expect(BORNES_TRAVAIL[code]).toEqual([info.plages[0][0], info.plages[info.plages.length - 1][1]]);
+    }
+  });
+  it("calme jusqu'à 8 h après un soir tardif, ou une heure avant un travail qui commence plus tôt", () => {
+    expect(finDuCalme("moi", "2026-11-27", tard)).toBe(8 * 60);
+    expect(finDuCalme("moi", "2026-11-27", { poses: [...tard.poses, { qui: "moi", jour: "2026-11-27", code: "C5" }] })).toBe(7 * 60);
+    expect(finDuCalme("moi", "2026-11-27", { poses: [{ qui: "moi", jour: "2026-11-26", code: "C6" }] })).toBeNull();
+    expect(finDuCalme("elle", "2026-11-27", tard)).toBeNull();
+    expect(finDuCalme("moi", "2026-11-27")).toBeNull();
+  });
+  it("rien ne sonne pendant le calme ; à 8 h, ce qui tombait dedans sonne", () => {
+    const l = [t({ id: "1", titre: "Pain", heure: "07:00" }), t({ id: "2", titre: "Garage", heure: "09:00" })];
+    expect(aEnvoyer(a, l, zh("07:00"), [], [], tard)).toEqual([]);
+    expect(aEnvoyer(a, l, zh("07:30"), [], [], tard)).toEqual([]);
+    const a8h = aEnvoyer(a, l, zh("08:00"), [], [], tard);
+    expect(a8h.map((e) => e.tag)).toEqual(["tache-1", "matin"]);
+    expect(a8h[0].texte).toBe("Prévu à 7 h");
+    expect(aEnvoyer(a, l, zh("08:06"), [], [], tard)).toEqual([]);
+    expect(aEnvoyer(a, l, zh("09:00"), [], [], tard).map((e) => e.texte)).toEqual(["C'est l'heure : 9 h"]);
+  });
+  it("sans soir tardif, rien ne change", () => {
+    expect(aEnvoyer(a, [t({ heure: "07:00" })], zh("07:00"), [], [], { poses: [{ qui: "moi", jour: "2026-11-26", code: "C5" }] })).toHaveLength(1);
   });
 });
