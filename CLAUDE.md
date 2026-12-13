@@ -21,3 +21,7 @@ Les contrôles font foi : `npm run lint`, `npm test`, `npm run verifier`, `npm r
 - Sous-page : pastille `.retour`, fermeture sur l'événement `echo-retour`, flèches avec `data-va="avant"` / `"apres"`, une `key` sur ce qui change de jour ou de mois ; ne pas remettre la page en haut au retour.
 - États : une page vide a un pictogramme, un titre et une phrase pour commencer (jamais « Aucun élément ») ; un chargement montre un squelette ; une erreur dit le geste qui débloque.
 - Langue : tutoiement, phrases courtes, dates en clair (« demain », « jeudi »), un bouton dit ce qu'il fait, les mêmes noms partout, « Tu as fait… » sur son propre téléphone.
+
+## Guides web (Modern Web Guidance)
+- Avant d'écrire du HTML, du CSS ou du JS côté navigateur, chercher le guide : `npx -y modern-web-guidance@1.0.4 search "<2 à 5 mots en anglais>"`, puis `retrieve "<id>"`. Toujours la version 1.0.4, jamais `@latest`, même si le skill du plugin le demande : une nouvelle version se relit, puis se change ici.
+- Navigateurs visés : Baseline Widely available (le défaut des guides), ce qui couvre Safari sur iPhone. Garder les solutions de repli que le guide demande pour ce qui est plus récent.
