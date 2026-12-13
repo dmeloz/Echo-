@@ -283,9 +283,10 @@ function Recherche({ depenses, categories, noms, proprio, onRetour, onDepense, o
   return (
     <>
       <button type="button" className="retour-agenda" onClick={onRetour}><ChevronLeft size={18} strokeWidth={2} animated={false} /> Budget</button>
-      <section className="g budget-chercher">
+      <search className="g budget-chercher">
         <label className="vh" htmlFor="b-chercher">Chercher une dépense</label>
-        <input id="b-chercher" className="saisie" type="search" placeholder="Migros, essence, pizza…" enterKeyHint="search" value={mot} onChange={(e) => setMot(e.target.value)} />
+        {/* Sans correction automatique : l'iPhone changerait « Migros » ou le nom d'un magasin pendant la frappe. */}
+        <input id="b-chercher" className="saisie" type="search" placeholder="Migros, essence, pizza…" enterKeyHint="search" autoCorrect="off" autoCapitalize="none" spellCheck={false} value={mot} onChange={(e) => setMot(e.target.value)} />
         <div className="puces" role="group" aria-label="Catégorie">
           <button type="button" className="puce" aria-pressed={!catVue} onClick={() => setCat(undefined)}>Toutes</button>
           {utilisees.map((k) => <button key={k.id} type="button" className="puce" aria-pressed={catVue === k.id} onClick={() => { vibrer(4); setCat(catVue === k.id ? undefined : k.id); }}>{k.nom}</button>)}
@@ -295,7 +296,7 @@ function Recherche({ depenses, categories, noms, proprio, onRetour, onDepense, o
             <button key={q ?? "tous"} type="button" className="puce" aria-pressed={qui === q} onClick={() => { vibrer(4); setQui(q); }}>{n}</button>)}
         </div>
         <button type="button" className="bouton-texte gauche" onClick={onCategories}>Renommer ou retirer une catégorie</button>
-      </section>
+      </search>
       <section className="g liste-stock budget-liste">
         <div className="budget-tete"><span className="lab">{trouvees.length > 1 ? `${trouvees.length} dépenses` : trouvees.length ? "1 dépense" : "Rien trouvé"}</span>{trouvees.length > 0 && <small>{chf(total)} en tout</small>}</div>
         {trouvees.length > 0 && <ul>{trouvees.slice(0, 100).map((d) => <LigneDepense key={d.id} d={d} cats={cats} noms={noms} proprio={proprio} onOuvrir={onDepense} />)}</ul>}
@@ -487,7 +488,7 @@ function Charges({ postes, b, mois, noms, proprio, ouvrir, onChacun, onNouveau, 
             const ok = estPayee(p, mois);
             return (
               <li key={p.id} className={ok ? "fait" : ""}><div className="corvee">
-                <button type="button" className="coche" aria-pressed={ok} aria-label={`${p.nom} : ${ok ? "payé, toucher pour décocher" : "c'est payé"}`} onClick={() => { vibrer(ok ? 4 : 12); cocherCharge(p.id, mois, !ok); }}>{ok && <Coche />}</button>
+                <button type="button" className="coche" aria-pressed={ok} aria-label={`${p.nom} : payé`} onClick={() => { vibrer(ok ? 4 : 12); cocherCharge(p.id, mois, !ok); }}>{ok && <Coche />}</button>
                 <button type="button" className="stock-ligne" onClick={() => ouvrir(p.id)}><b>{p.nom}<small>{NOM_COMPTE[p.compte ?? "commun"]}</small></b><span className="compte">{chf(parMois(p, mois) ?? 0)}</span></button>
               </div></li>
             );
