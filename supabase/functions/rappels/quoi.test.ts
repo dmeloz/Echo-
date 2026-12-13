@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aEnvoyer, chezLui, repasDu, type Abonne, type PapierLu, type TacheLue } from "./quoi";
+import { aEnvoyer, chezLui, messagePush, repasDu, type Abonne, type PapierLu, type TacheLue } from "./quoi";
 
 const a: Abonne = { id: "tel1", place: "moi", fuseau: "Europe/Zurich", aLHeure: true, matin: "07:30" };
 const t = (x: Partial<TacheLue>): TacheLue => ({ id: "a", titre: "Vétérinaire", jour: "2026-11-27", heure: "", qui: "moi", fait: null, ...x });
@@ -150,5 +150,22 @@ describe("rappels : la règle anti-doublon suit celle de l'app", () => {
     const samedi = new Date("2026-11-28T06:30:00Z");
     const l = [t({ id: "1", titre: "Repos", jour: "2026-11-28", heure: "08:00", evt: true, ical: ic, qui: "elle" })];
     expect(aEnvoyer({ ...a, place: "elle" }, l, samedi, [], [], { poses: [], fixes: ["elle"] })).toHaveLength(0);
+  });
+});
+
+describe("rappels : le message envoyé au téléphone", () => {
+  it("au format que l'iPhone affiche seul, avec l'adresse à ouvrir, et les anciens champs pour les vieux téléphones", () => {
+    const m = JSON.parse(messagePush({ titre: "On prévoit les repas ?", texte: "La semaine est vide.", tag: "repas", ouvrir: "cuisine/semaine" }, "https://exemple.test/Echo-/"));
+    expect(m.web_push).toBe(8030);
+    expect(m.notification).toEqual({ title: "On prévoit les repas ?", body: "La semaine est vide.", lang: "fr", tag: "repas", navigate: "https://exemple.test/Echo-/#cuisine/semaine" });
+    expect(m).toMatchObject({ titre: "On prévoit les repas ?", texte: "La semaine est vide.", tag: "repas", ouvrir: "cuisine/semaine" });
+  });
+  it("sans endroit (ou un endroit qui n'a pas la forme), ouvre l'accueil", () => {
+    for (const ouvrir of [undefined, "../ailleurs", "https://evil.example"]) {
+      const m = JSON.parse(messagePush({ titre: "Echo", texte: "", tag: "", ouvrir }, "https://exemple.test/Echo-/"));
+      expect(m.notification.navigate).toBe("https://exemple.test/Echo-/");
+      expect(m.notification.tag).toBeUndefined();
+      expect(m.ouvrir).toBeUndefined();
+    }
   });
 });

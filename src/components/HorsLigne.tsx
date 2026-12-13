@@ -2,7 +2,7 @@ import { WifiOff } from "pulsoicon-react";
 import { useSyncExternalStore } from "react";
 import { useReglage } from "../data/hooks";
 import type { Foyer } from "../sync/moteur";
-import { changements, useEnAttente } from "./EtatEcho";
+import { changements, useEnAttente } from "../sync/file";
 
 const abonner = (f: () => void) => { addEventListener("online", f); addEventListener("offline", f); return () => { removeEventListener("online", f); removeEventListener("offline", f); }; };
 

@@ -7,8 +7,8 @@ export const NOUVEAUTES: Nouveaute[] = [
     jour: "2026-12-13", titre: "Echo plus fiable",
     points: [
       "Les nouvelles versions s'installent seules quand tu quittes Echo, sauf si tu étais en train d'écrire.",
-      "Réglages → Données et app montre l'état d'Echo : la dernière synchro, ce qui n'est pas encore parti au foyer, les notifications.",
-      "Le budget s'exporte en tableur (deux fichiers CSV pour Numbers ou Excel).",
+      "Les notifications sont vérifiées à chaque ouverture : si l'iPhone les coupe, l'accueil propose de les rallumer. Réglages → Notifications envoie aussi une notification test.",
+      "Réglages → Données et app montre l'état d'Echo (synchro, ce qui n'est pas encore parti, notifications) et exporte le budget en tableur.",
     ],
   },
   {

@@ -10,6 +10,20 @@ export interface HorairesLus { poses: Array<{ qui: string; jour: string; code?: 
 export interface PapierLu { id: string; titre: string; quoi: string; echeance?: string; fait?: string; montant?: number }
 // ouvrir : où Echo s'ouvre quand on touche la notification (« module/partie »). Absent : là où il était.
 export interface Envoi { cle: string; titre: string; texte: string; tag: string; ouvrir?: string }
+
+// Le message envoyé au téléphone. Au format « déclaratif » (web_push: 8030, iPhone depuis iOS 18.4) : l'iPhone affiche la
+// notification lui-même, sans réveiller le code d'Echo. Avec l'ancien format, une notification que le code n'affichait pas
+// (plantage, téléphone pressé) faisait couper l'abonnement par iOS. navigate : l'adresse ouverte au toucher (#module/partie).
+// Les anciens champs (titre, texte, tag, ouvrir) restent pour les téléphones plus anciens, lus par public/push.js.
+export const SITE = "https://dmeloz.github.io/Echo-/";
+export function messagePush(e: Pick<Envoi, "titre" | "texte" | "tag" | "ouvrir">, site = SITE): string {
+  const ouvrir = e.ouvrir && /^[a-z]{1,20}\/[a-z]{1,20}$/.test(e.ouvrir) ? e.ouvrir : undefined;
+  return JSON.stringify({
+    web_push: 8030,
+    notification: { title: e.titre, body: e.texte, lang: "fr", navigate: site + (ouvrir ? "#" + ouvrir : ""), ...(e.tag ? { tag: e.tag } : {}) },
+    titre: e.titre, texte: e.texte, tag: e.tag, ouvrir,
+  });
+}
 // Un repas du soir du foyer (Cuisine → Semaine). propose = une proposition d'Echo pas encore acceptée.
 export interface RepasLu { jour: string; propose?: boolean }
 

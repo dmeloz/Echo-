@@ -26,15 +26,21 @@ export function finirOuverture(module: string) { if (attente?.module === module)
 // Au chargement : l'adresse d'une notification (#cuisine/semaine), lue avant le premier rendu.
 if (typeof location !== "undefined") noterOuverture(location.hash.slice(1));
 
-// Tant qu'Echo est ouvert, le service worker dit où aller quand on touche une notification :
-// l'adresse change sans trace, App suit (« hashchange ») et la page déjà affichée est prévenue (« echo-ouvrir »).
+// Tant qu'Echo est ouvert, toucher une notification dit où aller : le service worker l'envoie (anciens iPhone), ou l'iPhone
+// change lui-même l'adresse en #module/partie (notifications « déclaratives »). L'adresse redevient #module sans trace,
+// App suit (« hashchange ») et la page déjà affichée est prévenue (« echo-ouvrir »).
 export function suivreOuvertures() {
-  const recu = (e: MessageEvent) => {
-    const d = e.data as { echo?: unknown; ouvrir?: unknown } | null;
-    if (d?.echo !== "ouvrir" || typeof d.ouvrir !== "string" || !noterOuverture(d.ouvrir)) return;
+  const aller = (endroit: unknown) => {
+    if (typeof endroit !== "string" || !noterOuverture(endroit)) return;
     dispatchEvent(new Event("hashchange"));
     dispatchEvent(new Event("echo-ouvrir"));
   };
+  const recu = (e: MessageEvent) => {
+    const d = e.data as { echo?: unknown; ouvrir?: unknown } | null;
+    if (d?.echo === "ouvrir") aller(d.ouvrir);
+  };
+  const adresse = () => aller(location.hash.slice(1)); // #cuisine seul ne passe pas la forme : rien ne se répète
   navigator.serviceWorker?.addEventListener("message", recu);
-  return () => navigator.serviceWorker?.removeEventListener("message", recu);
+  addEventListener("hashchange", adresse);
+  return () => { navigator.serviceWorker?.removeEventListener("message", recu); removeEventListener("hashchange", adresse); };
 }

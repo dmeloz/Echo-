@@ -10,7 +10,8 @@ import { marquerGuide, poserReglage, useMaintenant, useNoms, useProfil, useRegla
 import { CodeInvitation } from "../components/Connexion";
 import { SectionIcloud } from "../components/Icloud";
 import { SectionTrajets } from "../components/Trajets";
-import { EtatEcho, changements, useEnAttente } from "../components/EtatEcho";
+import { EtatEcho } from "../components/EtatEcho";
+import { changements, useEnAttente } from "../sync/file";
 import { partagerFichiers } from "../lib/partage";
 import { fichiersBudget } from "../modules/budget/export";
 import { annulables, annulerDuJournal } from "../lib/echo/retour";
@@ -18,7 +19,7 @@ import { NOUVEAUTES } from "../lib/echo/nouveautes";
 import { estConnecte, inviter, type Foyer, type Membre } from "../sync/moteur";
 import { MODULES, basculerModule, useModulesActifs } from "../modules/registre";
 import { exporter, importer, preparerSauvegarde } from "../data/sauvegarde";
-import { RAPPELS_DEFAUT, SOIR_DEFAUT, jourRepas, reglerRappels, soirDe, suivreRepas, type Rappels } from "../data/rappels";
+import { COUPES, RAPPELS_DEFAUT, SOIR_DEFAUT, envoyerTest, jourRepas, reglerRappels, soirDe, suivreRepas, type Rappels } from "../data/rappels";
 import { VERSION, mettreAJour, useMiseAJour } from "../data/miseAJour";
 import type { Manque } from "../lib/echo/outils";
 import { oublier, retenir, type Refus } from "../lib/echo/memoire";
@@ -330,6 +331,7 @@ export function SectionFoyer({ noms, proprio, onRelier }: { noms: Noms; proprio:
 const JOURS_REPAS: Array<[number | "non", string]> = [[0, "Dimanche"], [1, "Lundi"], [2, "Mardi"], [3, "Mercredi"], [4, "Jeudi"], [5, "Vendredi"], [6, "Samedi"], ["non", "Jamais"]];
 function SectionRappels({ relie }: { relie: boolean }) {
   const r = useReglage<Rappels>("rappels", RAPPELS_DEFAUT);
+  const coupes = useReglage<string | null>(COUPES, null);
   const cuisine = useModulesActifs().actifs.some((m) => m.id === "cuisine");
   const [occupe, setOccupe] = useState(false);
   const regler = async (x: Partial<Rappels>) => {
@@ -337,6 +339,12 @@ function SectionRappels({ relie }: { relie: boolean }) {
     setOccupe(true);
     try { await reglerRappels({ ...r, ...x }); if (x.actif) confirmer("Rappels allumés sur ce téléphone"); }
     catch (e) { toast(e instanceof Error ? e.message : "Ça n'a pas marché. Réessaie.", { duration: 7000 }); }
+    setOccupe(false);
+  };
+  const tester = async () => {
+    if (occupe) return;
+    setOccupe(true);
+    toast(await envoyerTest().catch(() => "Le serveur d'Echo n'a pas pu l'envoyer. Réessaie dans un moment."), { duration: 7000 });
     setOccupe(false);
   };
   return (
@@ -347,6 +355,13 @@ function SectionRappels({ relie }: { relie: boolean }) {
           <span><b>Notifications sur ce téléphone</b><small>Echo te prévient même quand l'app est fermée. Pour tes tâches et celles à faire à deux.</small></span>
           <input type="checkbox" role="switch" className="interrupteur" checked={r.actif} disabled={occupe} onChange={() => regler({ actif: !r.actif })} />
         </label>
+        {r.actif && coupes === "coupees" && (
+          <div className="rangee">
+            <p className="aide-champ">L'iPhone a coupé les notifications d'Echo.</p>
+            <button type="button" className="bouton" disabled={occupe} onClick={() => regler({ actif: true })}>Rallumer sur ce téléphone</button>
+          </div>
+        )}
+        {r.actif && coupes === "refusees" && <p className="aide-champ">Les notifications sont refusées pour Echo : dans les Réglages de l'iPhone, Notifications, Echo, autorise-les.</p>}
         {r.actif && <>
           <label className="module-ligne">
             <span><b>À l'heure d'une tâche</b><small>Pour les tâches qui ont une heure.</small></span>
@@ -381,6 +396,7 @@ function SectionRappels({ relie }: { relie: boolean }) {
             </label>
           )}
         </>}
+        {r.actif && !coupes && <div className="rangee"><button type="button" className="bouton second" disabled={occupe} onClick={tester}>Envoyer une notification test</button></div>}
         <p className="aide-champ">Sur iPhone, les notifications marchent quand Echo est ouvert depuis l'écran d'accueil.</p>
       </>}
     </section>

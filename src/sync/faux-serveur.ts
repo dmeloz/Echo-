@@ -14,6 +14,7 @@ export function fauxServeur() {
     panne: false as boolean | ((quoi: string) => boolean), // le réseau ne répond pas (toujours, ou pour certains appels : « lire:elements »)
     refuser: (_l: LigneServeur) => false, // le serveur refuse cette ligne (règle de la table)
     rpc: {} as Record<string, (args: Record<string, unknown>) => unknown>,
+    fonctions: {} as Record<string, (corps: unknown) => { data: unknown; erreur?: string }>, // les fonctions du serveur (functions.invoke)
     appels: [] as string[], // le journal des appels, pour les tests
     juste_avant_ecriture: null as (() => void) | null, // appelé une fois, juste avant la prochaine écriture (un autre téléphone écrit entre-temps)
     // Poser une ligne comme si un autre téléphone l'avait envoyée.
@@ -45,6 +46,7 @@ export function fauxServeur() {
     limit(n: number) { this.nb = n; return this; }
     range(a: number, b: number) { this.de = a; this.nb = b - a + 1; return this; }
     single() { this.un = true; return this; }
+    maybeSingle() { this.un = true; return this; }
     upsert(lignes: LigneServeur[] | Record<string, unknown>) { this.ecriture = (Array.isArray(lignes) ? lignes : [lignes]) as LigneServeur[]; return this; }
     update(v: Partial<LigneServeur>) { this.changement = v; return this; }
     private faire(): Rep {
@@ -68,7 +70,7 @@ export function fauxServeur() {
         for (const l of this.ecriture) etat.poser(l.genre, l.cle, l.data, etat.user, l.supprime);
         return { data: null, error: null, status: 201 };
       }
-      const source = (this.table === "elements" ? etat.elements : this.table === "membres" ? etat.membres : []) as unknown as Array<Record<string, unknown>>;
+      const source = (this.table === "elements" ? etat.elements : this.table === "membres" ? etat.membres : this.table === "abonnements" ? etat.abonnements : []) as unknown as Array<Record<string, unknown>>;
       let lignes = source.filter((l) => this.filtres.every((f) => f(l)));
       for (const c of [...this.tris].reverse()) lignes = [...lignes].sort((a, b) => String(a[c]).localeCompare(String(b[c])));
       lignes = lignes.slice(this.de, this.de + this.nb);
@@ -90,6 +92,15 @@ export function fauxServeur() {
     auth: {
       getSession: () => Promise.resolve({ data: { session: { user: { id: etat.user }, access_token: "x" } } }),
       signInAnonymously: () => Promise.resolve({ data: { user: { id: etat.user } }, error: null }),
+    },
+    functions: {
+      invoke: (nom: string, { body }: { body?: unknown } = {}) => {
+        etat.appels.push("fonction:" + nom);
+        if (enPanne("fonction:" + nom)) return Promise.resolve({ data: null, error: { message: "Failed to send a request to the Edge Function" } });
+        const r = etat.fonctions[nom]?.(body) ?? { data: null, erreur: "absente" };
+        // Comme supabase-js : une réponse en erreur arrive dans error.context (la réponse elle-même).
+        return Promise.resolve(r.erreur ? { data: null, error: { message: "Edge Function returned a non-2xx status code", context: new Response(JSON.stringify({ erreur: r.erreur })) } } : { data: r.data, error: null });
+      },
     },
     channel: () => canal,
     removeChannel: () => undefined,

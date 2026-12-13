@@ -11,7 +11,7 @@ import { GENRES, TABLES_MODULES } from "./genres";
 import { annoncer, motDeLAutre } from "../lib/echo/discussions";
 import { cleHoraire, garderBases, lireBases, lireFile, marquerDistante, noter, poserBase, retirer, surChangement, viderFile } from "./file";
 import { fusionner3, pareil } from "./fusion";
-import { rattacherRappels } from "../data/rappels";
+import { rattacherRappels, verifierSiLongtemps } from "../data/rappels";
 import { noterEchec, noterRecu } from "./etat";
 
 // La synchro du foyer. Chaque téléphone garde toutes les données chez lui (Echo marche hors ligne)
@@ -533,7 +533,7 @@ export function suivre() {
   ecoute = true;
   surChangement(() => bientot(envoyer));
   addEventListener("online", () => foyer && synchroniser());
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && foyer) synchroniser(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && foyer) { synchroniser(); verifierSiLongtemps(); } });
   demarrer().catch((e) => console.warn("[Echo synchro]", e));
 }
 

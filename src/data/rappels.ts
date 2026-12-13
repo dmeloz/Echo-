@@ -42,6 +42,7 @@ export async function reglerRappels(r: Rappels) {
   try { await inscrire(a, r); }
   catch { throw new Error(navigator.onLine ? "Le serveur d'Echo n'a pas pu noter les rappels. Réessaie dans un instant." : "Pas de réseau. Réessaie quand tu as une connexion."); }
   await ranger(r);
+  await db.reglages.delete(COUPES);
   const compte = (await (await serveur()).auth.getSession()).data.session?.user.id;
   if (compte) await db.reglages.put({ cle: COMPTE, valeur: compte });
 }
@@ -103,11 +104,60 @@ const COMPTE = "rappelsCompte";
 export async function rattacherRappels(compte: string) {
   const r = (await db.reglages.get("rappels"))?.valeur as Rappels | undefined;
   if (!r?.actif || !rappelsPossibles()) return;
-  if ((await db.reglages.get(COMPTE))?.valeur === compte) return suivreRepas();
-  const a = (await abonnement(false))?.toJSON();
-  if (!a?.endpoint) return;
-  await inscrire(a, r);
-  await db.reglages.put({ cle: COMPTE, valeur: compte });
+  if ((await db.reglages.get(COMPTE))?.valeur === compte) await suivreRepas();
+  else {
+    const a = (await abonnement(false))?.toJSON();
+    if (a?.endpoint) { await inscrire(a, r); await db.reglages.put({ cle: COMPTE, valeur: compte }); }
+  }
+  await verifierRappels();
+}
+
+// À l'ouverture d'Echo (et au retour sur l'app, toutes les 6 heures au plus) : les rappels allumés ici marchent-ils encore ?
+// L'iPhone retire parfois l'abonnement de lui-même, et le serveur oublie celui que le service d'Apple dit disparu.
+// On réinscrit sans rien demander quand c'est possible ; sinon on le note (COUPES) pour que l'accueil propose de les rallumer.
+// Sans réseau, ou si le serveur ne répond pas, on ne conclut rien.
+export const COUPES = "rappelsCoupes"; // "coupees" (l'iPhone n'a plus d'abonnement) ou "refusees" (autorisation retirée)
+let derniere = 0;
+export async function verifierRappels(): Promise<void> {
+  derniere = Date.now();
+  const r = (await db.reglages.get("rappels"))?.valeur as Rappels | undefined;
+  if (!r?.actif || !rappelsPossibles()) { await db.reglages.delete(COUPES); return; }
+  if (Notification.permission !== "granted") { await db.reglages.put({ cle: COUPES, valeur: Notification.permission === "denied" ? "refusees" : "coupees" }); return; }
+  if (!navigator.onLine) return;
+  let a = await abonnementActuel();
+  if (!a) {
+    // Sans toucher : l'iPhone accepte de réinscrire quand l'autorisation est déjà donnée. Sinon, c'est le bouton « Rallumer ».
+    try { a = await abonnement(true); } catch { await db.reglages.put({ cle: COUPES, valeur: "coupees" }); return; }
+    if (!a) return;
+  }
+  const { data, error } = await (await serveur()).from("abonnements").select("id").eq("endpoint", a.endpoint).maybeSingle();
+  if (error) return;
+  if (!data) await inscrire(a.toJSON(), r).catch((e) => console.warn("[Echo rappels]", e));
+  await db.reglages.delete(COUPES);
+}
+export const verifierSiLongtemps = () => { if (Date.now() - derniere > 6 * 3600_000) void verifierRappels().catch(() => {}); };
+
+// L'abonnement de ce téléphone, sans attendre le service worker s'il n'y en a pas (navigateur de bureau, atelier).
+async function abonnementActuel() {
+  const reg = await navigator.serviceWorker.getRegistration().catch(() => undefined);
+  return (await reg?.pushManager.getSubscription().catch(() => null)) ?? null;
+}
+
+// La notification test de Réglages → Notifications : le serveur l'envoie à ce téléphone. Rend une phrase à montrer.
+export async function envoyerTest(): Promise<string> {
+  if (!navigator.onLine) return "Pas de réseau. Réessaie quand le téléphone est connecté.";
+  const a = await abonnementActuel();
+  if (!a) { await verifierRappels(); return "Ce téléphone n'était plus inscrit. Réessaie dans un instant ; s'il le faut, rallume les notifications."; }
+  const { data, error } = await (await serveur()).functions.invoke("rappels", { body: { test: true, endpoint: a.endpoint } });
+  if (!error && (data as { ok?: boolean } | null)?.ok) return "Envoyée : elle arrive dans quelques secondes.";
+  const code = await (error as { context?: Response } | null)?.context?.json?.().then((x: { erreur?: string }) => x.erreur).catch(() => undefined);
+  if (code === "attends") return "Une notification test vient de partir. Attends une minute avant d'en redemander une.";
+  if (code === "pas_inscrit" || code === "coupe") {
+    const r = (await db.reglages.get("rappels"))?.valeur as Rappels | undefined;
+    if (r) await inscrire(a.toJSON(), r).catch(() => {});
+    return code === "coupe" ? "L'iPhone avait coupé les notifications. Éteins puis rallume-les ici, puis refais un test." : "Ce téléphone vient d'être réinscrit. Refais un test.";
+  }
+  return "Le serveur d'Echo n'a pas pu l'envoyer. Réessaie dans un moment.";
 }
 
 // L'état des notifications sur ce téléphone, pour la page « État d'Echo ».
@@ -119,10 +169,7 @@ export async function etatNotifications(): Promise<EtatNotif> {
   if (!r?.actif) return "eteintes";
   if (Notification.permission === "denied") return "refusees";
   if (Notification.permission !== "granted") return "coupees";
-  // getRegistration et pas ready : sans service worker (navigateur de bureau, atelier), ready n'arrive jamais.
-  const reg = await navigator.serviceWorker.getRegistration().catch(() => undefined);
-  const a = await reg?.pushManager.getSubscription().catch(() => null);
-  return a ? "allumees" : "coupees";
+  return (await abonnementActuel()) ? "allumees" : "coupees";
 }
 
 async function couperRappels(r: Rappels) {

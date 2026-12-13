@@ -7,12 +7,22 @@ vi.mock("../sync/client", () => ({ serveur: async () => supa }));
 // Ce téléphone a déjà un abonnement aux notifications (fait avec son ancien compte).
 const abonnement = { endpoint: "https://web.push.apple.com/abc", keys: { p256dh: "cle-publique", auth: "secret" } };
 vi.stubGlobal("window", { PushManager: {}, Notification: {} });
-vi.stubGlobal("navigator", { onLine: true, serviceWorker: { ready: Promise.resolve({ pushManager: { getSubscription: async () => ({ toJSON: () => abonnement }) } }) } });
+const telephone = { permission: "granted", abonne: true as boolean, peutSAbonner: true };
+vi.stubGlobal("Notification", { get permission() { return telephone.permission; }, requestPermission: async () => telephone.permission });
+const sub = { endpoint: abonnement.endpoint, toJSON: () => abonnement };
+const pushManager = {
+  getSubscription: async () => (telephone.abonne ? sub : null),
+  subscribe: async () => { if (!telephone.peutSAbonner) throw new Error("NotAllowedError"); telephone.abonne = true; return sub; },
+};
+vi.stubGlobal("navigator", { onLine: true, serviceWorker: { ready: Promise.resolve({ pushManager }), getRegistration: async () => ({ pushManager }) } });
 
 import { db } from "./db";
-import { rattacherRappels, suivreRepas } from "./rappels";
+import { envoyerTest, rattacherRappels, reglerRappels, suivreRepas, verifierRappels } from "./rappels";
 
-beforeEach(async () => { await db.reglages.clear(); etat.appels.length = 0; etat.abonnements.length = 0; });
+beforeEach(async () => {
+  await db.reglages.clear(); etat.appels.length = 0; etat.abonnements.length = 0; etat.panne = false; etat.fonctions = {};
+  Object.assign(telephone, { permission: "granted", abonne: true, peutSAbonner: true });
+});
 
 describe("les rappels après une reconnexion", () => {
   it("3. l'abonnement suit le nouveau compte du téléphone (une fois), avec ses réglages", async () => {
@@ -25,13 +35,13 @@ describe("les rappels après une reconnexion", () => {
     expect(repris).toEqual([{ p_endpoint: abonnement.endpoint, p_p256dh: "cle-publique", p_auth: "secret" }]);
     // Des réglages d'avant le rappel des repas : dimanche (0), comme sur le serveur.
     expect(etat.abonnements).toMatchObject([{ endpoint: abonnement.endpoint, a_l_heure: false, matin: "06:45", repas: 0 }]);
-    expect(etat.appels).toEqual(["rpc:reprendre_abonnement", "ecrire:abonnements"]);
+    expect(etat.appels).toEqual(["rpc:reprendre_abonnement", "ecrire:abonnements", "lire:abonnements"]);
     expect((await db.reglages.get("rappelsCompte"))?.valeur).toBe("nouveau-compte");
 
-    // Même compte au lancement suivant : rien à refaire.
+    // Même compte au lancement suivant : rien à refaire, seulement vérifier que le serveur connaît toujours ce téléphone.
     etat.appels.length = 0;
     await rattacherRappels("nouveau-compte");
-    expect(etat.appels).toEqual([]);
+    expect(etat.appels).toEqual(["lire:abonnements"]);
   });
 
   it("ne fait rien si les rappels sont éteints ; réessaie plus tard si le serveur ne répond pas", async () => {
@@ -57,10 +67,10 @@ describe("le jour du rappel des repas suit ce téléphone", () => {
   it("au démarrage, un téléphone inscrit avant ce rappel pose son dimanche, une seule fois", async () => {
     await rattacherRappels("compte");
     expect(ligne().repas).toBe(0);
-    expect(etat.appels).toEqual(["changer:abonnements"]);
+    expect(etat.appels).toEqual(["changer:abonnements", "lire:abonnements"]);
     etat.appels.length = 0;
     await rattacherRappels("compte");
-    expect(etat.appels).toEqual([]);
+    expect(etat.appels).toEqual(["lire:abonnements"]);
   });
   it("masquer Cuisine retire le rappel, la rallumer le remet au jour choisi", async () => {
     await db.reglages.put({ cle: "rappels", valeur: { actif: true, aLHeure: true, matin: "07:30", repas: 5 } });
@@ -90,5 +100,59 @@ describe("le jour du rappel des repas suit ce téléphone", () => {
     expect(await db.reglages.get("rappelsRepas")).toBeUndefined();
     await suivreRepas();
     expect(ligne().repas).toBe(0);
+  });
+});
+
+describe("les rappels vérifiés à chaque ouverture", () => {
+  beforeEach(async () => {
+    etat.rpc.cle_rappels = () => "QUJD"; // la clé publique du serveur (base64)
+    await db.reglages.bulkPut([{ cle: "rappels", valeur: { actif: true, aLHeure: true, matin: "07:30" } }, { cle: "rappelsCompte", valeur: "compte" }]);
+  });
+  const coupes = async () => (await db.reglages.get("rappelsCoupes"))?.valeur;
+
+  it("le serveur a oublié ce téléphone : il est réinscrit sans rien demander", async () => {
+    await verifierRappels();
+    expect(etat.abonnements).toMatchObject([{ endpoint: abonnement.endpoint }]);
+    expect(await coupes()).toBeUndefined();
+  });
+
+  it("l'iPhone a retiré l'abonnement : réinscrit seul si possible, sinon l'accueil propose de rallumer", async () => {
+    telephone.abonne = false;
+    await verifierRappels();
+    expect(telephone.abonne).toBe(true);
+    expect(await coupes()).toBeUndefined();
+    telephone.abonne = false; telephone.peutSAbonner = false;
+    await verifierRappels();
+    expect(await coupes()).toBe("coupees");
+    // Rallumer (un toucher) : l'inscription repasse, et l'accueil ne le dit plus.
+    telephone.peutSAbonner = true;
+    await reglerRappels({ actif: true, aLHeure: true, matin: "07:30" });
+    expect(await coupes()).toBeUndefined();
+  });
+
+  it("autorisation retirée dans les Réglages de l'iPhone : dit « refusées » ; sans réseau, ne conclut rien", async () => {
+    telephone.permission = "denied";
+    await verifierRappels();
+    expect(await coupes()).toBe("refusees");
+    telephone.permission = "granted"; telephone.abonne = false; telephone.peutSAbonner = false;
+    (navigator as { onLine: boolean }).onLine = false;
+    await db.reglages.delete("rappelsCoupes");
+    await verifierRappels();
+    expect(await coupes()).toBeUndefined();
+    (navigator as { onLine: boolean }).onLine = true;
+  });
+
+  it("la notification test : envoyée, trop tôt, ou ce téléphone inconnu du serveur (réinscrit)", async () => {
+    etat.abonnements.push({ endpoint: abonnement.endpoint });
+    const demandes: unknown[] = [];
+    etat.fonctions.rappels = (corps) => { demandes.push(corps); return { data: { ok: true } }; };
+    expect(await envoyerTest()).toMatch(/^Envoyée/);
+    expect(demandes).toEqual([{ test: true, endpoint: abonnement.endpoint }]);
+    etat.fonctions.rappels = () => ({ data: null, erreur: "attends" });
+    expect(await envoyerTest()).toMatch(/Attends une minute/);
+    etat.abonnements.length = 0;
+    etat.fonctions.rappels = () => ({ data: null, erreur: "pas_inscrit" });
+    expect(await envoyerTest()).toMatch(/réinscrit/);
+    expect(etat.abonnements).toMatchObject([{ endpoint: abonnement.endpoint }]);
   });
 });

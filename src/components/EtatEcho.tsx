@@ -1,40 +1,24 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { useMaintenant, useReglage } from "../data/hooks";
+import { depuis } from "../lib/dates";
 import { VERSION, useMiseAJour } from "../data/miseAJour";
 import { etatNotifications, RAPPELS_DEFAUT, type EtatNotif, type Rappels } from "../data/rappels";
 import { lireEtatSynchro, surEtatSynchro } from "../sync/etat";
-import { enAttente, surFile } from "../sync/file";
+import { changements, enAttente, useEnAttente } from "../sync/file";
 import { synchroniserMaintenant, type Foyer } from "../sync/moteur";
 
-// Combien de changements faits ici attendent de partir au foyer (0 quand tout est parti).
-export const useEnAttente = () => useSyncExternalStore(surFile, enAttente, () => 0);
 const useEtatSynchro = () => useSyncExternalStore(surEtatSynchro, lireEtatSynchro, lireEtatSynchro);
 const useEnLigne = () => useSyncExternalStore(
   (f) => { addEventListener("online", f); addEventListener("offline", f); return () => { removeEventListener("online", f); removeEventListener("offline", f); }; },
   () => navigator.onLine, () => true,
 );
 
-export const changements = (n: number) => `${n} changement${n > 1 ? "s" : ""} pas encore envoyé${n > 1 ? "s" : ""}`;
-
-// « à l'instant », « il y a 5 min », « il y a 2 h », « hier à 18 h 05 », « le 3 déc. à 9 h 10 ».
-export function depuis(t: number, now: Date): string {
-  const min = Math.floor((now.getTime() - t) / 60_000);
-  if (min < 1) return "à l'instant";
-  if (min < 60) return `il y a ${min} min`;
-  if (min < 6 * 60) return `il y a ${Math.floor(min / 60)} h`;
-  const d = new Date(t), heure = d.toLocaleTimeString("fr-FR", { hour: "numeric", minute: "2-digit" }).replace(":", " h ");
-  const jour = (x: Date) => x.toDateString();
-  if (jour(d) === jour(now)) return `aujourd'hui à ${heure}`;
-  if (jour(d) === jour(new Date(now.getTime() - 86400_000))) return `hier à ${heure}`;
-  return `le ${d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} à ${heure}`;
-}
-
 const NOTIFS: Record<EtatNotif, string> = {
   impossible: "Pas possible ici : sur iPhone, ouvre Echo depuis l'écran d'accueil.",
   eteintes: "Éteintes sur ce téléphone (Réglages, Notifications).",
   refusees: "Refusées pour Echo dans les Réglages de l'iPhone.",
-  coupees: "Coupées par l'iPhone : éteins puis rallume les notifications dans Réglages, Notifications.",
+  coupees: "Coupées par l'iPhone : touche « Rallumer » dans Réglages, Notifications.",
   allumees: "Allumées : ce téléphone est bien inscrit.",
 };
 

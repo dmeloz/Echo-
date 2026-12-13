@@ -1,4 +1,5 @@
 import type { Transaction } from "dexie";
+import { useSyncExternalStore } from "react";
 import { db } from "../data/db";
 import { GENRES } from "./genres";
 
@@ -87,6 +88,8 @@ export const surChangement = (fn: () => void) => { abonnes.add(fn); return () =>
 // Combien de changements faits ici ne sont pas encore partis au foyer, et qui veut le savoir.
 export const enAttente = () => Object.keys(lireFile()).length;
 export const surFile = (fn: () => void) => { vues.add(fn); return () => { vues.delete(fn); }; };
+export const useEnAttente = () => useSyncExternalStore(surFile, enAttente, () => 0);
+export const changements = (n: number) => `${n} changement${n > 1 ? "s" : ""} pas encore envoyé${n > 1 ? "s" : ""}`;
 
 export const cleHoraire = (qui: string, jour: string) => `horaire:${qui}|${jour}`;
 

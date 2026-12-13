@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("sonner", () => ({ toast: vi.fn() }));
 vi.mock("virtual:pwa-register/react", () => ({}));
-import { changements, depuis } from "./EtatEcho";
+import { depuis } from "../lib/dates";
+import { changements } from "../sync/file";
 
 describe("la page « État d'Echo »", () => {
   it("dit depuis quand en clair", () => {
