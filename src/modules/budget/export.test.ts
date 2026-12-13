@@ -21,6 +21,7 @@ describe("le budget en tableur", () => {
     expect(l[1]).toBe('2026-12-02;"Pizza ""maison""; bière\nsoir";Courses;12.50;Compte commun;');
     expect(l.length).toBe(3); // le retour à la ligne reste dans sa cellule : les lignes du tableur finissent par \r\n
     expect(csv).toContain("'=SOMME(A1)");
+    expect(csvDepenses([dep({ quoi: "\t=LIEN()" })], [], noms)).toContain("'\t=LIEN()");
   });
 
   it("écrit chaque poste vivant avec ce qu'il pèse ce mois-ci, un douzième pour l'année", () => {

@@ -4,7 +4,7 @@ import { useMaintenant, useReglage } from "../data/hooks";
 import { depuis } from "../lib/dates";
 import { VERSION, useMiseAJour } from "../data/miseAJour";
 import { etatNotifications, RAPPELS_DEFAUT, type EtatNotif, type Rappels } from "../data/rappels";
-import { lireEtatSynchro, surEtatSynchro } from "../sync/etat";
+import { echecEnCours, lireEtatSynchro, surEtatSynchro } from "../sync/etat";
 import { changements, enAttente, useEnAttente } from "../sync/file";
 import { synchroniserMaintenant, type Foyer } from "../sync/moteur";
 
@@ -29,7 +29,8 @@ export function EtatEcho() {
   const rappels = useReglage<Rappels>("rappels", RAPPELS_DEFAUT);
   const now = useMaintenant();
   const n = useEnAttente();
-  const { recu, echec } = useEtatSynchro();
+  const synchro = useEtatSynchro();
+  const { recu } = synchro, rate = echecEnCours(synchro);
   const enLigne = useEnLigne();
   const maj = useMiseAJour();
   const [notif, setNotif] = useState<EtatNotif | null>(null);
@@ -41,14 +42,12 @@ export function EtatEcho() {
     navigator.storage?.persisted?.().then((p) => { if (vivant) setProtegees(p); }).catch(() => {});
     return () => { vivant = false; };
   }, [rappels, now]);
-  const rate = !!echec && (!recu || echec > recu);
   const reessayer = async () => {
     if (occupe) return;
     setOccupe(true);
     await synchroniserMaintenant();
     setOccupe(false);
-    const apres = lireEtatSynchro();
-    if (apres.echec && (!apres.recu || apres.echec > apres.recu)) toast("La synchro n'a pas abouti. Réessaie dans un moment.");
+    if (echecEnCours(lireEtatSynchro())) toast("La synchro n'a pas abouti. Réessaie dans un moment.");
     else if (!enAttente()) toast("Tout est parti au foyer.");
   };
   return (
@@ -56,7 +55,7 @@ export function EtatEcho() {
       <span className="lab">État d'Echo</span>
       <ul className="corbeille etat-echo">
         <li><span><b>Synchro avec le foyer</b><small>{!foyer ? "Echo est seulement sur ce téléphone : rien à synchroniser."
-          : rate ? `La dernière n'a pas abouti${enLigne ? "" : " (pas de réseau)"}.${recu ? ` Dernière réussie ${depuis(recu, now)}.` : ""}`
+          : rate ? `${synchro.echecEnvoi ? "Le dernier envoi au foyer" : "La dernière réception"} n'a pas abouti${enLigne ? "" : " (pas de réseau)"}, ${depuis(rate, now)}.${recu ? ` Dernière réception réussie ${depuis(recu, now)}.` : ""}`
           : recu ? `Dernière réussie ${depuis(recu, now)}.` : "Pas encore faite depuis cette version."}</small></span></li>
         {foyer && (
           <li>

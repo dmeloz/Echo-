@@ -25,11 +25,16 @@ async function abonnement(creer: boolean) {
   const reg = await navigator.serviceWorker.ready;
   const deja = await reg.pushManager.getSubscription();
   if (deja || !creer) return deja;
-  // La clé publique vient du serveur d'Echo (il a fabriqué la paire lui-même).
-  const { data: cle } = await (await serveur()).rpc("cle_rappels");
-  if (typeof cle !== "string" || !cle) throw new Error("clé absente");
-  return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: enOctets(cle) });
+  const cle = await cleServeur();
+  if (!cle) throw new Error("clé absente");
+  return sAbonner(reg, cle);
 }
+// La clé publique vient du serveur d'Echo (il a fabriqué la paire lui-même). null : le serveur ne répond pas.
+async function cleServeur(): Promise<string | null> {
+  const { data: cle, error } = await (await serveur()).rpc("cle_rappels");
+  return !error && typeof cle === "string" && cle ? cle : null;
+}
+const sAbonner = (reg: ServiceWorkerRegistration, cle: string) => reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: enOctets(cle) });
 
 // Allumer ou régler les rappels. Lance une erreur avec une phrase à montrer si ça ne peut pas marcher.
 export async function reglerRappels(r: Rappels) {
@@ -124,11 +129,14 @@ export async function verifierRappels(): Promise<void> {
   if (!r?.actif || !rappelsPossibles()) { await db.reglages.delete(COUPES); return; }
   if (Notification.permission !== "granted") { await db.reglages.put({ cle: COUPES, valeur: Notification.permission === "denied" ? "refusees" : "coupees" }); return; }
   if (!navigator.onLine) return;
-  let a = await abonnementActuel();
+  const reg = await navigator.serviceWorker.getRegistration().catch(() => undefined);
+  if (!reg) return; // pas de service worker (navigateur de bureau, atelier) : rien à vérifier
+  let a = await reg.pushManager.getSubscription().catch(() => null);
   if (!a) {
+    const cle = await cleServeur();
+    if (!cle) return; // le serveur ne répond pas : on ne conclut rien
     // Sans toucher : l'iPhone accepte de réinscrire quand l'autorisation est déjà donnée. Sinon, c'est le bouton « Rallumer ».
-    try { a = await abonnement(true); } catch { await db.reglages.put({ cle: COUPES, valeur: "coupees" }); return; }
-    if (!a) return;
+    try { a = await sAbonner(reg, cle); } catch { await db.reglages.put({ cle: COUPES, valeur: "coupees" }); return; }
   }
   const { data, error } = await (await serveur()).from("abonnements").select("id").eq("endpoint", a.endpoint).maybeSingle();
   if (error) return;
@@ -152,10 +160,18 @@ export async function envoyerTest(): Promise<string> {
   if (!error && (data as { ok?: boolean } | null)?.ok) return "Envoyée : elle arrive dans quelques secondes.";
   const code = await (error as { context?: Response } | null)?.context?.json?.().then((x: { erreur?: string }) => x.erreur).catch(() => undefined);
   if (code === "attends") return "Une notification test vient de partir. Attends une minute avant d'en redemander une.";
-  if (code === "pas_inscrit" || code === "coupe") {
+  if (code === "pas_inscrit") {
     const r = (await db.reglages.get("rappels"))?.valeur as Rappels | undefined;
     if (r) await inscrire(a.toJSON(), r).catch(() => {});
-    return code === "coupe" ? "L'iPhone avait coupé les notifications. Éteins puis rallume-les ici, puis refais un test." : "Ce téléphone vient d'être réinscrit. Refais un test.";
+    return "Ce téléphone vient d'être réinscrit. Refais un test.";
+  }
+  if (code === "coupe") {
+    // Le service d'Apple dit que cet abonnement n'existe plus : on l'oublie ici aussi, et on en refait un.
+    await a.unsubscribe().catch(() => false);
+    await verifierRappels();
+    return (await db.reglages.get(COUPES))
+      ? "L'iPhone a coupé les notifications. Touche « Rallumer sur ce téléphone », puis refais un test."
+      : "L'abonnement de ce téléphone avait expiré : il vient d'être refait. Refais un test.";
   }
   return "Le serveur d'Echo n'a pas pu l'envoyer. Réessaie dans un moment.";
 }

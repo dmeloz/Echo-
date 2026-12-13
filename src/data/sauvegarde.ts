@@ -61,8 +61,8 @@ export async function exporter() {
     : confirmer(texte);
   const nom = `echo-sauvegarde-${f.exporteLe.slice(0, 10)}.json`;
   const fichier = new File([JSON.stringify(f)], nom, { type: "application/json" });
-  const feuille = !!navigator.canShare?.({ files: [fichier] }); // sur iPhone : la feuille de partage
-  if (await partagerFichiers([fichier], "Sauvegarde Echo")) pret(feuille ? "Sauvegarde prête" : "Sauvegarde téléchargée");
+  const parti = await partagerFichiers([fichier], "Sauvegarde Echo"); // sur iPhone : la feuille de partage
+  if (parti) pret(parti === "partage" ? "Sauvegarde prête" : "Sauvegarde téléchargée");
 }
 
 // Ce qui est remis depuis le fichier parmi les réglages (le reste est propre à chaque téléphone), chacun avec son nettoyage.

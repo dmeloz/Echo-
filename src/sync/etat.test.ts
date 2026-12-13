@@ -14,7 +14,7 @@ vi.mock("../lib/echo/discussions", () => ({ annoncer: () => undefined, motDeLAut
 
 import { db } from "../data/db";
 import { auJour } from "../lib/dates";
-import { lireEtatSynchro, oublierEtatLu, surEtatSynchro } from "./etat";
+import { echecEnCours, lireEtatSynchro, oublierEtatLu, surEtatSynchro } from "./etat";
 import { enAttente, surFile } from "./file";
 import { demarrer, synchroFinie, synchroniserMaintenant } from "./moteur";
 
@@ -36,23 +36,40 @@ describe("l'état de la synchro", () => {
     await demarrer(); await calme();
     const apres = lireEtatSynchro();
     expect(apres.recu).toBeTypeOf("number");
-    expect(apres.echec).toBeNull();
+    expect(echecEnCours(apres)).toBeNull();
     etat.panne = true;
     await synchroniserMaintenant(); await calme();
     const rate = lireEtatSynchro();
-    expect(rate.echec).toBeGreaterThanOrEqual(apres.recu!);
+    expect(rate.echecReception).toBeGreaterThanOrEqual(apres.recu!);
     expect(rate.recu).toBe(apres.recu); // la réussite d'avant reste affichée
     expect(vus.length).toBeGreaterThanOrEqual(2);
+    etat.panne = false;
+    await synchroniserMaintenant(); await calme();
+    expect(echecEnCours(lireEtatSynchro())).toBeNull(); // un succès efface l'échec
     fin();
   });
 
+  it("un envoi refusé reste visible même si la réception d'après réussit", async () => {
+    await demarrer(); await calme();
+    etat.panne = (quoi) => quoi === "ecrire:elements";
+    await db.taches.put(tache("a"));
+    await synchroniserMaintenant(); await calme();
+    const e = lireEtatSynchro();
+    expect(e.echecEnvoi).toBeTypeOf("number");
+    expect(e.recu).toBeGreaterThanOrEqual(e.echecEnvoi!); // la réception d'après a marché…
+    expect(echecEnCours(e)).toBe(e.echecEnvoi); // …mais l'échec de l'envoi est toujours dit
+    etat.panne = false;
+    await synchroniserMaintenant(); await calme();
+    expect(echecEnCours(lireEtatSynchro())).toBeNull();
+  });
+
   it("se relit après un redémarrage, et ignore ce qui est abîmé", () => {
-    stock.set("echo-etat-synchro", JSON.stringify({ recu: 1700, echec: "hier" }));
+    stock.set("echo-etat-synchro", JSON.stringify({ recu: 1700, echecEnvoi: "hier", echecReception: 1800 }));
     oublierEtatLu();
-    expect(lireEtatSynchro()).toEqual({ recu: 1700, echec: null });
+    expect(lireEtatSynchro()).toEqual({ recu: 1700, echecEnvoi: null, echecReception: 1800 });
     stock.set("echo-etat-synchro", "{pas du json");
     oublierEtatLu();
-    expect(lireEtatSynchro()).toEqual({ recu: null, echec: null });
+    expect(lireEtatSynchro()).toEqual({ recu: null, echecEnvoi: null, echecReception: null });
   });
 });
 

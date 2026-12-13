@@ -20,7 +20,7 @@ import { estConnecte, inviter, type Foyer, type Membre } from "../sync/moteur";
 import { MODULES, basculerModule, useModulesActifs } from "../modules/registre";
 import { exporter, importer, preparerSauvegarde } from "../data/sauvegarde";
 import { COUPES, RAPPELS_DEFAUT, SOIR_DEFAUT, envoyerTest, jourRepas, reglerRappels, soirDe, suivreRepas, type Rappels } from "../data/rappels";
-import { VERSION, mettreAJour, useMiseAJour } from "../data/miseAJour";
+import { VERSION, mettreAJour, pendant, useMiseAJour } from "../data/miseAJour";
 import type { Manque } from "../lib/echo/outils";
 import { oublier, retenir, type Refus } from "../lib/echo/memoire";
 import { MAX_SOUVENIR, MAX_SOUVENIRS } from "../../supabase/functions/_shared/echo-outils";
@@ -236,13 +236,6 @@ function Corbeille({ toi }: { toi: string }) {
   );
 }
 
-// Le Budget en deux fichiers CSV, partagés juste après le toucher.
-async function exporterBudget() {
-  try {
-    if (await partagerFichiers(await fichiersBudget(), "Budget Echo")) confirmer("Budget exporté");
-  } catch { toast("L'export n'a pas pu être préparé. Réessaie.", { duration: 7000 }); }
-}
-
 function SectionApp({ taches, onGuide, toi }: { taches: Tache[]; onGuide: () => void; toi: string }) {
   const [sur, setSur] = useState(false);
   const [occupe, setOccupe] = useState(false); // exemples ou « Tout effacer » en cours : pas de deuxième toucher
@@ -250,6 +243,13 @@ function SectionApp({ taches, onGuide, toi }: { taches: Tache[]; onGuide: () => 
   const nb = taches.length;
   const relie = !!useReglage<Foyer | null>("foyer", null);
   const budget = useModulesActifs().actifs.some((m) => m.id === "budget");
+  // Le Budget en deux fichiers CSV, préparés d'avance (et refaits à chaque changement du budget) :
+  // l'iPhone n'ouvre la feuille de partage que si elle suit le toucher, sans lecture de la base entre les deux.
+  const csv = useLiveQuery(() => (budget ? fichiersBudget().catch(() => null) : null), [budget]);
+  const exporterBudget = () => {
+    if (!csv) { toast("L'export se prépare encore. Réessaie dans un instant."); return; }
+    partagerFichiers(csv, "Budget Echo").then((parti) => { if (parti) confirmer("Budget exporté"); }).catch(() => toast("L'export n'a pas abouti. Réessaie.", { duration: 7000 }));
+  };
   return (
     <>
       <EtatEcho />
@@ -259,7 +259,7 @@ function SectionApp({ taches, onGuide, toi }: { taches: Tache[]; onGuide: () => 
         <div className="rangee">
           <button className="bouton" onClick={() => exporter().catch((err) => toast(echecEcriture(err).replace("Pas enregistré", "La sauvegarde n'a pas pu être préparée"), { duration: 7000 }))}>Faire une sauvegarde</button>
           <label className="bouton second">Récupérer une sauvegarde
-            <input type="file" accept="application/json,.json" className="vh" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importer(f).catch(() => toast("La sauvegarde n'a pas pu être lue. Rien n'a changé.", { duration: 7000 })); }} /></label>
+            <input type="file" accept="application/json,.json" className="vh" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) pendant(() => importer(f)).catch(() => toast("La sauvegarde n'a pas pu être lue. Rien n'a changé.", { duration: 7000 })); }} /></label>
         </div>
         <p className="aide-champ">La sauvegarde est un fichier qui garde tout : tâches, horaires, Cuisine, Maison, Budget et photos. Sur iPhone, choisis « Enregistrer dans Fichiers » pour la garder. La récupérer ajoute ce qui manque{relie ? " chez vous deux" : " sur ce téléphone"}, même ce qui a été effacé depuis, sans rien remplacer (seule une ligne du Budget encore vide prend le montant du fichier).</p>
         {budget && <>

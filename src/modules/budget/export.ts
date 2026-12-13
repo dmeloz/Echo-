@@ -11,8 +11,9 @@ import { avecTickets, debutBudget, moisDe, nomMois, parMois, toutesCategories, t
 
 const cellule = (x: string | number) => {
   const t = String(x);
-  // Un texte qui commence par = + - @ serait lu comme une formule : on le garde en texte (un montant négatif reste un nombre).
-  const sur = /^[=+\-@]/.test(t) && !/^-?\d+(\.\d+)?$/.test(t) ? `'${t}` : t;
+  // Un texte qui commence par = + - @ (ou une tabulation, un retour) serait lu comme une formule : on le garde en texte.
+  // Un montant négatif reste un nombre.
+  const sur = /^[=+\-@\t\r]/.test(t) && !/^-?\d+(\.\d+)?$/.test(t) ? `'${t}` : t;
   return /[;"\n\r]/.test(sur) ? `"${sur.replace(/"/g, '""')}"` : sur;
 };
 const ligne = (xs: Array<string | number>) => xs.map(cellule).join(";");
