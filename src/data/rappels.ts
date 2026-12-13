@@ -151,6 +151,17 @@ async function abonnementActuel() {
   return (await reg?.pushManager.getSubscription().catch(() => null)) ?? null;
 }
 
+// Les nouvelles de ce téléphone (V2, TE4) : après une synchro réussie, au plus une fois par heure, le serveur note l'heure.
+// S'il n'a plus de nouvelles depuis 48 h, il prévient ce téléphone une fois (« ouvre Echo »). Un serveur sans la colonne : rien.
+const VU = "echo-vu";
+export async function noterVu(now = Date.now()): Promise<void> {
+  try { if (now - Number(localStorage.getItem(VU) ?? 0) < 3600_000) return; } catch { return; }
+  const a = await abonnementActuel();
+  if (!a) return;
+  const { error } = await (await serveur()).from("abonnements").update({ vu: new Date(now).toISOString() }).eq("endpoint", a.endpoint);
+  if (!error) try { localStorage.setItem(VU, String(now)); } catch { /* stockage fermé : on réessaiera */ }
+}
+
 // La notification test de Réglages → Notifications : le serveur l'envoie à ce téléphone. Rend une phrase à montrer.
 export async function envoyerTest(): Promise<string> {
   if (!navigator.onLine) return "Pas de réseau. Réessaie quand le téléphone est connecté.";

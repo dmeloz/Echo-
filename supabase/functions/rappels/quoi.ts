@@ -2,7 +2,8 @@
 
 // repas : le jour de la semaine du rappel « On prévoit les repas ? » (0 = dimanche … 6 = samedi), absent ou null = pas de rappel.
 // soir : l'heure du point du soir (« 20:30 »), absent ou null = pas de notification du soir.
-export interface Abonne { id: string; place: "moi" | "elle"; fuseau: string; aLHeure: boolean; matin: string | null; repas?: number | null; soir?: string | null }
+// vu : la dernière synchro réussie de ce téléphone (ISO), notée par l'app ; absent ou null = on ne sait pas, rien n'est dit.
+export interface Abonne { id: string; place: "moi" | "elle"; fuseau: string; aLHeure: boolean; matin: string | null; repas?: number | null; soir?: string | null; vu?: string | null }
 export interface TacheLue { id: string; titre: string; jour: string; heure: string; qui: "moi" | "elle" | "nous"; fait: number | null; evt?: boolean; ical?: unknown }
 // Mes horaires du foyer : les jours posés (seuls qui et jour comptent ici), et qui a des horaires fixes (lundi à vendredi, comme lib/fixes.ts).
 export interface HorairesLus { poses: Array<{ qui: string; jour: string; code?: string }>; fixes?: string[] }
@@ -154,6 +155,15 @@ export function aEnvoyer(a: Abonne, tachesLues: TacheLue[], now: Date, papiers: 
       });
     }
   }
+  // Plus de nouvelles depuis 48 h (V2, TE4) : on le dit une fois, à l'heure du résumé du matin (9 h sans résumé),
+  // le seul jour où le silence est entre 48 et 72 h. Ce qui n'a pas pu partir de ce téléphone partira à l'ouverture.
+  const silence = a.vu ? now.getTime() - Date.parse(a.vu) : NaN;
+  if (silence >= 48 * 3600_000 && silence < 72 * 3600_000 && sonne(a.matin ?? "09:00")) envois.push({
+    cle: `v|${a.id}|${ici.jour}`,
+    titre: "Echo attend des nouvelles de ce téléphone",
+    texte: "Pas de synchro depuis 2 jours. Ouvre Echo une fois pour tout remettre à jour.",
+    tag: "nouvelles", // ouvrir Echo suffit : la synchro part à l'ouverture
+  });
   const jourRepas = repasDu(a, now);
   if (jourRepas) {
     // Les sept soirs qui viennent, à partir de demain. Les propositions d'Echo pas encore acceptées ne comptent pas.

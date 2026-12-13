@@ -202,3 +202,22 @@ describe("rappels : respecter le sommeil (V2, AG4)", () => {
     expect(aEnvoyer(a, [t({ heure: "07:00" })], zh("07:00"), [], [], { poses: [{ qui: "moi", jour: "2026-11-26", code: "C5" }] })).toHaveLength(1);
   });
 });
+
+describe("rappels : plus de nouvelles d'un téléphone (V2, TE4)", () => {
+  const il = (h: number) => new Date(a7h30.getTime() - h * 3600_000).toISOString();
+  it("le dit une fois, à l'heure du matin, le jour où le silence passe 48 h", () => {
+    const r = aEnvoyer({ ...a, vu: il(50) }, [], a7h30);
+    expect(r).toEqual([{ cle: "v|tel1|2026-11-27", titre: "Echo attend des nouvelles de ce téléphone", texte: "Pas de synchro depuis 2 jours. Ouvre Echo une fois pour tout remettre à jour.", tag: "nouvelles" }]);
+    expect(aEnvoyer({ ...a, vu: il(50) }, [], a18h00)).toEqual([]);
+  });
+  it("rien avant 48 h, rien après 72 h (une seule fois), rien si on ne sait pas", () => {
+    expect(aEnvoyer({ ...a, vu: il(30) }, [], a7h30)).toEqual([]);
+    expect(aEnvoyer({ ...a, vu: il(80) }, [], a7h30)).toEqual([]);
+    expect(aEnvoyer({ ...a, vu: null }, [], a7h30)).toEqual([]);
+    expect(aEnvoyer({ ...a, vu: "pas une date" }, [], a7h30)).toEqual([]);
+  });
+  it("sans résumé du matin, à 9 h", () => {
+    expect(aEnvoyer({ ...a, matin: null, vu: il(50) }, [], new Date("2026-11-27T08:00:00Z")).map((e) => e.tag)).toEqual(["nouvelles"]);
+  });
+});
+

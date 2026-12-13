@@ -17,7 +17,7 @@ const pushManager = {
 vi.stubGlobal("navigator", { onLine: true, serviceWorker: { ready: Promise.resolve({ pushManager }), getRegistration: async () => ({ pushManager }) } });
 
 import { db } from "./db";
-import { envoyerTest, rattacherRappels, reglerRappels, suivreRepas, verifierRappels } from "./rappels";
+import { envoyerTest, noterVu, rattacherRappels, reglerRappels, suivreRepas, verifierRappels } from "./rappels";
 
 beforeEach(async () => {
   await db.reglages.clear(); etat.appels.length = 0; etat.abonnements.length = 0; etat.panne = false; etat.fonctions = {};
@@ -156,3 +156,19 @@ describe("les rappels vérifiés à chaque ouverture", () => {
     expect(etat.abonnements).toMatchObject([{ endpoint: abonnement.endpoint }]);
   });
 });
+
+describe("les nouvelles de ce téléphone (V2, TE4)", () => {
+  it("après une synchro, l'heure est notée sur son abonnement, au plus une fois par heure", async () => {
+    const memoire = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => memoire.get(k) ?? null, setItem: (k: string, v: string) => void memoire.set(k, v) });
+    etat.abonnements.push({ endpoint: abonnement.endpoint, vu: null }, { endpoint: "https://autre", vu: null });
+    const t0 = Date.parse("2026-12-13T08:00:00Z");
+    await noterVu(t0);
+    expect(etat.abonnements.map((x) => x.vu)).toEqual(["2026-12-13T08:00:00.000Z", null]);
+    await noterVu(t0 + 30 * 60_000);
+    expect(etat.abonnements[0].vu).toBe("2026-12-13T08:00:00.000Z");
+    await noterVu(t0 + 61 * 60_000);
+    expect(etat.abonnements[0].vu).toBe("2026-12-13T09:01:00.000Z");
+  });
+});
+

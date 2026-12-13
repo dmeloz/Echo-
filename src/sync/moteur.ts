@@ -11,7 +11,7 @@ import { GENRES, TABLES_MODULES } from "./genres";
 import { annoncer, motDeLAutre } from "../lib/echo/discussions";
 import { cleHoraire, garderBases, lireBases, lireFile, marquerDistante, noter, poserBase, retirer, surChangement, viderFile } from "./file";
 import { fusionner3, pareil } from "./fusion";
-import { rattacherRappels, verifierSiLongtemps } from "../data/rappels";
+import { noterVu, rattacherRappels, verifierSiLongtemps } from "../data/rappels";
 import { noterEchec, noterEnvoye, noterRecu } from "./etat";
 
 // La synchro du foyer. Chaque téléphone garde toutes les données chez lui (Echo marche hors ligne)
@@ -389,6 +389,7 @@ async function recevoir() {
   if (await db.reglages.get(A_PARTAGER)) return; // juste entré dans le foyer : on partage d'abord, sinon ce qui arrive écraserait ce qu'il faut comparer
   try { await recevoirTout(foyer); } catch (e) { noterEchec("reception"); throw e; }
   noterRecu();
+  void noterVu().catch(() => {}); // le serveur sait que ce téléphone donne des nouvelles (alerte après 48 h sans)
 }
 async function recevoirTout(foyer: Foyer) {
   relireSiNouveauxGenres();

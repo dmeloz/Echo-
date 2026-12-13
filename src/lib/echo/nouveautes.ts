@@ -4,6 +4,14 @@ export interface Nouveaute { jour: string; titre: string; points: string[] }
 
 export const NOUVEAUTES: Nouveaute[] = [
   {
+    jour: "2026-12-13", titre: "Echo plus calme",
+    points: [
+      "Le résumé du matin montre d'abord ta journée, puis le foyer, et se termine par « C'est tout pour aujourd'hui ».",
+      "Une dépense, une facture, un oubli ou ce qu'Echo lit sur une photo attendent toujours ton oui, même avec « Petites choses sans demander ».",
+      "Le lendemain d'un travail fini tard, rien ne sonne avant 8 h. Et si un téléphone ne donne plus de nouvelles depuis 2 jours, Echo le prévient une fois.",
+    ],
+  },
+  {
     jour: "2026-12-13", titre: "Echo plus fiable",
     points: [
       "Les nouvelles versions s'installent seules quand tu quittes Echo, sauf si tu étais en train d'écrire.",
