@@ -1,5 +1,5 @@
 import { Plus } from "pulsoicon-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Drawer } from "vaul";
 import { focusFeuille } from "../../lib/focusFeuille";
 import { auJour, plusJours } from "../../lib/dates";
@@ -34,17 +34,25 @@ function Feuille({ titre, onFermer, onValider, children }: { titre: string; onFe
 
 // Le grand champ du montant, au milieu de la feuille.
 // refus : la phrase qui dit pourquoi ce qui est écrit n'est pas pris (sinon « Ajouter » reste bloqué sans qu'on sache pourquoi).
+// Elle attend une courte pause dans la frappe, ou la sortie du champ, pour ne pas être lue à chaque chiffre ; elle s'efface dès que le montant est bon.
+const PAUSE_REFUS = 600;
 function ChampMontant({ id, valeur, onChange, unite = "CHF", focus, refus }: { id: string; valeur: string; onChange: (v: string) => void; unite?: string; focus?: boolean; refus?: string | null }) {
+  const [dite, setDite] = useState<string | null>(null);
+  useEffect(() => {
+    const t = setTimeout(() => setDite(refus ?? null), refus ? PAUSE_REFUS : 0);
+    return () => clearTimeout(t);
+  }, [refus]);
+  const dit = refus && dite === refus ? refus : null;
   return (
     <>
       <div className="budget-montant">
         <label className="vh" htmlFor={id}>Montant</label>
-        <input id={id} inputMode="decimal" enterKeyHint="done" maxLength={10} placeholder="0" style={{ width: `${Math.max(1, valeur.length) + 0.4}ch` }} value={valeur} onChange={(e) => onChange(e.target.value)} autoFocus={focus}
-          aria-invalid={!!refus} aria-describedby={refus ? `${id}-refus` : undefined} />
+        <input id={id} inputMode="decimal" enterKeyHint="done" maxLength={10} placeholder="0" style={{ width: `${Math.max(1, valeur.length) + 0.4}ch` }} value={valeur} onChange={(e) => onChange(e.target.value)} onBlur={() => setDite(refus ?? null)} autoFocus={focus}
+          aria-invalid={!!dit} aria-describedby={dit ? `${id}-refus` : undefined} />
         <span>{unite}</span>
       </div>
       {/* Toujours là, vide quand tout va bien : une zone « status » qui apparaît avec son texte n'est souvent pas lue par VoiceOver. */}
-      <p className={refus ? "aide-champ danger centre" : "vh"} id={`${id}-refus`} role="status">{refus ?? ""}</p>
+      <p className={dit ? "aide-champ danger centre" : "vh"} id={`${id}-refus`} role="status">{dit ?? ""}</p>
     </>
   );
 }
