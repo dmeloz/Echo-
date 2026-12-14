@@ -61,7 +61,7 @@ export function momentsLibres(horaires: Horaire[], taches: Tache[], jours: strin
     const rdv = rendezVous(jour, taches);
     for (const m of ORDRE) {
       const debut = minutes(MOMENTS[m].de), a = minutes(MOMENTS[m].a), de = Math.max(debut, jour === today ? maintenant : 0);
-      if (rdv.some(([x, y]) => x < a && y > debut)) continue;
+      if (rdv.some(([x, y]) => x < a && y > de)) continue; // un rendez-vous déjà passé ne bloque plus ce qui reste
       if (a - de >= LIBRE_MIN && plusLongTrou(boulot, de, a) >= LIBRE_MIN) res.push({ jour, moment: m });
     }
   }

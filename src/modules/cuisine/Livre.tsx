@@ -44,17 +44,19 @@ export function Livre({ now, onQuitter }: ContexteModule & { onQuitter: () => vo
   // Le mode Cuisiner (V2, CU6) : une sous-page du livre ; le retour la ferme d'abord, puis le livre.
   const [cuisine, setCuisine] = useState<string | null>(null);
   const fermerCuisine = useCallback(() => setCuisine(null), []);
+  // La recette peut disparaître pendant qu'on cuisine (retirée sur l'autre téléphone) : le livre revient, et son retour aussi.
+  const aCuisiner = cuisine ? toutes?.find((r) => r.cle === cuisine) : undefined;
+  const enCuisine = !!aCuisiner?.etapes?.length;
   useEffect(() => {
-    if (cuisine) return;
+    if (enCuisine) return;
     addEventListener("echo-retour", onQuitter);
     return () => removeEventListener("echo-retour", onQuitter);
-  }, [onQuitter, cuisine]);
+  }, [onQuitter, enCuisine]);
   const aimees = (toutes ?? []).filter((r) => r.avis === 1).sort((a, b) => b.dernier.localeCompare(a.dernier) || a.plat.localeCompare(b.plat));
   const refusees = (toutes ?? []).filter((r) => r.avis === -1).sort((a, b) => a.plat.localeCompare(b.plat));
   const sous = (r: Recette) => [r.fois > 1 ? `fait ${r.fois} fois` : "", r.dernier ? `dernier : ${libelleJour(r.dernier, now).toLowerCase()}` : ""].filter(Boolean).join(", ");
 
-  const aCuisiner = cuisine ? toutes?.find((r) => r.cle === cuisine) : undefined;
-  if (aCuisiner?.etapes?.length) return <Cuisiner recette={aCuisiner} onQuitter={fermerCuisine} />;
+  if (enCuisine) return <Cuisiner recette={aCuisiner!} onQuitter={fermerCuisine} />;
   return (
     <div className="reglage-page">
       <button type="button" className="retour" onClick={onQuitter}><ChevronLeft size={20} strokeWidth={2.2} />Cuisine</button>

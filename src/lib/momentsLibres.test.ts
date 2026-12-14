@@ -40,6 +40,9 @@ describe("nos moments libres (V2, AG3)", () => {
     const l = momentsLibres(semaine, [], ["2026-12-16"], midi);
     expect(phraseMoments(l, midi)).toBe("ce soir");
     expect(phraseMoments([], midi)).toBe("");
+    // Un rendez-vous déjà passé ne prend plus la place de ce qui reste (dimanche, 15 h, dentiste de 13 h à 14 h).
+    const quinze = new Date("2026-12-20T15:00:00");
+    expect(momentsLibres(semaine, [t({ jour: "2026-12-20", heure: "13:00", fin: "14:00", evt: true })], ["2026-12-20"], quinze).map((x) => x.moment)).toEqual(["apresmidi", "soir"]);
   });
   it("une longue liste reste courte", () => {
     const tous = jours.flatMap((j) => (["matin", "soir"] as const).map((moment) => ({ jour: j, moment })));

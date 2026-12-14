@@ -20,7 +20,7 @@ export function SemaineBudget({ now, jour, aller }: ContexteModule) {
     <section className="sav-bloc" aria-labelledby="sav-budget">
       <span className="lab" id="sav-budget">L'argent</span>
       {d.reste && <p>{d.reste.reste < 0 ? `Le budget du quotidien est dépassé de ${chf(-d.reste.reste)}` : `Il reste ${chf(d.reste.reste)} pour le quotidien`}, jusqu'au {jourLong(d.reste.au)}{d.reste.parJour !== null ? ` (environ ${chf(d.reste.parJour)} par jour)` : ""}.</p>}
-      {premier && <p>À payer d'ici dimanche : {premier.titre}, {chf(premier.c)}{premier.echeance < du ? " (déjà en retard)" : ""}{autres.length ? `, et ${autres.length} autre${autres.length > 1 ? "s" : ""}` : ""}.</p>}
+      {premier && <p>À payer d'ici dimanche : {premier.titre}, {chf(premier.c)}{premier.echeance < today ? " (déjà en retard)" : ""}{autres.length ? `, et ${autres.length} autre${autres.length > 1 ? "s" : ""}` : ""}.</p>}
       <button type="button" className="bouton second petit" onClick={() => aller("budget")}>Ouvrir le Budget</button>
     </section>
   );

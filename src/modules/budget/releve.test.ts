@@ -9,9 +9,9 @@ const CAMT = `<?xml version="1.0" encoding="UTF-8"?>
  <NtryDtls><TxDtls><RltdPties><Cdtr><Nm>Régie Exemple SA</Nm></Cdtr></RltdPties><RmtInf><Ustrd>Loyer décembre</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
 <Ntry><Amt Ccy="CHF">87.45</Amt><CdtDbtInd>DBIT</CdtDbtInd><BookgDt><Dt>2026-12-03</Dt></BookgDt><AddtlNtryInf>Achat MIGROS M LAUSANNE</AddtlNtryInf></Ntry>
 <Ntry><Amt Ccy="CHF">5200.00</Amt><CdtDbtInd>CRDT</CdtDbtInd><BookgDt><Dt>2026-12-25</Dt></BookgDt><AddtlNtryInf>Salaire</AddtlNtryInf></Ntry>
-<Ntry><Amt Ccy="CHF">20.00</Amt><CdtDbtInd>DBIT</CdtDbtInd><RvslInd>true</RvslInd><BookgDt><Dt>2026-12-04</Dt></BookgDt><AddtlNtryInf>Annulé &amp; rendu</AddtlNtryInf></Ntry>
+<Ntry><Amt Ccy="CHF">20.00</Amt><CdtDbtInd>CRDT</CdtDbtInd><RvslInd>true</RvslInd><BookgDt><Dt>2026-12-04</Dt></BookgDt><AddtlNtryInf>Annulé &amp; rendu</AddtlNtryInf></Ntry>
 <Ntry><Amt Ccy="CHF">87.45</Amt><CdtDbtInd>DBIT</CdtDbtInd><BookgDt><Dt>2026-12-05</Dt></BookgDt><AddtlNtryInf>Achat en double</AddtlNtryInf></Ntry>
-<Ntry><Amt Ccy="CHF">87.45</Amt><CdtDbtInd>DBIT</CdtDbtInd><RvslInd>true</RvslInd><BookgDt><Dt>2026-12-06</Dt></BookgDt><AddtlNtryInf>Annulation</AddtlNtryInf></Ntry>
+<Ntry><Amt Ccy="CHF">87.45</Amt><CdtDbtInd>CRDT</CdtDbtInd><RvslInd>true</RvslInd><BookgDt><Dt>2026-12-06</Dt></BookgDt><AddtlNtryInf>Annulation</AddtlNtryInf></Ntry>
 </Stmt></BkToCstmrStmt></Document>`;
 
 describe("le relevé de la banque (V2, BU7)", () => {
@@ -22,7 +22,7 @@ describe("le relevé de la banque (V2, BU7)", () => {
   });
   it("lit un CAMT.053 : sorties et entrées, le nom de l'autre partie d'abord, sans l'IBAN, les annulations effacées", () => {
     const m = lireReleve(CAMT);
-    // L'annulation du 6 efface le premier achat de 87.45 ; celle du 4, seule, est un achat rendu (une entrée).
+    // L'annulation du 6 (CRDT : elle annule un débit) efface le premier achat de 87.45 ; celle du 4, seule, compte selon son sens (une entrée).
     expect(m.map((x) => [x.jour, x.c, x.sortie])).toEqual([["2026-12-01", 185000, true], ["2026-12-04", 2000, false], ["2026-12-05", 8745, true], ["2026-12-25", 520000, false]]);
     expect(m[0].texte).toBe("Régie Exemple SA · Loyer décembre");
     expect(m[1].texte).toBe("Annulé & rendu");

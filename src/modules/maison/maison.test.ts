@@ -520,6 +520,12 @@ describe("V2 : la fraîcheur, les packs, qui s'occupe de quoi", () => {
     // En saison, l'intervalle repart du jour où elle a été faite.
     expect(enPause(balcon, midi("2027-05-01"))).toBe(false);
     expect(aFaire(balcon, midi("2027-05-01"))).toBe(true);
+    // Le premier jour de la saison, elle est à faire, sans arriver « en retard » de la saison d'avant.
+    expect(jourDu(balcon, midi("2027-04-01"))).toBe("2027-04-01");
+    expect(deborde(balcon, midi("2027-04-01"))).toBe(false);
+    expect(jourDu(balcon, midi("2027-05-01"))).toBe("2027-04-01");
+    // L'hiver passe d'une année à l'autre : la saison a ouvert le 1er octobre.
+    expect(jourDu(corvee({ saison: "hiver", tous: 30, fait: midi("2026-03-01").getTime() }), midi("2027-01-10"))).toBe("2026-10-01");
     const radiateurs = corvee({ saison: "hiver" });
     expect(enPause(radiateurs, NOW)).toBe(false);
   });

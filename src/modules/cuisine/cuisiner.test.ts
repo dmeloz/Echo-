@@ -14,6 +14,9 @@ describe("le mode Cuisiner (V2, CU6 et CU7)", () => {
   it("trouve les durées d'une étape, en secondes", () => {
     expect(dureesEtape("Cuire 10 min à feu doux, puis laisser reposer 1 h 30.").map((d) => [d.texte, d.secondes])).toEqual([["10 min", 600], ["1 h 30", 5400]]);
     expect(dureesEtape("Enfourner 20 à 25 minutes").map((d) => d.secondes)).toEqual([1500]);
+    // Un ingrédient qui commence par « h », « min » ou « s » n'est pas une durée.
+    expect(dureesEtape("Ajouter 2 haricots verts, 2 minces tranches de jambon et 3 saucisses")).toEqual([]);
+    expect(dureesEtape("Cuire 1h30 puis 10min.").map((d) => d.secondes)).toEqual([5400, 600]);
     expect(dureesEtape("Ajouter 2 œufs et 200 g de farine").length).toBe(0);
     expect(dureesEtape("Fouetter 30 secondes").map((d) => d.secondes)).toEqual([30]);
     expect([nomDuree(600), nomDuree(5400), nomDuree(30), nomDuree(3600)]).toEqual(["10 min", "1 h 30", "30 s", "1 h"]);

@@ -1284,7 +1284,7 @@ ol.recette-lue { gap: 8px; }
 .equilibre-barre i + i { background: var(--turquoise); }
 /* Les packs de départ de la Maison (V2, MA2) : trois niveaux côte à côte, le choisi bordé de bleu. */
 .niveaux { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--e4); margin: var(--e5) 0 var(--e6); }
-.niveau { display: flex; flex-direction: column; gap: var(--e2); align-items: flex-start; text-align: start; padding: var(--e5); border-radius: var(--r2); border: 1px solid var(--trait); background: #fff; color: var(--encre); font: inherit; min-height: 44px; transition: scale var(--ressort-duree) var(--ressort), border-color var(--m-etat); }
+.niveau { display: flex; flex-direction: column; gap: var(--e2); align-items: flex-start; text-align: start; padding: var(--e5); border-radius: var(--r2); border: 1px solid var(--trait); background: #fff; color: var(--encre); font: inherit; min-height: 44px; transition: scale var(--ressort-duree) var(--ressort); }
 .niveau b { font-weight: 700; }
 .niveau span { font-size: var(--t-petit); color: var(--discret); line-height: 1.3; }
 .niveau[aria-checked="true"] { border-color: var(--bleu); box-shadow: inset 0 0 0 1px var(--bleu); }

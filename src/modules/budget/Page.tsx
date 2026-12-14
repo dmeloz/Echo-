@@ -721,7 +721,15 @@ export function PageBudget({ noms, proprio, now }: ContexteModule) {
   const [scan, setScan] = useState(false);
   const hautAvantScan = useRef(0);
   const ouvrirScan = () => { hautAvantScan.current = document.querySelector(".defile")?.scrollTop ?? 0; setScan(true); };
-  useEffect(() => { document.querySelector(".defile")?.scrollTo(0, 0); }, [partie, chacun, entreNous, point, cloture, decalage, enveloppe, recherche, releve]);
+  // Le relevé s'ouvre en haut ; au retour, le Budget revient où il était (comme le scan).
+  const hautAvantReleve = useRef(0);
+  const ouvrirReleve = () => { hautAvantReleve.current = document.querySelector(".defile")?.scrollTop ?? 0; setReleve(true); };
+  useLayoutEffect(() => {
+    const page = document.querySelector(".defile");
+    if (releve) page?.scrollTo(0, 0);
+    else if (hautAvantReleve.current) { page?.scrollTo(0, hautAvantReleve.current); hautAvantReleve.current = 0; }
+  }, [releve]);
+  useEffect(() => { document.querySelector(".defile")?.scrollTo(0, 0); }, [partie, chacun, entreNous, point, cloture, decalage, enveloppe, recherche]);
   // Le scan s'ouvre en haut ; quand on le quitte, le Budget revient où il était.
   useLayoutEffect(() => {
     const page = document.querySelector(".defile");
@@ -807,7 +815,7 @@ export function PageBudget({ noms, proprio, now }: ContexteModule) {
       <Fragment key={mois}>
       {partie === "charges" ? <Charges {...vue} today={today} onChacun={setChacun} onNouveau={setNouveau} onGroupe={setGroupe} />
         : partie === "comptes" ? <Comptes {...vue} soldes={soldes} depenses={depenses} apayer={apayer} today={today} onSolde={setSolde} onNouveau={setNouveau} onGroupe={setGroupe} />
-        : <Mois {...vue} depenses={depenses} categories={categories} apayer={apayer} today={today} onChacun={setChacun} onPartie={(p) => poserReglage("budgetPartie", p)} onPoint={() => setPoint(true)} onEnveloppe={setEnveloppe} onDepense={setFeuilleDep} onChercher={() => setRecherche(true)} onScanner={ouvrirScan} onReleve={() => setReleve(true)} onDebut={setDebut} onCloture={setCloture} />}
+        : <Mois {...vue} depenses={depenses} categories={categories} apayer={apayer} today={today} onChacun={setChacun} onPartie={(p) => poserReglage("budgetPartie", p)} onPoint={() => setPoint(true)} onEnveloppe={setEnveloppe} onDepense={setFeuilleDep} onChercher={() => setRecherche(true)} onScanner={ouvrirScan} onReleve={ouvrirReleve} onDebut={setDebut} onCloture={setCloture} />}
       </Fragment>
       {feuilles}
     </>

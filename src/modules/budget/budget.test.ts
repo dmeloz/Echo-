@@ -588,6 +588,9 @@ describe("tout se touche : une modification met à jour tous les chiffres", () =
     const t2 = depenseDuTicket({ id: "t2", magasin: "Coop", date: "2026-11-26", total: 10, monnaie: "CHF", cree: 1 })!;
     await modifierDepense(t2, { cat: "courses", qui: "commun" });
     expect(await db.budget_depenses.get(t2.id)).toBeUndefined();
+    // Seulement « pour qui » change : le ticket prend sa ligne (sinon le choix serait perdu).
+    await modifierDepense(t2, { cat: "courses", qui: "commun", pour: "elle" });
+    expect(await db.budget_depenses.get(t2.id)).toMatchObject({ c: 1_000, qui: "commun", pour: "elle" });
   });
   it("une catégorie dépensée sans budget apparaît, sans être « dépassée »", () => {
     const ds: Depense[] = [{ id: "x", jour: "2026-11-27", c: 4_000, quoi: "", cat: "cadeaux", qui: "commun", cree: 1 }];

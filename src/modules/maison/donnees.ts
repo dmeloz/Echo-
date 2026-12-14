@@ -117,8 +117,17 @@ export const textePause = (c: Pick<Corvee, "saison">, now = new Date()) => { con
 // L'intervalle repart du jour où elle a été faite (V2, MA1). En pause : pas avant la reprise.
 export function jourDu(c: Corvee, now = new Date()): string {
   const du = c.fait ? plusJours(jourDe(c.fait), c.tous) : plusJours(jourDe(c.cree), Math.floor(c.tous / 2));
-  const apres = [c.report, reprise(c, now)].filter((x): x is string => !!x && x > du).sort().at(-1);
+  const apres = [c.report, reprise(c, now), ouvertureSaison(c, now)].filter((x): x is string => !!x && x > du).sort().at(-1);
   return apres ?? du;
+}
+// Le premier jour de la saison en cours (null hors saison, ou sans saison) : une corvée de saison qui revient
+// n'arrive pas déjà « en retard » de la saison d'avant ; elle est à faire dès ce jour-là.
+function ouvertureSaison(c: Pick<Corvee, "saison">, now: Date): string | null {
+  if (!c.saison || enPause(c, now)) return null;
+  const mois = moisDeSaison(c.saison);
+  let n = 0;
+  while (n < 11 && mois.includes(new Date(now.getFullYear(), now.getMonth() - n - 1, 1, 12).getMonth() + 1)) n++;
+  return iso(new Date(now.getFullYear(), now.getMonth() - n, 1, 12));
 }
 const ecart = (a: string, b: string) => Math.round((Date.parse(b + "T12:00:00") - Date.parse(a + "T12:00:00")) / 86_400_000);
 // Le besoin, en trois crans : 1 = frais (ça peut attendre), 2 = bientôt, 3 = c'est le moment. Une corvée en pause reste fraîche.

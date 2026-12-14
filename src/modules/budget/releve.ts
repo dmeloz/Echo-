@@ -57,13 +57,11 @@ export function lireCamt(xml: string): Mouvement[] {
     const partie = texteDe(balise(balise(e, sens === "DBIT" ? "Cdtr" : "Dbtr") ?? "", "Nm"));
     const libre = [texteDe(balise(e, "Ustrd")), texteDe(balise(e, "AddtlNtryInf")), texteDe(balise(e, "AddtlTxInf"))].find(Boolean) ?? "";
     const texte = propre([partie, libre].filter(Boolean).join(" · ")).slice(0, 140);
-    // Une écriture d'annulation (RvslInd) garde le sens de celle qu'elle annule : elle efface la première qui lui ressemble
-    // (même sens, même montant) ; seule, elle compte dans l'autre sens (un achat rendu est une entrée).
+    // Une écriture d'annulation (RvslInd, ISO 20022) a le sens inverse de celle qu'elle annule : CRDT annule un débit.
+    // Elle efface la première écriture qui lui correspond (sens inverse, même montant) ; seule, elle compte selon son propre sens.
     if (/<(?:\w+:)?RvslInd>\s*true/i.test(e)) {
-      const i = res.findIndex((x) => x.sortie === (sens === "DBIT") && x.c === Math.abs(c));
-      if (i >= 0) res.splice(i, 1);
-      else res.push({ jour, c: Math.abs(c), sortie: sens !== "DBIT", texte });
-      continue;
+      const i = res.findIndex((x) => x.sortie === (sens === "CRDT") && x.c === Math.abs(c));
+      if (i >= 0) { res.splice(i, 1); continue; }
     }
     res.push({ jour, c: Math.abs(c), sortie: sens === "DBIT", texte });
   }

@@ -262,7 +262,7 @@ export const cocherEtape = (semaine: string, i: number) => db.transaction("rw", 
 // comme on l'a dit : fini = le produit sort du stock (ou une unité de moins), il en reste = un produit plein passe à moitié.
 // L'id d'une boîte dépend de son jour : ranger deux fois (ou sur les deux téléphones) ne crée pas deux boîtes.
 export async function finirBatch(semaine: string, boites: Boite[], usages: Array<{ id: string; usage: Usage }>, now = Date.now()) {
-  const avant: Produit[] = [];
+  const avant: Produit[] = [], aRacheter: string[] = [];
   let remplacees: Produit[] = [], batchAvant: Batch | undefined;
   const ids = boites.map((b) => `boite-${b.jour}`);
   await db.transaction("rw", db.cuisine_stock, db.cuisine_batch, async () => {
@@ -274,14 +274,21 @@ export async function finirBatch(semaine: string, boites: Boite[], usages: Array
       const p = await db.cuisine_stock.get(id);
       if (!p || usage === "rien") continue;
       avant.push(p);
-      if (usage === "fini") { if (p.nb && p.nb > 1) await db.cuisine_stock.update(id, { nb: p.nb - 1 }); else await db.cuisine_stock.delete(id); }
+      // Un produit suivi (« toujours à la maison ») qui finit reste dans la liste, vide, et repart aux courses (comme noterReste).
+      if (usage === "fini") {
+        if (p.nb && p.nb > 1) await db.cuisine_stock.update(id, { nb: p.nb - 1 });
+        else if (p.suivi && !p.vide) { await db.cuisine_stock.update(id, { vide: true, reste: undefined, nb: undefined, avant: undefined }); aRacheter.push(p.nom); }
+        else await db.cuisine_stock.delete(id);
+      }
       else if (!p.nb && !p.reste) await db.cuisine_stock.update(id, { reste: "moitie" });
     }
     const base: Batch = batchAvant ?? { semaine, etapes: [], duree: 0, cree: now };
     await db.cuisine_batch.put({ ...base, fini: now });
   });
+  const ajoutes = aRacheter.length ? await ajouterArticles(aRacheter.map((nom) => ({ nom, qte: "" })), true) : [];
   const n = boites.length;
-  toast(`${n} boîte${n > 1 ? "s" : ""} rangée${n > 1 ? "s" : ""}, stock mis à jour`, { duration: 6000, action: { label: "Annuler", onClick: () => db.transaction("rw", db.cuisine_stock, db.cuisine_batch, async () => {
+  toast(`${n} boîte${n > 1 ? "s" : ""} rangée${n > 1 ? "s" : ""}, stock mis à jour${ajoutes.length ? `, ${ajoutes.map((a) => a.nom).join(", ")} aux courses` : ""}`, { duration: 6000, action: { label: "Annuler", onClick: () => db.transaction("rw", db.cuisine_stock, db.cuisine_batch, db.cuisine_courses, async () => {
+    await db.cuisine_courses.bulkDelete(ajoutes.map((a) => a.id));
     await db.cuisine_stock.bulkDelete(ids);
     await db.cuisine_stock.bulkPut([...remplacees, ...avant]);
     const b = batchAvant;

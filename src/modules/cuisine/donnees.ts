@@ -562,7 +562,8 @@ export function adapterQte(qte: string, ratio: number): string {
 // Les durées d'une étape (« 10 min », « 1 h 30 », « 45 secondes », « 20 à 25 minutes » : la plus longue), en secondes.
 export interface Duree { texte: string; debut: number; secondes: number }
 export function dureesEtape(texte: string): Duree[] {
-  const re = /(\d{1,3})(?:\s*(?:à|-|–)\s*(\d{1,3}))?\s*(h(?:eures?)?|min(?:utes?)?\.?|s(?:ec(?:ondes?)?)?\b)(?:\s*(\d{1,2})(?!\s*(?:min|s)))?/gi;
+  // L'unité doit finir le mot : « 2 haricots » ou « 2 minces tranches » ne sont pas des durées.
+  const re = /(\d{1,3})(?:\s*(?:à|-|–)\s*(\d{1,3}))?\s*(h(?:eures?)?|min(?:utes?)?\.?|s(?:ec(?:ondes?)?)?)(?![a-zà-ÿœæ])(?:\s*(\d{1,2})(?!\s*(?:min|s)))?/gi;
   const res: Duree[] = [];
   for (const m of texte.matchAll(re)) {
     const n = Number(m[2] ?? m[1]), u = m[3].toLowerCase();

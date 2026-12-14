@@ -146,7 +146,7 @@ export async function modifierDepense(d: Depense, x: ChangementDepense): Promise
     ...((x.pour === undefined ? la.pour : x.pour) ? { pour: (x.pour === undefined ? la.pour : x.pour)! } : {}),
   };
   if (memeDepense(avant, apres)) return true;
-  if (!avant && apres.qui === "commun" && apres.cat === d.cat) return true; // un ticket laissé tel quel n'a pas besoin de sa ligne
+  if (!avant && apres.qui === "commun" && apres.cat === d.cat && !apres.pour) return true; // un ticket laissé tel quel n'a pas besoin de sa ligne
   await db.budget_depenses.put(apres);
   // « Annuler » ne remet l'état d'avant que si la ligne n'a pas rechangé entre-temps.
   toast(`${apres.quoi || "Dépense"} : modifié`, annuler(async () => {
