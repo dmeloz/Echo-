@@ -1,6 +1,7 @@
 import { Sparkles } from "pulsoicon-react";
 import { PhotoPourEcho } from "../../components/PhotoPourEcho";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { createPortal } from "react-dom";
 import { auJour, heureFr, libelleJour, minutes } from "../../lib/dates";
 import { autre, type Personne, type Tache } from "../../lib/types";
@@ -78,11 +79,18 @@ export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: Conte
     const l = comprendre(texte, noms, now, proprio);
     if (l.lus?.jour && vue === "jour" && l.jour !== jourVu && l.jour >= today) setJour(l.jour);
   };
-  const enregistrerPhrase = () => {
-    if (!lu || !apercu?.titre) return;
+  const [envoi, setEnvoi] = useState(false);
+  const enregistrerPhrase = async () => {
+    if (!lu || !apercu?.titre || envoi) return;
     // Une phrase avec une heure devient un rendez-vous ; sans heure, une tâche du jour.
-    void ajouter({ ...sansLus(lu), ...apercu, evt: apercu.evt || undefined, note: "" });
-    setPhrase(""); setAjuste({});
+    setEnvoi(true);
+    try {
+      await ajouter({ ...sansLus(lu), ...apercu, evt: apercu.evt || undefined, note: "" });
+      setPhrase(""); setAjuste({});
+    } catch {
+      // La phrase reste dans le champ : rien n'est perdu.
+      toast("Pas enregistré. Le téléphone manque peut-être de place : libère un peu de stockage, puis réessaie.", { duration: 7000 });
+    } finally { setEnvoi(false); }
   };
   const { porte, fantome } = usePorter((id, versJour) => {
     if (id === "apercu" && apercu) { setAjuste((a) => ({ ...a, jour: [lu!.jour, versJour] })); return; }
@@ -129,10 +137,10 @@ export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: Conte
       {vue === "mois" ? <VueMois taches={taches} travail={pastilles} de={autreEnPastille ? nomAutre : undefined} today={today} onJour={choisirJour} porte={porte} /> : <>
 
       {/* Ajouter en une phrase (V2, AG5) : l'aperçu se pose dans la vue pendant qu'on écrit. */}
-      <form className="g phrase-agenda" autoComplete="off" onSubmit={(e) => { e.preventDefault(); enregistrerPhrase(); }}>
+      <form className="g phrase-agenda" autoComplete="off" onSubmit={(e) => { e.preventDefault(); void enregistrerPhrase(); }}>
         <label className="vh" htmlFor="phrase-agenda">Ajouter en une phrase</label>
         <input id="phrase-agenda" className="saisie" placeholder="En une phrase : resto jeudi 20 h" maxLength={140} enterKeyHint="done" value={phrase} onChange={(e) => ecrire(e.target.value)} />
-        <button type="submit" className="rond-champ plein" aria-label={apercu ? `Ajouter « ${apercu.titre} », ${libelleJour(apercu.jour, now).toLowerCase()}${apercu.heure ? " à " + heureFr(apercu.heure) : ""}` : "Ajouter"} disabled={!apercu?.titre}>
+        <button type="submit" className="rond-champ plein" aria-label={apercu ? `Ajouter « ${apercu.titre} », ${libelleJour(apercu.jour, now).toLowerCase()}${apercu.heure ? " à " + heureFr(apercu.heure) : ""}` : "Ajouter"} disabled={!apercu?.titre || envoi}>
           <Check size={20} strokeWidth={2.4} animated={false} />
         </button>
         {apercu && <p className="phrase-lu" aria-live="polite">{libelleJour(apercu.jour, now)}{apercu.heure ? `, ${heureFr(apercu.heure)}` : ""}{apercu.qui !== proprio ? `, ${apercu.qui === "nous" ? "à deux" : "pour " + nomDe(noms, apercu.qui)}` : ""}. {vue === "jour" ? (apercu.heure ? "Garde le doigt sur le bloc pâle pour changer l'heure." : "") : "Garde le doigt sur l'aperçu pour changer de jour."}</p>}

@@ -277,13 +277,24 @@ export function BarreAjout({ noms, proprio, ouverte, ecoute, voix, texte, saisie
 
   // V2 (EC4) : la date, l'heure ou la somme touchée dans la proposition la refait aussitôt, sans repasser par Echo.
   // Echo l'apprend avec le oui (la note dit ce qui a été fait, tel que corrigé).
-  const retouche = useRef(0);
-  const retoucherProposition = async (e: Proposition, k: number, champ: Retouche, valeur: string | number) => {
-    const n = ++retouche.current;
+  // Les retouches passent l'une après l'autre, chacune sur la version laissée par la précédente : aucune ne se perd.
+  const file = useRef<Promise<unknown>>(Promise.resolve());
+  const suite = useRef(new WeakMap<Proposition, Proposition>());
+  const retoucherProposition = (e0: Proposition, k: number, champ: Retouche, valeur: string | number) => {
+    file.current = file.current.then(() => retoucherUne(e0, k, champ, valeur));
+  };
+  const retoucherUne = async (e0: Proposition, k: number, champ: Retouche, valeur: string | number) => {
+    let e = e0;
+    while (suite.current.has(e)) e = suite.current.get(e)!;
     const b = await retoucher(e.r.aConfirmer[k], champ, valeur, outilsEcho(actifs), ctx()).catch(() => "Pas changé. Réessaie.");
-    if (n !== retouche.current || echoRef.current !== e) return; // une autre retouche, ou la proposition a changé entre-temps
+    // La proposition à l'écran est-elle toujours celle-ci (ou une version d'avant, pas encore redessinée) ? Sinon, on laisse.
+    let ici: Proposition | undefined = echoRef.current?.etat === "propose" ? echoRef.current : undefined;
+    while (ici && ici !== e) ici = suite.current.get(ici);
+    if (!ici) return;
     if (typeof b === "string") { toast(b, { duration: 5000 }); return; }
-    setEcho({ ...e, r: { ...e.r, aConfirmer: e.r.aConfirmer.map((a, j) => (j === k ? b : a)) } });
+    const nouveau: Proposition = { ...e, r: { ...e.r, aConfirmer: e.r.aConfirmer.map((a, j) => (j === k ? b : a)) } };
+    suite.current.set(e, nouveau);
+    setEcho((x) => (x === e ? nouveau : x));
     // La ligne de la discussion suit, et ce qui est touché n'est plus « déduit » : la personne l'a choisi.
     const f = filActuel();
     if (f?.id === e.fil && f.echanges.length) poserActions(f.id, f.echanges.length - 1, (l) => l.map((x, j) => {

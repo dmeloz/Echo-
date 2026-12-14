@@ -38,18 +38,25 @@ describe("la mémoire dit d'où elle vient (V2, EC9)", () => {
     // Trois au plus, sans doublon ; une marque au milieu n'en est pas une.
     expect(sourcesDe("Ok [d'apres : a, a, b, c, d]").ids).toEqual(["a", "b", "c"]);
     expect(sourcesDe("[d'après: a] puis la suite").ids).toEqual([]);
+    // L'apostrophe française, et les ids entre crochets comme dans la mémoire qu'il voit.
+    expect(sourcesDe("Noté. [d’après: [m1], [m2]]")).toEqual({ texte: "Noté.", ids: ["m1", "m2"] });
   });
 
   it("pendant que la réponse s'écrit, une marque à moitié arrivée ne se montre pas", () => {
     expect(sansMarque("C'est noté. [d'apr")).toBe("C'est noté.");
     expect(sansMarque("C'est noté. [d'après: ab")).toBe("C'est noté.");
     expect(sansMarque("C'est noté.")).toBe("C'est noté.");
+    expect(sansMarque("C'est noté. [d’")).toBe("C'est noté.");
+    expect(sansMarque("C'est noté. [")).toBe("C'est noté.");
   });
 
   it("ne garde jamais un IBAN, un numéro AVS ou de carte ; un téléphone, oui", async () => {
-    for (const t of ["Notre IBAN : CH93 0076 2011 6238 5295 7", "AVS de Dany 756.1234.5678.97", "Carte 4111 1111 1111 1111", "Le numéro de compte est 12-345678-9"])
+    for (const t of ["Notre IBAN : CH93 0076 2011 6238 5295 7", "AVS de Dany 756.1234.5678.97", "Carte 4111 1111 1111 1111", "Le numéro de compte est 12-345678-9",
+      "Ma carte d'identité : 123456789", "Pièce d’identité de Sarah 1234567", "Passeport de Dany X1234567"])
       expect(await retenir(t, "Dany"), t).toBe("numero");
-    expect(numeroSensible("Le cabinet du dentiste : 021 312 45 67")).toBe(false);
+    // Un téléphone (même en 0041 ou +41), une somme, un code postal : rien de sensible.
+    for (const t of ["Le cabinet du dentiste : 021 312 45 67", "Le cabinet : 0041 21 312 45 67", "Le cabinet : +41 21 312 45 67 89", "On compte économiser 10000 CHF cette année", "On habite au 1020"])
+      expect(numeroSensible(t), t).toBe(false);
     const a = await retenir("On fait les courses le samedi", "Dany");
     if (typeof a === "string") throw new Error("pas retenu");
     expect(await modifierSouvenir(a.id, "IBAN CH93 0076 2011 6238 5295 7")).toBe("numero");

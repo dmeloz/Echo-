@@ -52,7 +52,13 @@ export function FeuilleTache({ ouverte, tache, pre, noms, proprio, onFermer }: P
   // Un choix fait au doigt reste : la lecture du titre ne le change plus.
   const majMain = (x: Partial<Brouillon>) => { setALaMain((m) => new Set([...m, ...(Object.keys(x) as Array<keyof Brouillon>)])); maj(x); };
   const lire = (titre: string, ign: ReadonlySet<Lecture>) => (!tache && titre.trim() ? comprendre(titre, noms, undefined, proprio, ign) : null);
-  const lu = lire(b.titre, ignorer);
+  const lu0 = lire(b.titre, ignorer);
+  // Seuls les mots dont la valeur est vraiment dans la feuille quittent le titre : un champ choisi au doigt (ou un titre
+  // pré-rempli jamais réécrit) garde son mot dans le texte, et il n'est pas montré comme lu.
+  const pasPris = lu0?.lus ? (Object.keys(lu0.lus) as Lecture[]).filter((q) =>
+    q === "jour" ? b.jour !== lu0.jour : q === "heure" ? (lu0.heure ? b.heure !== lu0.heure : !!b.heure || !b.soir)
+      : q === "qui" ? b.qui !== lu0.qui : q === "repete" ? b.repete !== lu0.repete : b.niveau !== lu0.niveau) : [];
+  const lu = pasPris.length ? lire(b.titre, new Set([...ignorer, ...pasPris])) : lu0;
   const ecrireTitre = (titre: string, ign = ignorer) => {
     const l = lire(titre, ign), lus = l?.lus ?? {};
     setB((d) => {

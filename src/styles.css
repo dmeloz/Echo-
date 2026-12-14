@@ -303,7 +303,9 @@ details.faites summary { padding: 6px 4px; color: var(--discret); }
 .menu-ouvert .zone-echo { max-height: 0; opacity: 0; visibility: hidden; transition: max-height .45s var(--douce), opacity .25s, visibility 0s .45s; }
 .sep { width: 22px; height: 1px; background: var(--trait); margin: 3px 0 4px; flex: none; }
 /* V2 (PL3) : en descendant une longue page, la capsule se réduit à l'étoile (src/components/MenuGlissant.tsx) ; le bouton du menu
-   se replie en hauteur comme .zone-echo plus haut, et reste atteignable en remontant un peu ou en tirant la page vers la gauche. */
+   se replie en hauteur comme .zone-echo plus haut, et reste atteignable en remontant un peu ou en tirant la page vers la gauche.
+   Exception voulue à « seulement transform et opacity », la même que .zone-echo : un scale écraserait les bouts arrondis du verre.
+   Elle ne joue qu'une fois par geste (pas pendant le défilement), sur un seul petit élément. */
 .capsule .bascule { max-height: 50px; overflow: hidden; transition: scale var(--ressort-duree) var(--ressort), background var(--m-etat), color var(--m-etat), max-height .45s var(--douce), opacity .25s, visibility 0s; }
 .capsule-petite .capsule .bascule { max-height: 0; opacity: 0; visibility: hidden; transition: max-height .45s var(--douce), opacity .2s, visibility 0s .45s; }
 .capsule .sep { transition: margin .45s var(--douce), opacity .25s; }

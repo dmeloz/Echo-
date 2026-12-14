@@ -88,12 +88,25 @@ export async function proposerSemaine(aPrevoir: Besoin[], noms: Noms, semaine: s
 // Mettre aux courses ce qu'il manque pour des repas. Un produit déjà dans la liste n'est pas touché (ni sa quantité, ni sa case).
 // Renvoie les articles créés, pour pouvoir annuler exactement ceux-là.
 // choix (V2, CU10) : les clés cochées dans la feuille « À acheter » ; elles partent même si le stock en a encore.
-export async function versCourses(repas: Repas[], choix?: ReadonlySet<string>): Promise<Article[]> {
+// Un article coché là est mis aux courses même s'il y est déjà, acheté (case cochée) : il revient décoché, comme
+// quand on l'écrit à la main ; remis reçoit son état d'avant, pour Annuler.
+export async function versCourses(repas: Repas[], choix?: ReadonlySet<string>, remis?: Article[]): Promise<Article[]> {
   let crees: Article[] = [];
   await db.transaction("rw", db.cuisine_courses, db.cuisine_habitudes, db.cuisine_stock, db.reglages, async () => {
     const par = ((await db.reglages.get("proprio"))?.valeur as Personne | undefined) ?? "moi";
     const habitudes = await db.cuisine_habitudes.toArray();
-    const presents = new Set((await db.cuisine_courses.toArray()).map((a) => cleDe(a.nom)));
+    const liste = await db.cuisine_courses.toArray();
+    if (choix) {
+      const aRemettre = liste.filter((a) => a.fait && choix.has(cleDe(a.nom)) && !liste.some((x) => !x.fait && cleDe(x.nom) === cleDe(a.nom)));
+      const vus = new Set<string>();
+      for (const a of aRemettre) {
+        if (vus.has(cleDe(a.nom))) continue; // deux fois le même article acheté : un seul revient
+        vus.add(cleDe(a.nom));
+        await db.cuisine_courses.update(a.id, { fait: null, faitPar: undefined });
+        remis?.push(a);
+      }
+    }
+    const presents = new Set(liste.map((a) => cleDe(a.nom)));
     const stock = choix ? [] : (await db.cuisine_stock.toArray()).filter((p) => p.reste !== "peu");
     crees = manquants(repas, stock).filter((m) => !presents.has(cleDe(m.nom)) && (!choix || choix.has(cleDe(m.nom))))
       .map((m, i) => ({ ...nouvelArticle(m, par, habitudes, i), pour: m.jours }));
@@ -135,12 +148,15 @@ export async function validerSemaine(semaine: string[], choix?: ReadonlySet<stri
   const proposes = (await db.cuisine_repas.where("jour").anyOf(semaine).toArray()).filter((r) => r.propose);
   if (!proposes.length) return;
   await db.cuisine_repas.bulkPut(proposes.map(({ propose: _p, ...r }) => r));
-  const crees = await versCourses(proposes, choix);
-  toast(`${crees.length ? `Semaine validée. ${dire(crees.length)}.` : "Semaine validée. Rien à acheter en plus."}${choix ? "" : await dejaLa(proposes)}`, {
+  const remis: Article[] = [];
+  const crees = await versCourses(proposes, choix, remis);
+  const n = crees.length + remis.length;
+  toast(`${n ? `Semaine validée. ${dire(n)}.` : "Semaine validée. Rien à acheter en plus."}${choix ? "" : await dejaLa(proposes)}`, {
     duration: 8000,
     action: { label: "Annuler", onClick: () => db.transaction("rw", db.cuisine_repas, db.cuisine_courses, async () => {
       await db.cuisine_repas.bulkPut(proposes);
       await db.cuisine_courses.bulkDelete(crees.map((a) => a.id));
+      for (const a of remis) await db.cuisine_courses.update(a.id, { fait: a.fait, faitPar: a.faitPar });
     }) },
   });
 }

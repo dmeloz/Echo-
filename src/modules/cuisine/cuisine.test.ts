@@ -247,6 +247,16 @@ describe("la semaine proposée par Echo", () => {
     await refuserProposition(semaine);
     expect(await db.cuisine_repas.count()).toBe(0);
   });
+  it("« À acheter » : un article coché dans la feuille revient décoché s'il était déjà acheté, et Annuler le recoche (V2, CU10)", async () => {
+    await db.cuisine_courses.put({ id: "pris", nom: "Haricots rouges", qte: "3 boîtes", rayon: "epicerie", par: "moi", fait: 5, faitPar: "elle", cree: 1 });
+    await db.cuisine_repas.put({ jour: "2026-11-30", plat: "Chili", propose: true, ingredients: [{ nom: "haricots rouges", qte: "1 boîte" }, { nom: "riz", qte: "300 g" }] });
+    await validerSemaine(semaine, new Set(["haricots rouges", "riz"].map(cleDe)));
+    expect(await db.cuisine_courses.get("pris")).toMatchObject({ fait: null });
+    expect(await db.cuisine_courses.count()).toBe(2);
+    expect(toast.mock.calls.at(-1)![0]).toMatch(/2 articles ajoutés/);
+    await toast.mock.calls.at(-1)![1].action.onClick();
+    expect(await db.cuisine_courses.toArray()).toMatchObject([{ id: "pris", fait: 5, faitPar: "elle" }]);
+  });
 });
 
 describe("changer un repas validé", () => {

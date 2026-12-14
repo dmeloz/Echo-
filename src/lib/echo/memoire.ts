@@ -27,10 +27,21 @@ export const texteSouvenir = (texte: string) => txt(texte, MAX_SOUVENIR);
 const NUMEROS = [
   /\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,3})?\b/i, // IBAN
   /\b756[.\s-]?\d{4}[.\s-]?\d{4}[.\s-]?\d{2}\b/, // AVS
-  /(?:\d[\s-]?){13,19}/, // carte bancaire
-  /\b(?:iban|compte|passeport|carte d'identit[ée]|pi[eè]ce d'identit[ée]|permis de conduire)\b[^.]*?\d{5,}/i,
+  // Un numéro qui suit son nom (pas de \b après une lettre accentuée : en JavaScript, « é » n'est pas une lettre pour \b).
+  /(?:\biban|num[ée]ro de compte|\bcompte (?:bancaire|postal|n[°o]|num[ée]ro)|\bpasseport|carte d['’]identit[ée]|pi[eè]ce d['’]identit[ée]|permis de conduire)[^.]*?\d{5,}/i,
 ];
-export const numeroSensible = (t: string) => NUMEROS.some((re) => re.test(t));
+// Une carte bancaire : 13 à 19 chiffres qui passent la clé de Luhn ; pas un téléphone écrit avec +41 ou 0041.
+function carte(t: string) {
+  for (const m of t.matchAll(/\+?(?:\d[\s-]?){13,19}/g)) {
+    const d = m[0].replace(/\D/g, "");
+    if (m[0].startsWith("+") || d.startsWith("00") || d.length < 13) continue;
+    let somme = 0;
+    for (let i = 0; i < d.length; i++) { let x = +d[d.length - 1 - i]; if (i % 2) { x *= 2; if (x > 9) x -= 9; } somme += x; }
+    if (somme % 10 === 0) return true;
+  }
+  return false;
+}
+export const numeroSensible = (t: string) => NUMEROS.some((re) => re.test(t)) || carte(t);
 
 // Pourquoi un souvenir ne peut pas être ajouté (null : il peut l'être).
 export type Refus = "vide" | "deja" | "pleine" | "numero";
@@ -95,11 +106,12 @@ export function memoirePourEcho(tous: Souvenir[] | null, place: number) {
 
 // V2 (EC9) : la réponse d'Echo finit par « [d'après: id1, id2] » quand elle s'appuie sur des souvenirs.
 // L'app retire cette marque du texte et montre les souvenirs cités (ceux qui existent encore).
-const MARQUE = /\s*\[d'apr[eè]s\s*:\s*([\w\s,-]{1,200})\]\s*$/i;
+const MARQUE = /\s*\[d['’]apr[eè]s\s*:\s*([\w\s,[\]-]{1,200})\]\s*$/i;
 // Pendant que la réponse s'écrit : la marque (même à moitié arrivée) ne se montre pas.
-export const sansMarque = (t: string) => t.replace(/\s*\[d'apr[^\]]*\]?\s*$/i, "");
+export const sansMarque = (t: string) => t.replace(/\s*\[(?:d(?:['’](?:a(?:p(?:r(?:[eè][^\n]*)?)?)?)?)?)?$/i, "");
 export function sourcesDe(reponse: string): { texte: string; ids: string[] } {
   const m = MARQUE.exec(reponse);
   if (!m) return { texte: reponse, ids: [] };
-  return { texte: reponse.slice(0, m.index).trimEnd(), ids: [...new Set(m[1].split(/[\s,]+/).filter(Boolean))].slice(0, 3) };
+  // Les ids, même écrits entre crochets comme dans la mémoire que voit Echo (« - [id] texte »).
+  return { texte: reponse.slice(0, m.index).trimEnd(), ids: [...new Set(m[1].split(/[\s,[\]]+/).filter(Boolean))].slice(0, 3) };
 }
