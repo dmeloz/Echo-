@@ -4,6 +4,14 @@ export interface Nouveaute { jour: string; titre: string; points: string[] }
 
 export const NOUVEAUTES: Nouveaute[] = [
   {
+    jour: "2026-12-14", titre: "Moins de gestes",
+    points: [
+      "Écris « dentiste jeudi 15 h » : la barre montre ce qu'elle a lu, et un mot touché redevient du texte. « Ce soir » range la chose pour le soir. Dans l'Agenda, une phrase en haut place la chose, et un appui long la porte à un autre jour.",
+      "Cuisine : un article coché reste 3 secondes, « Récents » le remet ; un appui long change son rayon ; « Garder ces repas » demande quoi acheter. Budget : un trait sur chaque enveloppe montre où tu devrais en être.",
+      "Echo : une ligne dit ce qu'il fait, et l'étoile l'arrête. La date, l'heure ou la somme d'une proposition se touchent pour les changer. Il dit d'où vient ce qu'il sait (« d'après… »), et sa mémoire se met en pause dans Réglages → Echo. En dictée : glisse l'étoile vers le haut pour parler longtemps, vers la gauche pour annuler.",
+    ],
+  },
+  {
     jour: "2026-12-14", titre: "Moins de saisie",
     points: [
       "Une photo suffit : un flyer, une lettre ou une facture depuis l'Agenda et le Budget, et Echo montre chaque chose trouvée, à accepter une par une. Le Budget lit aussi le code QR d'une facture suisse.",

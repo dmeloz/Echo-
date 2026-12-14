@@ -58,7 +58,7 @@ export function Courses({ noms, courses, onMagasin, onTicket }: Props) {
   const dicter = () => {
     if (ecoute) { arret.current?.(); return; }
     vibrer(12); setEcoute(true);
-    arret.current = ecouterVoix({ onTexte: setTexte, onErreur: (m) => toast(m, { duration: 6000 }), onFin: () => { arret.current = null; setEcoute(false); } });
+    arret.current = ecouterVoix({ onTexte: setTexte, onErreur: (m) => toast(m, { duration: 6000 }), onFin: () => { arret.current = null; setEcoute(false); } }).arreter;
   };
   const copier = () => navigator.clipboard.writeText(listeEnTexte(courses ?? [])).then(
     () => toast("Liste copiée. Colle-la où tu veux."),

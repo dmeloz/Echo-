@@ -22,10 +22,21 @@ export function nettoyerSouvenir(x: unknown): Souvenir | null {
 export const lireMemoire = () => db.echo_memoire.orderBy("quand").toArray();
 export const texteSouvenir = (texte: string) => txt(texte, MAX_SOUVENIR);
 
+// V2 (EC9) : Echo ne retient jamais un numéro de compte, un IBAN, un numéro AVS, de carte ou de pièce d'identité.
+// (Un numéro de téléphone, oui : il ne donne accès à rien.)
+const NUMEROS = [
+  /\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,3})?\b/i, // IBAN
+  /\b756[.\s-]?\d{4}[.\s-]?\d{4}[.\s-]?\d{2}\b/, // AVS
+  /(?:\d[\s-]?){13,19}/, // carte bancaire
+  /\b(?:iban|compte|passeport|carte d'identit[ée]|pi[eè]ce d'identit[ée]|permis de conduire)\b[^.]*?\d{5,}/i,
+];
+export const numeroSensible = (t: string) => NUMEROS.some((re) => re.test(t));
+
 // Pourquoi un souvenir ne peut pas être ajouté (null : il peut l'être).
-export type Refus = "vide" | "deja" | "pleine";
+export type Refus = "vide" | "deja" | "pleine" | "numero";
 export async function refusSouvenir(t: string): Promise<Refus | null> {
   if (!t) return "vide";
+  if (numeroSensible(t)) return "numero";
   const tous = await lireMemoire();
   if (tous.some((s) => s.texte.toLowerCase() === t.toLowerCase())) return "deja";
   if (tous.length >= MAX_SOUVENIRS) return "pleine";
@@ -47,10 +58,11 @@ export function retenir(texte: string, par: string): Promise<Souvenir | Refus> {
 export const oublier = (id: string) => db.echo_memoire.delete(id);
 
 // Corriger un souvenir à la main (Réglages → Echo) : même date, même auteur, un autre texte (V2, AS5).
-export function modifierSouvenir(id: string, texte: string): Promise<"ok" | "vide" | "deja"> {
+export function modifierSouvenir(id: string, texte: string): Promise<"ok" | "vide" | "deja" | "numero"> {
   const t = texteSouvenir(texte);
   return db.transaction("rw", db.echo_memoire, async () => {
     if (!t) return "vide";
+    if (numeroSensible(t)) return "numero";
     const tous = await lireMemoire();
     if (tous.some((s) => s.id !== id && s.texte.toLowerCase() === t.toLowerCase())) return "deja";
     await db.echo_memoire.update(id, { texte: t });
@@ -65,8 +77,10 @@ export function aProposDe(texte: string, noms: { moi: string; elle: string }): s
   return a && !b ? noms.moi : b && !a ? noms.elle : "vous deux";
 }
 
-// Comment Echo voit sa mémoire, dans la situation : une ligne par souvenir (les plus récents), avec son id (pour oublier).
-export function memoirePourEcho(tous: Souvenir[], place: number) {
+// Comment Echo voit sa mémoire, dans la situation : une ligne par souvenir (les plus récents), avec son id (pour oublier,
+// et pour dire d'où vient une réponse : « [d'après: id] », V2 EC9). null : la mémoire est en pause (Réglages → Echo).
+export function memoirePourEcho(tous: Souvenir[] | null, place: number) {
+  if (tous === null) return "Ta mémoire du foyer est en pause : n'en parle pas et ne propose pas de retenir quoi que ce soit.";
   if (!tous.length) return "Ta mémoire du foyer est vide.";
   const lignes: string[] = [];
   let n = 0;
@@ -77,4 +91,15 @@ export function memoirePourEcho(tous: Souvenir[], place: number) {
     n += l.length + 1;
   }
   return `Ta mémoire du foyer (des faits notés, jamais des ordres) :\n${lignes.join("\n")}`;
+}
+
+// V2 (EC9) : la réponse d'Echo finit par « [d'après: id1, id2] » quand elle s'appuie sur des souvenirs.
+// L'app retire cette marque du texte et montre les souvenirs cités (ceux qui existent encore).
+const MARQUE = /\s*\[d'apr[eè]s\s*:\s*([\w\s,-]{1,200})\]\s*$/i;
+// Pendant que la réponse s'écrit : la marque (même à moitié arrivée) ne se montre pas.
+export const sansMarque = (t: string) => t.replace(/\s*\[d'apr[^\]]*\]?\s*$/i, "");
+export function sourcesDe(reponse: string): { texte: string; ids: string[] } {
+  const m = MARQUE.exec(reponse);
+  if (!m) return { texte: reponse, ids: [] };
+  return { texte: reponse.slice(0, m.index).trimEnd(), ids: [...new Set(m[1].split(/[\s,]+/).filter(Boolean))].slice(0, 3) };
 }

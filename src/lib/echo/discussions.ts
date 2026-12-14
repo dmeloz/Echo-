@@ -9,7 +9,8 @@ export type EtatAction = "fait" | "propose" | "oui" | "non" | "annule";
 // raison : pourquoi une grosse proposition se confirme seule (« Argent ») ; deduits : ce qu'Echo a deviné (V2, EC2, EC3).
 export interface LigneEchange { texte: string; etat: EtatAction; raison?: string; deduits?: string[] }
 // photo : une photo accompagnait la phrase (elle n'est pas gardée, seulement le fait qu'il y en avait une).
-export interface Echange { moi: string; echo: string; actions?: LigneEchange[]; photo?: boolean }
+// sources : les souvenirs sur lesquels Echo dit s'appuyer (« d'après : … », V2 EC9), copiés au moment de la réponse.
+export interface Echange { moi: string; echo: string; actions?: LigneEchange[]; photo?: boolean; sources?: Array<{ id: string; texte: string }> }
 // suite : la conversation à renvoyer au serveur ; note : ce que l'app dira à Echo avant la phrase suivante.
 // nouveau : Echo a écrit de lui-même (un mot le matin, ce que l'autre a fait) et ce n'est pas encore lu.
 // parle : la dernière phrase de la personne (les mots d'Echo ne relancent pas la discussion).
@@ -43,7 +44,8 @@ const ecrire = (cle: string, v: unknown) => {
 
 // Ce qui est relu du stockage est vérifié : une entrée abîmée (ou d'une ancienne version) ne doit rien bloquer.
 const echangeOk = (e: unknown): e is Echange => !!e && typeof (e as Echange).moi === "string" && typeof (e as Echange).echo === "string"
-  && ((e as Echange).actions === undefined || (Array.isArray((e as Echange).actions) && (e as Echange).actions!.every((a) => a && typeof a.texte === "string" && typeof a.etat === "string")));
+  && ((e as Echange).actions === undefined || (Array.isArray((e as Echange).actions) && (e as Echange).actions!.every((a) => a && typeof a.texte === "string" && typeof a.etat === "string")))
+  && ((e as Echange).sources === undefined || (Array.isArray((e as Echange).sources) && (e as Echange).sources!.every((x) => x && typeof x.id === "string" && typeof x.texte === "string")));
 const propre = <T extends { echanges: unknown; quand: unknown; id: unknown; debut: unknown }>(x: T | null | undefined): x is T & { echanges: Echange[]; quand: number; id: string; debut: number } =>
   !!x && typeof x === "object" && Array.isArray(x.echanges) && x.echanges.every(echangeOk) && Number.isFinite(x.quand) && typeof x.id === "string" && Number.isFinite(x.debut);
 
@@ -115,6 +117,8 @@ export const titreDe = (a: { echanges: Echange[] }) => {
 export interface Mot { texte: string; note: string }
 export const EVT_MOT = "echo-mot";
 export const EVT_NON_LU = "echo-non-lu";
+// V2 (EC6) : la barre dit quand Echo réfléchit ; l'étoile devient alors « Arrêter » et le dit à la barre.
+export const EVT_PENSE = "echo-pense", EVT_ARRETER = "echo-arreter";
 // Une photo choisie depuis un module (PhotoPourEcho) : la barre d'Echo s'ouvre avec elle.
 export const EVT_PHOTO = "echo-photo";
 export function annoncer(mot: Mot) { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent<Mot>(EVT_MOT, { detail: mot })); }

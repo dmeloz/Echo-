@@ -8,7 +8,7 @@ import { db } from "../../data/db";
 import { plusJours } from "../dates";
 import type { Tache } from "../types";
 import { MAX_SITUATION, MAX_SOUVENIR, MAX_TOURS, MODELE_ECHO, MODELE_PLAN, OUTILS_ECHO, coutMicro, demandeTour, estPlan, outilsPourClaude, sansRienAVerifier } from "../../../supabase/functions/_shared/echo-outils";
-import { executer, lancerEcho, type Appeler, type Bloc, type Message, type Tour } from "./boucle";
+import { etapeDe, executer, lancerEcho, retoucher, retouches, type Appeler, type Bloc, type Message, type Tour } from "./boucle";
 import { OUTILS_BASE, type ContexteEcho } from "./outils";
 import { nettoyerJournal } from "./journal";
 import { motDuMatin, NOTE_BONJOUR } from "./initiative";
@@ -425,5 +425,65 @@ describe("les mises à jour d'Echo", () => {
     expect(NOUVEAUTES.map((n) => n.jour)).toEqual([...NOUVEAUTES.map((n) => n.jour)].sort().reverse());
     expect(new Set(NOUVEAUTES.map((n) => n.titre)).size).toBe(NOUVEAUTES.length);
     expect(NOUVEAUTES.every((n) => /^\d{4}-\d{2}-\d{2}$/.test(n.jour) && n.titre && n.points.length > 0 && n.points.every(Boolean))).toBe(true);
+  });
+});
+
+describe("pendant qu'Echo travaille, et corriger sur place (V2, EC6, EC4)", () => {
+  const ajout = (x: Record<string, unknown> = {}) => outil("a", "ajouter_tache", { titre: "Dentiste", jour: "2026-11-27", heure: "15:00", qui: "elle", repete: "", important: false, evenement: true, fin: "16:00", etapes: [], ...x });
+
+  it("une ligne d'état dit ce qu'Echo regarde, puis ce qu'il prépare", async () => {
+    const etapes: string[] = [];
+    const s = scenario([
+      { content: [outil("a", "voir_jours", { du: "2026-11-26", au: "2026-11-27" }), outil("b", "chercher_taches", { texte: "dentiste" })], stop_reason: "tool_use" },
+      { content: [ajout()], stop_reason: "tool_use" },
+      texte("C'est proposé à Sarah."),
+    ]);
+    await lancerEcho("dentiste demain 15 h pour Sarah", ctx, { appeler: s.appeler, outils: OUTILS_BASE, seul: false, etape: (t) => etapes.push(t) });
+    expect(etapes).toEqual(["Je regarde l'agenda…", "Je prépare ça…"]);
+    expect(etapeDe(["ajouter_courses", "voir_courses"])).toBe("Je regarde la liste de courses…");
+  });
+
+  it("Arrêter : Echo s'arrête avant le tour suivant, ce qu'il a déjà fait seul reste fait", async () => {
+    let encore = true;
+    const s = scenario([
+      { content: [outil("a", "ajouter_tache", { titre: "Garage", jour: "2026-11-27", heure: "", qui: "moi", repete: "", important: false, evenement: false, fin: "", etapes: [] })], stop_reason: "tool_use" },
+      texte("jamais lu"),
+    ]);
+    // Arrêter touché pendant qu'Echo faisait le garage : le tour suivant n'a pas lieu.
+    const noter: typeof executer = async (...x) => { const f = await executer(...x); encore = false; return f; };
+    const r = await lancerEcho("garage demain", ctx, { appeler: s.appeler, outils: OUTILS_BASE, seul: true, noter, continuer: () => encore });
+    expect(s.recus).toHaveLength(1);
+    expect(r).toMatchObject({ reponse: "", aConfirmer: [], suite: null });
+    expect(r.faites).toHaveLength(1);
+    expect(await db.taches.count()).toBe(1);
+    // Arrêter touché pendant que le serveur répond : ce qu'il demandait n'est pas fait.
+    const t = scenario([{ content: [outil("b", "ajouter_tache", { titre: "Pharmacie", jour: "2026-11-27", heure: "", qui: "moi", repete: "", important: false, evenement: false, fin: "", etapes: [] })], stop_reason: "tool_use" }]);
+    let fini = false;
+    const appeler: Appeler = async (c) => { const x = await t.appeler(c); fini = true; return x; };
+    expect(await lancerEcho("pharmacie demain", ctx, { appeler, outils: OUTILS_BASE, seul: true, noter: executer, continuer: () => !fini })).toMatchObject({ faites: [], aConfirmer: [] });
+    expect(await db.taches.count()).toBe(1);
+  });
+
+  it("la date, l'heure ou la somme d'une proposition se changent sans repasser par Echo, avec les mêmes vérifications", async () => {
+    const s = scenario([{ content: [ajout()], stop_reason: "tool_use" }, texte("Proposé à Sarah.")]);
+    const r = await lancerEcho("dentiste demain 15 h pour Sarah", ctx, { appeler: s.appeler, outils: OUTILS_BASE, seul: false });
+    const a = r.aConfirmer[0];
+    expect(retouches(a)).toEqual(["jour", "heure"]);
+    // Une autre heure : le rendez-vous garde sa durée ; rien n'est écrit avant le oui.
+    const b = await retoucher(a, "heure", "17:30", OUTILS_BASE, ctx);
+    if (typeof b === "string") throw new Error(b);
+    expect(b.depuis?.entree).toMatchObject({ heure: "17:30", fin: "18:30" });
+    expect(b.genre).toBe("gros"); // toujours pour Sarah : toujours demandé
+    expect(await db.taches.count()).toBe(0);
+    const c = await retoucher(b, "jour", "2026-11-30", OUTILS_BASE, ctx);
+    if (typeof c === "string") throw new Error(c);
+    await c.faire();
+    expect(await db.taches.toArray()).toMatchObject([{ titre: "Dentiste", jour: "2026-11-30", heure: "17:30", fin: "18:30", qui: "elle" }]);
+    // Une valeur qui ne tient pas : l'outil la refuse, comme pour Echo.
+    expect(typeof await retoucher(a, "jour", "demain", OUTILS_BASE, ctx)).toBe("string");
+    // Sans heure donnée par Echo, il n'y a pas d'heure à toucher (c'est « Modifier »).
+    const sans = await OUTILS_BASE.ajouter_tache.preparer!({ titre: "Garage", jour: "2026-11-27", heure: "", qui: "moi", repete: "", important: false, evenement: false, fin: "", etapes: [] }, ctx);
+    if (typeof sans === "string") throw new Error(sans);
+    expect(retouches(sans)).toEqual([]); // préparé hors de la boucle : rien à refaire
   });
 });

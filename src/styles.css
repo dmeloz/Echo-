@@ -308,7 +308,7 @@ details.faites summary { padding: 6px 4px; color: var(--discret); }
 .capsule-petite .capsule .bascule { max-height: 0; opacity: 0; visibility: hidden; transition: max-height .45s var(--douce), opacity .2s, visibility 0s .45s; }
 .capsule .sep { transition: margin .45s var(--douce), opacity .25s; }
 .capsule-petite .capsule .sep { margin-block: 0; opacity: 0; }
-.echo-btn { position: relative; color: var(--bleu); background: radial-gradient(circle at 35% 30%, #fff, var(--bleu-pale) 70%); -webkit-touch-callout: none; user-select: none; touch-action: manipulation; }
+.echo-btn { position: relative; color: var(--bleu); background: radial-gradient(circle at 35% 30%, #fff, var(--bleu-pale) 70%); -webkit-touch-callout: none; user-select: none; touch-action: none; } /* none : le doigt qui glisse pendant la dictée reste à l'étoile (V2, EC8) */
 .echo-btn.actif { background: var(--bleu); color: #fff; }
 /* Appui long : un anneau se remplit sous le doigt (450 ms), puis Echo écoute. */
 @property --appui { syntax: "<number>"; inherits: false; initial-value: 0; }
@@ -1161,6 +1161,30 @@ ol.recette-lue { gap: 8px; }
 .echo-choix-ligne .tag { display: inline-block; margin-right: 6px; border-radius: 999px; padding: 2px 8px; font-size: 13px; font-weight: 600; background: var(--bleu-pale); color: var(--accent-texte); }
 .echo-choix-ligne .echo-ok { flex: none; max-width: 55%; padding: 8px 14px; min-height: 44px; text-wrap: balance; }
 .echo-deduit { display: block; margin-top: 2px; font-size: 13px; color: var(--discret); }
+/* V2 (EC4) : la date, l'heure ou la somme d'une proposition, à toucher pour la changer (le sélecteur de l'iPhone s'ouvre). */
+.echo-ligne-texte { display: flex; flex-direction: column; }
+.echo-retouches { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 6px; }
+.echo-retouches .puce { min-height: 40px; font-weight: 500; color: var(--discret); }
+.echo-retouches .puce input { color: var(--accent-texte); }
+/* V2 (EC8) : la dictée montre qu'elle écoute : un petit niveau quand on parle, les secondes, les gestes possibles. */
+.voix-aide { display: flex; flex-direction: row; align-items: center; gap: 10px; font-size: var(--t-petit); color: var(--discret); }
+.echo-ecran .voix-aide { padding-top: 8px; border-top: 1px solid rgb(18 40 58 / .08); }
+.voix-dit { flex: 1; min-width: 0; }
+.voix-temps { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--encre); }
+.voix-niveau { display: inline-flex; align-items: center; gap: 3px; height: 18px; flex: none; }
+.voix-niveau i { width: 3px; height: 18px; border-radius: var(--r1); background: var(--bleu); transform: scaleY(.25); transition: transform var(--m-etat) var(--douce); }
+.voix-niveau.entend i { animation: niveau-voix .55s ease-in-out infinite alternate; }
+.voix-niveau.entend i:nth-child(2) { animation-delay: -.2s; }
+.voix-niveau.entend i:nth-child(3) { animation-delay: -.4s; }
+.voix-niveau.entend i:nth-child(4) { animation-delay: -.1s; }
+@keyframes niveau-voix { from { transform: scaleY(.3); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .voix-niveau.entend i { animation: none; transform: scaleY(.8); } }
+.echo-somme { width: 7ch; border: 0; background: none; padding: 0; font-size: 16px; font-weight: 600; } /* 16 px : en dessous, l'iPhone zoome */
+/* V2 (EC9) : d'où vient une réponse d'Echo. Un souvenir touché ouvre Réglages → Echo et s'y allume un moment. */
+.echo-source { margin: -4px 0 0; font-size: 13px; color: var(--discret); overflow-wrap: anywhere; }
+.echo-source .bouton-texte { display: inline; min-height: 0; padding: 0; font-size: inherit; font-weight: 500; text-align: start; }
+.corbeille li { border-radius: var(--r2); padding: 4px 8px; margin-inline: -8px; transition: background-color var(--m-etat) var(--douce); }
+.corbeille li.vise { background: var(--bleu-pale); }
 .echo-anciennes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .echo-anciennes button { width: 100%; text-align: left; border: 0; background: rgb(18 40 58 / .04); border-radius: var(--r2); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; color: var(--encre); }
 .echo-anciennes span { font-size: 13px; color: var(--discret); }
@@ -1267,7 +1291,7 @@ button.ligne-journee.budget-noter { width: 100%; font: inherit; text-align: left
 /* ===== Budget ===== */
 /* Le mois regardé : deux flèches autour de son nom. */
 .budget-mois, .semaine-nav { display: flex; align-items: center; gap: var(--e2); margin: -4px 0 -2px -8px; }
-.budget-mois > button:not(.bouton-texte):not(.budget-mois-titre), .semaine-nav > button { width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: var(--discret); display: grid; place-items: center; }
+.budget-mois > button:not(.bouton-texte):not(.budget-mois-titre), .semaine-nav > button { width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--discret); display: grid; place-items: center; }
 .budget-mois > button:disabled, .semaine-nav > button:disabled { opacity: .3; }
 .budget-mois > button:active, .semaine-nav > button:active { scale: var(--presse-fort); }
 .budget-mois > div, .budget-mois > .budget-mois-titre, .semaine-nav > div { display: flex; flex-direction: column; line-height: 1.1; min-width: 96px; }
