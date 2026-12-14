@@ -118,7 +118,7 @@ async function entrer(foyerId: string, place: Personne, userId: string) {
     await db.photos.where("tacheId").anyOf(ex).delete();
     // Les tâches notées « pour moi » sur ce téléphone restent à la bonne personne.
     if (avant && avant !== place && !memeFoyer) {
-      const tache = <T extends Pick<Tache, "qui" | "faitPar" | "propose" | "merci">>(t: T): T => ({ ...t, ...(t.qui === "nous" ? {} : { qui: inv(t.qui) }), ...(t.faitPar ? { faitPar: inv(t.faitPar) } : {}), ...(t.propose ? { propose: inv(t.propose) } : {}), ...(t.merci ? { merci: inv(t.merci) } : {}) });
+      const tache = <T extends Pick<Tache, "qui" | "faitPar" | "par" | "propose" | "merci">>(t: T): T => ({ ...t, ...(t.qui === "nous" ? {} : { qui: inv(t.qui) }), ...(t.faitPar ? { faitPar: inv(t.faitPar) } : {}), ...(t.par ? { par: inv(t.par) } : {}), ...(t.propose ? { propose: inv(t.propose) } : {}), ...(t.merci ? { merci: inv(t.merci) } : {}) });
       const taches = await db.taches.toArray();
       await db.taches.bulkPut(taches.map(tache));
       const corbeille = await db.corbeille.toArray();
@@ -154,6 +154,9 @@ async function entrer(foyerId: string, place: Personne, userId: string) {
       await db.budget_points.bulkPut(points.map((p) => ({ mois: p.mois, ...(p.elle ? { moi: p.elle } : {}), ...(p.moi ? { elle: p.moi } : {}) })));
       const apayer = await db.budget_apayer.toArray();
       await db.budget_apayer.bulkPut(apayer.map((l) => (l.compte === "moi" || l.compte === "elle" ? { ...l, compte: inv(l.compte) } : l)));
+      // L'équilibre convenu de la Maison (V2, MA6) : la part de « moi », réglée sur ce téléphone, suit la personne.
+      const objectif = (await db.reglages.get("maisonObjectif"))?.valeur;
+      if (typeof objectif === "number") await db.reglages.put({ cle: "maisonObjectif", valeur: 100 - objectif });
     }
     await db.reglages.bulkPut([{ cle: "proprio", valeur: place }, { cle: "foyer", valeur: { id: foyerId, userId } }, { cle: A_PARTAGER, valeur: { memeFoyer } }]);
   });

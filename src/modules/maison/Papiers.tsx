@@ -1,3 +1,5 @@
+import { PastilleEtat } from "../../components/Etat";
+import { etatEcheance } from "../../lib/etat";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Camera, Car, ChevronLeft, FileText, Folder, HeartPulse, House, IdCard, Landmark, Plus, Repeat, ShieldCheck, X } from "pulsoicon-react";
 import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
@@ -93,7 +95,7 @@ function Ligne({ p, now, ouvert, onOuvrir, avecDossier }: { p: Papier; now: Date
         {aFairePapier(p) && <button type="button" className="coche" aria-label={`${p.titre} : ${q?.fait.toLowerCase()}`} onClick={() => { vibrer(12); onOuvrir(null); papierFait(p, now); }} />}
         <button type="button" className="stock-ligne" aria-expanded={ouvert} onClick={() => onOuvrir(ouvert ? null : p.id)}>
           <b>{p.titre}<small>{sous(p, now, avecDossier)}</small></b>
-          {aFairePapier(p) && n <= 7 && <span className={`compte${n < 0 ? " attend" : " en-cours"}`}>{n < 0 ? "En retard" : "Bientôt"}</span>}
+          {aFairePapier(p) && n <= 7 && <PastilleEtat e={etatEcheance(n)} />}
         </button>
       </div>
       {ouvert && <Detail p={p} onFermer={() => onOuvrir(null)} />}

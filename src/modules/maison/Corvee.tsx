@@ -1,18 +1,19 @@
 import { useState } from "react";
+import { PastilleEtat } from "../../components/Etat";
 import { vibrer } from "../../lib/gestes";
 import { autre } from "../../lib/types";
 import type { ContexteModule } from "../contrat";
-import { changerCorvee, cocherCorvee, cocherMini, reporterCorvee, retirerCorvee } from "./actions";
+import { changerCorvee, cocherADeux, cocherCorvee, cocherMini, reporterCorvee, retirerCorvee } from "./actions";
 import { RYTHMES, RYTHMES_ENTRETIEN, SAISONS, TAILLES, aFaire, besoin, deborde, nomRythme, prisPar, type Corvee, type QuiCorvee } from "./donnees";
 
 // La ligne d'une corvée (ou d'un geste d'entretien) : le rond, le nom, son état, et ses réglages quand on la touche.
 
-// L'état d'une corvée, en un mot : rien tant qu'elle est fraîche, « Bientôt », « C'est le moment », puis « Attend » quand elle déborde.
-// Jamais de compteur de jours en retard (V2, MA1). (Pas de jauge ici : dans le Stock de Cuisine, une jauge pleine veut dire « il en reste ».)
+// L'état d'une corvée, sur l'échelle de toute l'app (V2, LI1) : rien tant qu'elle est fraîche, « Bientôt », puis « C'est le moment ».
+// Une corvée qui déborde reste « C'est le moment » : jamais « dépassé », jamais de compteur de jours en retard (V2, MA1).
 function Etat({ c, now }: { c: Corvee; now: Date }) {
   const n = besoin(c, now);
   if (n === 1) return null;
-  return deborde(c, now) ? <span className="compte attend">Attend</span> : <span className={`compte${n === 3 ? " en-cours" : ""}`}>{n === 3 ? "C'est le moment" : "Bientôt"}</span>;
+  return <PastilleEtat e={n === 3 || deborde(c, now) ? "moment" : "bientot"} />;
 }
 
 // La version mini, écrite à la main : gardée quand on quitte le champ.
@@ -67,6 +68,7 @@ function Detail({ c, noms, proprio, now, onFermer }: Pick<ContexteModule, "noms"
       <div className="rangee corvee-gestes">
         {c.mini && aFaire(c, now) && <button type="button" className="bouton-texte" onClick={() => { onFermer(); cocherMini(c, proprio); }}>Juste la version mini</button>}
         <button type="button" className="bouton-texte" onClick={() => { onFermer(); cocherCorvee(c, l_autre, noms[l_autre]); }}>{noms[l_autre]} l'a fait</button>
+        <button type="button" className="bouton-texte" onClick={() => { onFermer(); cocherADeux(c, proprio); }}>Fait à deux</button>
         {aFaire(c, now) && <button type="button" className="bouton-texte" onClick={() => { onFermer(); reporterCorvee(c, now); }}>Pas cette fois</button>}
         <button type="button" className="bouton-texte danger" onClick={() => { onFermer(); retirerCorvee(c); }}>Retirer</button>
       </div>

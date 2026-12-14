@@ -667,7 +667,8 @@ describe("lot A : Echo prévient avant", () => {
     expect(conseils).toEqual([{ cat: "courses", nom: "courses", poste: "courses", budget: 50_000, moyenne: 6_000, propose: 56_000 }]);
     const p = alertesBudget(postes, ds, [], "2026-12-25", F).map((a) => a.texte);
     expect(p[0]).toContain("Décembre est fini");
-    expect(p[0]).toContain("courses dépassé de");
+    expect(p[0]).toContain("courses : ");
+    expect(p[0]).toContain("de plus que prévu");
     expect(p[1]).toContain("dépassé 3 mois de suite");
     expect(alertesBudget(postes, ds, [], "2026-12-31", F)[0].cle).toBe("point:2026-12"); // encore la première semaine : un 25 sans résumé n'est pas perdu
     expect(alertesBudget(postes, ds, [], "2027-01-01", F).some((a) => a.cle.startsWith("point"))).toBe(false);
@@ -1069,7 +1070,7 @@ describe("V2 : pour qui, et le point du mois fait à deux (BU5, BU6)", () => {
     const cats = new Map([["courses", "Courses"]]);
     expect(questionsDuPoint(base, cats, "octobre", null)).toEqual(["Toutes les enveloppes tiennent. Ce qui reste, on le met de côté, ou on se fait plaisir ?", "Une envie ou un achat à prévoir pour le mois prochain ?"]);
     const depasse = { ...base, enveloppes: [{ cat: "courses", budget: 60000, depense: 64000, reste: -4000 }] } as unknown as Parameters<typeof questionsDuPoint>[0];
-    expect(questionsDuPoint(depasse, cats, "octobre", "Assurance ménage (320.00)")[0]).toMatch(/^Courses a dépassé de 40/);
+    expect(questionsDuPoint(depasse, cats, "octobre", "Assurance ménage (320.00)")[0]).toMatch(/^Courses : 40 de plus que prévu/);
     expect(questionsDuPoint(depasse, cats, "octobre", "Assurance ménage (320.00)")[1]).toBe("Le mois prochain, il y a Assurance ménage (320.00). C'est prêt ?");
   });
 });

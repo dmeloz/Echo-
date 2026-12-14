@@ -27,7 +27,8 @@ export const nomRythme = (jours: number) => [...RYTHMES, ...RYTHMES_ENTRETIEN].f
 // mini : sa petite version (« 5 minutes de rangement »), qui compte comme faite les jours où le tout ne rentre pas.
 export interface Corvee { id: string; nom: string; piece: string; tous: number; taille: Taille; qui: QuiCorvee; fait: number | null; par?: Personne; report?: string; pris?: Personne; prisJusqu?: string; entretien?: boolean; appareil?: string; saison?: Saison; mini?: string; cree: number }
 // Une ligne par corvée faite : sert à l'équilibre entre les deux (gardée 60 jours). mini : faite en version mini.
-export interface Fait { id: string; corvee: string; nom: string; par: Personne; quand: number; min: number; mini?: true }
+// deux : faite à deux (V2, MA5), elle compte pour chacun dans l'équilibre ; par reste celui qui l'a cochée.
+export interface Fait { id: string; corvee: string; nom: string; par: Personne; quand: number; min: number; mini?: true; deux?: true }
 
 export type Saison = "ete" | "hiver";
 export const SAISONS: Array<{ id: Saison | ""; nom: string; mois: number[] }> = [
@@ -168,7 +169,7 @@ export type Equilibre = Record<Personne, number>; // minutes de corvées faites,
 export const QUATRE_SEMAINES = 28 * 86_400_000;
 export function equilibre(faits: Fait[], now = Date.now()): Equilibre {
   const e: Equilibre = { moi: 0, elle: 0 };
-  for (const f of faits) if (f.quand >= now - QUATRE_SEMAINES) e[f.par] += f.min;
+  for (const f of faits) if (f.quand >= now - QUATRE_SEMAINES) { if (f.deux) { e.moi += f.min; e.elle += f.min; } else e[f.par] += f.min; }
   return e;
 }
 // Pour qui est la corvée : une personne, ou null si elle est libre (les anciennes « chacun son tour » et « Echo choisit » aussi).
@@ -178,6 +179,14 @@ export const prisPar = (c: Corvee, now = new Date()): Personne | null => (c.qui 
 // Ce que la personne qui tient le téléphone peut faire : ce qui est à elle, et ce qui est libre.
 export const pourMoi = (c: Corvee, proprio: Personne, now = new Date()) => pour(c, now) !== autre(proprio);
 // La part de chacun, en pour cent (50/50 tant que rien n'est noté).
+// L'équilibre autour de l'objectif convenu à deux (V2, MA6) : objectif = la part de la place « moi », en pour cent.
+// Rend l'écart de la personne regardée (positif : elle en fait plus que convenu) et si c'est équilibré (à 10 points près).
+export function autourDe(e: Equilibre, objectif: number, qui: Personne) {
+  const p = parts(e), vise = qui === "moi" ? objectif : 100 - objectif;
+  const ecart = p[qui] - vise;
+  return { ecart, equilibre: Math.abs(ecart) <= 10 };
+}
+export const OBJECTIFS = [50, 60, 40] as const;
 export function parts(e: Equilibre): Equilibre {
   const total = e.moi + e.elle;
   if (!total) return { moi: 50, elle: 50 };
@@ -449,7 +458,7 @@ export function nettoyerCorvee(x: unknown): Corvee | null {
 export function nettoyerFait(x: unknown): Fait | null {
   const o = obj(x), id = txt(o.id, 80), quand = nb(o.quand), min = nb(o.min);
   if (!id || !personne(o.par) || quand === null || min === null || min < 0 || min > 240) return null;
-  return { id, corvee: txt(o.corvee, 80), nom: txt(o.nom, 80), par: o.par, quand, min, ...(o.mini === true ? { mini: true } : {}) };
+  return { id, corvee: txt(o.corvee, 80), nom: txt(o.nom, 80), par: o.par, quand, min, ...(o.mini === true ? { mini: true } : {}), ...(o.deux === true ? { deux: true } : {}) };
 }
 export function nettoyerReparation(x: unknown): Reparation | null {
   const o = obj(x), id = txt(o.id, 80), nom = txt(o.nom, 80).trim(), fini = nb(o.fini);

@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { Settings } from "pulsoicon-react";
 import { RESSORTS, frottement, raideur } from "../lib/ressorts";
 import { garderLaPlace } from "../lib/ancre";
+import { GRAND_ECRAN } from "../lib/largeur";
 
 // Le menu glissant : la page vit devant, le menu derrière, en coulisses.
 // Ouvrir le menu = pousser la page vers la gauche ; elle recule, pivote et devient une carte.
@@ -46,6 +47,8 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
     const scene = r.scene.current!, coulisses = r.coulisses.current!, menu = r.menu.current!, liste = r.liste.current!;
     const point = r.point.current!, bascule = r.bascule.current!, defile = r.defile.current!, lumiere = r.lumiere.current!, capsule = r.capsule.current!;
     const reduit = matchMedia("(prefers-reduced-motion: reduce)");
+    // V2 (IP2) : sur grand écran, le menu est une barre fixe à gauche (finitions.css) : il ne s'ouvre ni ne se ferme, la page ne bouge pas.
+    const grand = matchMedia(GRAND_ECRAN);
     const vibrer = (ms = 8) => { try { vibrerPartout(ms); } catch { /* rien */ } };
     const estOuvert = () => racine.classList.contains("menu-ouvert");
     const lignes = () => [...liste.querySelectorAll<HTMLAnchorElement>(".ligne")];
@@ -64,6 +67,11 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
     const largeur = () => innerWidth;
     const elastique = (d: number, max = 0.08) => (1 - 1 / (d * 0.55 / max + 1)) * max;
     function rendu() {
+      if (grand.matches) {
+        scene.style.transform = ""; scene.classList.remove("en-carte"); coulisses.style.transform = "";
+        morceaux().forEach((el) => { el.style.transform = ""; el.style.opacity = ""; });
+        return;
+      }
       const C = MOUVEMENT.carte, q = Math.max(0, p);
       const tx = q * C.decalage * largeur();
       const s = 1 - Math.min(1, q) * (1 - C.echelle);
@@ -95,6 +103,7 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
     let auClavier = false;
     function ouvrir(vitesse?: number) {
       petite(false);
+      if (grand.matches) return;
       if (!estOuvert()) {
         (document.activeElement as HTMLElement | null)?.blur?.();
         racine.classList.add("menu-ouvert");
@@ -248,7 +257,7 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
       // Un deuxième doigt (ou un toucher ailleurs) pendant le retour : la sous-page reprend sa place.
       if (g?.retour) lacherRetour(false);
       if (e.touches.length > 1 || cibleT.closest?.(".capsule, .tache, .barre-bas, .feuille, .grille-mois, .resume, .resume-fond, .rayons, .gouts, input, textarea") || racine.classList.contains("feuille-ouverte")) { g = null; return; }
-      if ((estOuvert() || rafId) && menu.contains(cibleT)) { g = null; return; }
+      if ((estOuvert() || rafId || grand.matches) && menu.contains(cibleT)) { g = null; return; } // sur grand écran, la barre du menu garde ses gestes
       const t = e.touches[0];
       g = { x0: t.clientX, y0: t.clientY, axe: null, base: 0, traces: [], cible: cibleT };
     }, { passive: true });
@@ -269,6 +278,7 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
           if (scene.querySelector(".retour, .retour-agenda, .reglage-page") && !defileDeCote(g.cible)) { g.retour = [dx, dy]; if (e.cancelable) e.preventDefault(); suivreRetour(dx, dy); } else g = null;
           return;
         }
+        if (grand.matches) { g = null; return; }
         if (!estOuvert() && p < 0.01 && resteADroite(g.cible)) { g = null; return; }
         cancelAnimationFrame(rafId); rafId = 0;
         g.base = p; g.x0 = t.clientX;
@@ -306,7 +316,14 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
     on(window, "touchcancel", finGeste);
     on(window, "resize", () => { rendu(); marquer(false); });
 
-    menu.inert = true;
+    // Passer d'un grand écran à un petit (fenêtre réduite, iPad tourné) : le menu se range derrière la page, et inversement.
+    on(grand, "change", () => {
+      if (grand.matches && estOuvert()) { racine.classList.remove("menu-ouvert"); defile.inert = false; bascule.setAttribute("aria-expanded", "false"); bascule.setAttribute("aria-label", "Ouvrir le menu"); }
+      cancelAnimationFrame(rafId); rafId = 0; p = cible = v = 0;
+      menu.inert = !grand.matches;
+      rendu(); marquer(false);
+    });
+    menu.inert = !grand.matches;
     rendu(); marquer(false);
     return () => { off.forEach((f) => f()); cancelAnimationFrame(rafId); racine.classList.remove("menu-ouvert", "capsule-petite"); };
     // eslint-disable-next-line react-hooks/exhaustive-deps

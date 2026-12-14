@@ -17,6 +17,7 @@ export interface Tache {
   fait: number | null;
   faitLe: string | null;
   faitPar?: Personne; // qui l'a cochée (pour « Sarah a fait… »)
+  par?: Personne; // V2 (LI5) : qui l'a ajoutée, montré dans le détail (« Ajouté par Sarah ») ; jamais compté ni comparé
   merci?: Personne; // V2 (VD5) : l'autre a dit merci pour cette chose faite (vu une fois sur l'accueil de qui l'a faite ; ni compteur ni historique)
   propose?: Personne; // donnée à l'autre par cette personne, qui n'a pas encore répondu (lib/proposer.ts)
   rendue?: boolean; // l'autre a répondu « Pas moi » : elle est revenue chez qui l'avait donnée, qui ne l'a pas encore vu
