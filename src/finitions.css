@@ -234,3 +234,8 @@ html[data-sens="droite"] .arrivee > .agenda-barre, html[data-sens="gauche"] .arr
 /* UN4 : un jour sans repas est une ligne fine (la zone de toucher garde 44 px). */
 .jour-repas.mince { min-height: 44px; padding-block: 4px; }
 .jour-repas.mince b { font-size: var(--t-petit); font-weight: 500; color: var(--discret); }
+
+/* ===== V2, interface lot 2 : le Budget ===== */
+/* BU9 : le repère « au rythme prévu » sur la barre d'une enveloppe (la part du mois passée, du 25 au 24). */
+.budget-enveloppe .barre { position: relative; overflow: visible; }
+.repere-rythme { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 999px; background: var(--encre); opacity: .45; }
