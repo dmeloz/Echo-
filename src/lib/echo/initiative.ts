@@ -6,6 +6,7 @@ import { genreDe } from "../../../supabase/functions/_shared/echo-outils";
 import { lancerEcho, type Appeler } from "./boucle";
 import type { ContexteEcho, Executant } from "./outils";
 import type { Mot } from "./discussions";
+import { sourcesDe } from "./memoire";
 
 // Echo prend l'initiative (réglage « Echo prend l'initiative », allumé par défaut) :
 // 1. un petit mot le matin, la première fois qu'on ouvre l'app entre 5 h et midi (une fois par jour) ;
@@ -44,7 +45,7 @@ export async function motDuMatin(ctx: ContexteEcho, appeler: Appeler, outils: Re
   // Le temps qu'il fait, si on l'a : Echo peut le dire en quelques mots.
   const temps = phraseMeteo(await meteoVite(ctx.now.getTime()), auJour(0, ctx.now), ctx.now.getHours());
   const r = await lancerEcho(PHRASE_BONJOUR, ctx, { appeler, outils: lecture, seul: false, note: NOTE_BONJOUR + (temps ? ` Le temps dehors aujourd'hui : ${temps} (dis-le en quelques mots).` : "") });
-  const texte = r.reponse.trim();
+  const texte = sourcesDe(r.reponse).texte.trim(); // la marque « [d'après: …] » ne se montre pas dans un mot
   if (!texte) return null;
   return { texte, note: `ce matin, tu as écrit de toi-même à ${ctx.noms[ctx.proprio]} : « ${texte.replace(/\s+/g, " ").slice(0, 400)} »` };
 }

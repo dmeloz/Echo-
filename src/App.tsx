@@ -6,7 +6,7 @@ import { DUREE_MESSAGE } from "./lib/messages";
 import { BoutonEcho } from "./components/BoutonEcho";
 import { ChampRecherche, ResultatsRecherche } from "./components/Recherche";
 import { Search } from "pulsoicon-react";
-import { ecouterVoix } from "./lib/voix";
+import { ecouterVoix, type Ecoute } from "./lib/voix";
 import { vibrer } from "./lib/gestes";
 import { FeuilleTache } from "./components/FeuilleTache";
 import { MenuGlissant } from "./components/MenuGlissant";
@@ -92,7 +92,9 @@ export default function App() {
   const [barre, setBarre] = useState<"ferme" | "texte" | "voix">("ferme");
   const [texte, setTexte] = useState("");
   const saisie = useRef<HTMLInputElement>(null);
-  const arretVoix = useRef<(() => void) | null>(null);
+  const voix = useRef<Ecoute | null>(null);
+  // V2 (EC8) : le téléphone entend-il quelqu'un parler, l'écoute est-elle bloquée (glisser vers le haut), le doigt est-il encore sur l'étoile.
+  const [son, setSon] = useState({ entend: false, bloque: false, tenu: false });
   const astuceVue = useReglage("astuceEcho", false);
   const vuAstuce = () => { if (!astuceVue) poserReglage("astuceEcho", true); };
   // L'astuce passe au plus 3 fois (une par ouverture d'Echo, le compte reste sur ce téléphone), puis plus jamais.
@@ -107,19 +109,30 @@ export default function App() {
     setBarre("texte"); vuAstuce();
   };
   const ranger = () => {
-    arretVoix.current?.(); arretVoix.current = null;
+    voix.current?.arreter(); voix.current = null;
     saisie.current?.blur();
     setBarre("ferme");
   };
-  const finEcoute = () => { arretVoix.current?.(); };
+  const finEcoute = () => { voix.current?.arreter(); };
   const ecouter = () => {
     vibrer(12); vuAstuce();
     setBarre("voix");
-    arretVoix.current = ecouterVoix({
+    setSon({ entend: false, bloque: false, tenu: true });
+    voix.current = ecouterVoix({
       onTexte: setTexte,
       onErreur: (m) => toast(m, { duration: 6000 }),
-      onFin: () => { arretVoix.current = null; setBarre((b) => (b === "voix" ? "texte" : b)); },
+      onSon: (entend) => setSon((x) => ({ ...x, entend })),
+      onFin: () => { voix.current = null; setSon({ entend: false, bloque: false, tenu: false }); setBarre((b) => (b === "voix" ? "texte" : b)); },
     });
+  };
+  // Glisser l'étoile pendant qu'on parle : vers le haut, l'écoute continue sans tenir ; vers la gauche, elle s'annule (avec Annuler).
+  const glisserVoix = (sens: "haut" | "gauche") => {
+    const v = voix.current;
+    if (!v) return;
+    if (sens === "haut") { v.bloquer(); setSon((x) => ({ ...x, bloque: true })); return; }
+    const avant = texte;
+    v.annuler();
+    toast("Dictée annulée.", { duration: 6000, ...(avant.trim() ? { action: { label: "Annuler", onClick: () => setTexte(avant) } } : {}) });
   };
   useEffect(() => { document.documentElement.classList.toggle("barre-ouverte", barre !== "ferme"); }, [barre]);
   // Une photo choisie depuis un module : la barre d'Echo s'ouvre, la photo y est déjà (V2, AS1).
@@ -192,7 +205,8 @@ export default function App() {
         entrees={[{ id: "aujourdhui", libelle: "Aujourd'hui", pastille: reste }, ...actifs.map((m) => ({ id: m.id, libelle: m.libelle, bientot: m.etat === "bientot" }))]}
         active={page} nom={noms[proprio]} initiale={initialeDe(noms, proprio)}
         onChoisir={aller} onApercu={setApercu} onOuvert={ranger}
-        echo={<BoutonEcho ouverte={barre !== "ferme"} ecoute={barre === "voix"} onToucher={() => (barre === "ferme" ? montrer() : ranger())} onMaintenir={ecouter} />}
+        echo={<BoutonEcho ouverte={barre !== "ferme"} ecoute={barre === "voix"} onToucher={() => (barre === "ferme" ? montrer() : ranger())} onMaintenir={ecouter}
+          onGlisser={glisserVoix} onLacher={() => setSon((x) => (x.tenu ? { ...x, tenu: false } : x))} />}
       >
         <main className="cadre">
           <header className="entete">
@@ -228,7 +242,7 @@ export default function App() {
       </MenuGlissant>
 
       {astuceVisible && <span className="astuce" aria-hidden="true">Touche pour écrire, maintiens pour parler</span>}
-      <BarreAjout noms={noms} proprio={proprio} ouverte={barre !== "ferme"} ecoute={barre === "voix"} texte={texte} saisie={saisie}
+      <BarreAjout noms={noms} proprio={proprio} ouverte={barre !== "ferme"} ecoute={barre === "voix"} voix={son} texte={texte} saisie={saisie}
         onTexte={setTexte} onRanger={ranger} onFinEcoute={finEcoute} onPlusOptions={(pre) => { ranger(); ouvrir(null, pre); }} />
       <FeuilleTache {...feuille} noms={noms} proprio={proprio} onFermer={() => setFeuille((f) => ({ ...f, ouverte: false }))} />
       <MiseAJour />

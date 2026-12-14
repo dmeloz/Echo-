@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarDays, Plus, Sun } from "pulsoicon-react";
+import { CalendarClock, CalendarDays, Moon, Plus, Sun } from "pulsoicon-react";
 import { useEffect, useState } from "react";
 import { CartePremier } from "../components/CartePremier";
 import { LigneTache } from "../components/LigneTache";
@@ -52,7 +52,9 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const { ouvertes, faites } = tachesDuJour(taches, now);
   const tri = triJour(now);
-  const liste = [...ouvertes].sort(tri);
+  // Le panier « Ce soir » (V2, AU3) : rempli dans la journée, il attend le soir à part ; le point du soir le reprend.
+  const panier = ouvertes.filter((t) => t.soir && !t.heure && t.jour === today);
+  const liste = ouvertes.filter((t) => !panier.includes(t)).sort(tri);
   // Journée libre : la carte du milieu montre déjà le prochain et « prendre de l'avance » ; les listes plus bas ne les répètent pas.
   const av = !ouvertes.length ? aVenir(taches, now, proprio) : null;
   // Rien à faire mais un rendez-vous plus tard aujourd'hui : la journée n'est pas « libre », elle est calme.
@@ -156,6 +158,9 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
     ranger(liste, t.id, avantId === "haut" ? premiere.id : avantId ?? apresDerniere(), now);
   };
   const ligne = (t: Tache) => <LigneTache key={t.id} t={t} n={niveau(t, now)} noms={noms} onCocher={cocher} onOuvrir={onOuvrir} onNiveau={changerNiveau} aPhoto={avecPhoto.has(t.id)} onRanger={t.fait ? undefined : poserLigne} />;
+  // Une ligne du panier du soir : elle se coche et s'ouvre, mais ne se range pas parmi celles de la journée.
+  const ligneSoir = (t: Tache) => <LigneTache key={t.id} t={t} n={niveau(t, now)} noms={noms} onCocher={cocher} onOuvrir={onOuvrir} onNiveau={changerNiveau} aPhoto={avecPhoto.has(t.id)} />;
+  const listeSoir = panier.length > 0 && <ul className="taches">{panier.map(ligneSoir)}</ul>;
   // Ce que l'autre a coché aujourd'hui, dit en une phrase.
   const parLautre = faites.filter((t) => t.faitPar === lautre).sort((a, b) => (b.fait ?? 0) - (a.fait ?? 0));
 
@@ -207,6 +212,12 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
 
       {premiere ? (
         <CartePremier key={premiere.id} t={premiere} noms={noms} proprio={proprio} now={now} respire={respire === premiere.id} onFait={faitPremiere} onOuvrir={onOuvrir} />
+      ) : panier.length ? (
+        <section className="g vide">
+          <span className="vide-icone" aria-hidden="true"><Moon size={26} strokeWidth={1.5} /></span>
+          <h2>Rien avant ce soir</h2>
+          <p>Ce qui reste attend le soir, juste en dessous.</p>
+        </section>
       ) : faites.length ? (
         <section className="g vide fini" aria-live="polite">
           <svg className="sceau" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" pathLength={1} /><path d="M15 24.5l6 6 12-13" pathLength={1} /></svg>
@@ -253,8 +264,15 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
         </section>
       )}
 
+      {/* Le panier « Ce soir » (V2, AU3), tant que le point du soir n'est pas là : ensuite, c'est lui qui le montre. */}
+      {listeSoir && !pointSoir && (
+        <section className="g journee panier-soir" aria-labelledby="lab-ce-soir">
+          <div className="taches-tete"><span className="lab" id="lab-ce-soir"><Moon size={15} strokeWidth={1.6} animated={false} /> Ce soir</span><span className="compte">{panier.length}</span></div>
+          {listeSoir}
+        </section>
+      )}
       {/* Le point du soir vient sous la journée : les blocs du haut gardent leur place à toute heure (V2, AU1). */}
-      {pointSoir && <PointDuSoir today={today} faites={faitesMiennes} reste={resteSoir} avecBudget={avecBudget} onDepense={noterDepense} onFermer={() => setSoirDemande(false)} />}
+      {pointSoir && <PointDuSoir today={today} faites={faitesMiennes} reste={resteSoir} avecBudget={avecBudget} onDepense={noterDepense} onFermer={() => setSoirDemande(false)}>{listeSoir}</PointDuSoir>}
       {/* Le foyer en direct : une carte vivante par module (glisser pour passer de l'une à l'autre). Les cartes gardent leur place ;
           la bande s'ouvre une fois sur la carte urgente (CarteVivante).
           Un module sans carte garde sa ligne calme de la journée. */}

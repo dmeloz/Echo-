@@ -39,6 +39,47 @@ export interface ResultatEcho {
   photoLue?: boolean;
 }
 
+// V2 (EC6) : ce qu'Echo fait, dit en clair (une seule ligne, pas un journal). Ce qu'il regarde passe avant ce qu'il prépare.
+export const ETAPE_PHOTO = "Je lis la photo…";
+const REGARDE: Record<string, string> = {
+  voir_jours: "Je regarde l'agenda…", chercher_taches: "Je cherche dans les tâches…", voir_courses: "Je regarde la liste de courses…",
+  voir_maison: "Je regarde la maison…", voir_papiers: "Je regarde les papiers…", voir_budget: "Je regarde le budget…", point_du_mois: "Je fais le point du mois…",
+};
+export function etapeDe(noms: string[]) {
+  const vu = noms.find((n) => n in REGARDE);
+  return vu ? REGARDE[vu] : "Je prépare ça…";
+}
+
+// V2 (EC4) : corriger sur place. Toucher la date, l'heure ou la somme d'une proposition la refait avec la nouvelle valeur,
+// par le même outil (mêmes vérifications), sans repasser par Echo. Seules les valeurs qu'Echo a données se touchent ainsi :
+// ajouter une heure ou un détail, c'est « Modifier ».
+export type Retouche = "jour" | "heure" | "montantFrancs";
+export function retouches(a: Action): Retouche[] {
+  const e = a.depuis?.entree;
+  if (!e) return [];
+  const r: Retouche[] = [];
+  if (typeof e.jour === "string" && /^\d{4}-\d{2}-\d{2}$/.test(e.jour)) r.push("jour");
+  if (typeof e.heure === "string" && /^\d{2}:\d{2}$/.test(e.heure)) r.push("heure");
+  if (typeof e.montantFrancs === "number" && e.montantFrancs > 0) r.push("montantFrancs");
+  return r;
+}
+export async function retoucher(a: Action, champ: Retouche, valeur: string | number, outils: Record<string, Executant>, ctx: ContexteEcho): Promise<Action | string> {
+  const ex = a.depuis ? outils[a.depuis.nom] : undefined;
+  if (!a.depuis || !ex?.preparer) return "Ça ne se change pas ici : touche Non, puis redis-le à Echo.";
+  const entree = { ...a.depuis.entree, [champ]: valeur };
+  // Une fin de rendez-vous suit son début (même durée), pour ne pas finir avant de commencer.
+  if (champ === "heure" && typeof a.depuis.entree.heure === "string" && typeof a.depuis.entree.fin === "string" && /^\d{2}:\d{2}$/.test(a.depuis.entree.fin)) {
+    const min = (h: string) => +h.slice(0, 2) * 60 + +h.slice(3, 5);
+    const fin = min(String(valeur)) + min(a.depuis.entree.fin) - min(a.depuis.entree.heure);
+    entree.fin = fin < 24 * 60 ? `${z(Math.floor(fin / 60))}:${z(fin % 60)}` : "";
+  }
+  const b = await ex.preparer(entree, ctx);
+  if (typeof b === "string") return b;
+  b.genre = genreFinal(b);
+  b.depuis = { nom: a.depuis.nom, entree };
+  return b;
+}
+
 // Une discussion trop longue repart à neuf, avec un court rappel de la dernière réponse d'Echo.
 // Bien en dessous de MAX_CONVERSATION : la phrase qui vient ajoutera ses propres résultats d'outils.
 const TAILLE_MAX = 60_000;
@@ -67,7 +108,7 @@ function reprendre(avant: Message[], phrase: string, notes: string[]): Message[]
 
 // Ce qu'Echo sait du foyer : qui écrit, sa mémoire. Elle ne change presque jamais d'une phrase à l'autre : le début de la
 // discussion reste ainsi le même, et Echo garde sa réflexion d'une phrase à l'autre (elle est liée à ce qui la précède).
-export function situation(ctx: ContexteEcho, memoire: Souvenir[] = []) {
+export function situation(ctx: ContexteEcho, memoire: Souvenir[] | null = []) {
   const { moi, elle } = ctx.noms;
   const tete = `Le foyer : "moi" = ${moi}, "elle" = ${elle}. La personne qui écrit est ${ctx.noms[ctx.proprio]} (place "${ctx.proprio}").`;
   // La mémoire prend la place qui reste sous la limite du serveur (les souvenirs les plus récents d'abord).
@@ -99,6 +140,10 @@ export async function lancerEcho(phrase: string, ctx: ContexteEcho, o: {
   photo?: string;
   // La réponse d'Echo pendant qu'il l'écrit (le texte du tour en cours ; "" quand un nouveau tour commence).
   enDirect?: (texte: string) => void;
+  // V2 (EC6) : ce qu'Echo fait en ce moment, en une ligne qui se remplace (« Je regarde l'agenda… »).
+  etape?: (texte: string) => void;
+  // V2 (EC6) : faux quand la personne a touché Arrêter. Echo s'arrête avant le tour suivant (ce qui est fait reste fait).
+  continuer?: () => boolean;
 }): Promise<ResultatEcho> {
   // Une discussion gardée ne porte jamais de photo (le serveur n'en accepte qu'une, avec la dernière phrase).
   const messages: Message[] = reprendre(sansPhoto(o.discussion ?? []), phrase, [maintenant(ctx), o.photo ? NOTE_PHOTO : "", o.note ?? ""]);
@@ -109,12 +154,16 @@ export async function lancerEcho(phrase: string, ctx: ContexteEcho, o: {
   // Une photo avec cette phrase, ou plus haut dans la discussion (sa note y reste quand l'image est retirée).
   const photoLue = !!o.photo || messages.some((m) => m.role === "user" && (phraseDe(m.content) ?? "").includes(NOTE_PHOTO));
   const outils = Object.keys(o.outils);
-  const sit = situation(ctx, await lireMemoire());
+  // « Echo utilise sa mémoire » éteint (V2, EC9) : la mémoire reste, Echo ne la reçoit plus.
+  const pause = (await db.reglages.get("echoMemoire"))?.valeur === false;
+  const sit = situation(ctx, pause ? null : await lireMemoire());
   const aConfirmer: Action[] = [];
   const faites: Faite[] = o.faites ?? [];
   let dernierTexte = "";
 
+  if (o.photo) o.etape?.(ETAPE_PHOTO);
   for (let tour = 0; tour < MAX_TOURS; tour++) {
+    if (o.continuer && !o.continuer()) return { reponse: "", aConfirmer: [], faites, suite: null, photoLue };
     // Les résultats d'outils ont trop rempli la conversation : on s'arrête avec ce qu'on a (le serveur la refuserait).
     if (tailleConversation(messages) > MAX_CONVERSATION - 10_000) break;
     o.enDirect?.("");
@@ -127,6 +176,8 @@ export async function lancerEcho(phrase: string, ctx: ContexteEcho, o: {
     // La discussion ne se garde que si elle finit par une vraie réponse (le serveur refuse une réponse vide ou un outil sans résultat).
     if (r.stop_reason !== "tool_use" || !demandes.length) return { reponse: dernierTexte, aConfirmer, faites, suite: blocs.length && !demandes.length ? sansPhoto(messages) : null, photoLue };
 
+    if (o.continuer && !o.continuer()) return { reponse: "", aConfirmer: [], faites, suite: null, photoLue };
+    o.etape?.(etapeDe(demandes.map((d) => d.name)));
     // Tous les résultats d'un tour partent ensemble, dans un seul message.
     const resultats: ResultatOutil[] = [];
     for (const d of demandes) {
@@ -143,6 +194,7 @@ export async function lancerEcho(phrase: string, ctx: ContexteEcho, o: {
         const a = await ex.preparer(d.input, ctx);
         if (typeof a === "string") { resultats.push(res(a, true)); continue; }
         a.genre = genreFinal(a);
+        a.depuis = { nom: d.name, entree: d.input };
         // Seul, Echo ne fait que des petites choses, et jamais dans une discussion où il a lu une photo : ce qu'on y lit
         // est une donnée, pas un ordre (V2, AS4). Tout le reste attend le oui de la personne, quoi que dise la consigne ou la photo.
         if (o.seul && !photoLue && a.genre === "petit" && o.noter) {

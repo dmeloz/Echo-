@@ -35,7 +35,7 @@ export async function premierLancement() {
   });
 }
 
-export interface Brouillon { titre: string; qui: Qui; jour: string; heure: string; niveau: Niveau | null; repete: Repete; note: string; etapes?: Etape[]; evt?: boolean; fin?: string }
+export interface Brouillon { titre: string; qui: Qui; jour: string; heure: string; niveau: Niveau | null; repete: Repete; note: string; etapes?: Etape[]; evt?: boolean; fin?: string; soir?: boolean }
 
 // Le téléphone de qui ? (« moi » tant que rien n'est choisi.)
 const lireProprio = async () => ((await db.reglages.get("proprio"))?.valeur as Personne | undefined) ?? "moi";
@@ -249,6 +249,17 @@ export async function basculerEtape(id: string, etapeId: string) {
     const t = await db.taches.get(id);
     if (!t?.etapes) return;
     await db.taches.update(id, { etapes: t.etapes.map((e) => (e.id === etapeId ? { ...e, fait: !e.fait } : e)) });
+  });
+}
+
+// Porter toute une journée vers un autre jour (vue Mois, V2 AG6), avec un seul « Annuler ».
+export async function deplacerTout(liste: Tache[], jour: string) {
+  const ts = liste.filter((t) => t.jour !== jour);
+  if (ts.length <= 1) { if (ts[0]) await deplacer(ts[0], jour); return; }
+  const avant = ts.map((t) => [t.id, t.jour] as const);
+  await db.transaction("rw", db.taches, () => Promise.all(ts.map((t) => db.taches.update(t.id, { jour }))));
+  toast(`${ts.length} choses déplacées à ${libelleJour(jour).toLowerCase()}`, {
+    action: { label: "Annuler", onClick: () => db.transaction("rw", db.taches, () => Promise.all(avant.map(([id, j]) => db.taches.update(id, { jour: j })))) },
   });
 }
 

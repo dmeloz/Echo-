@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Drawer } from "vaul";
 import { focusFeuille } from "../lib/focusFeuille";
 import { trembler } from "../lib/gestes";
-import type { Compris } from "../lib/comprendre";
+import { comprendre, type Compris, type Lecture } from "../lib/comprendre";
 import { auJour, nouvelId } from "../lib/dates";
 import { reduirePhoto } from "../lib/photos";
 import { db, type Photo } from "../data/db";
@@ -26,6 +26,12 @@ export function FeuilleTache({ ouverte, tache, pre, noms, proprio, onFermer }: P
   const [photosAjoutees, setPhotosAjoutees] = useState<Blob[]>([]);
   const [photosRetirees, setPhotosRetirees] = useState<string[]>([]); // retirées pour de bon seulement à « Enregistrer »
   const [envoi, setEnvoi] = useState(false);
+  // V2 (AU4) : en écrivant une nouvelle tâche, le jour, l'heure et pour qui se lisent dans le titre, au fil de la frappe.
+  // ignorer : les morceaux touchés (« mardi » redevient du texte) ; aLaMain : les champs choisis au doigt, que la lecture ne change plus ;
+  // depart : ce que la feuille montrait à l'ouverture, où un champ revient quand son mot disparaît du titre.
+  const [ignorer, setIgnorer] = useState<ReadonlySet<Lecture>>(new Set());
+  const [aLaMain, setALaMain] = useState<ReadonlySet<keyof Brouillon>>(new Set());
+  const [depart, setDepart] = useState<Brouillon>(vide);
   const photosEnregistrees = useLiveQuery(() => (tache ? db.photos.where("tacheId").equals(tache.id).sortBy("cree") : []), [tache?.id]) ?? AUCUNE;
   const urls = useMemo(() => ({
     anciennes: photosEnregistrees.map((p) => ({ id: p.id, url: URL.createObjectURL(p.blob) })),
@@ -36,12 +42,38 @@ export function FeuilleTache({ ouverte, tache, pre, noms, proprio, onFermer }: P
   useEffect(() => {
     if (!ouverte) return;
     const base = tache ?? { ...vide, ...(pre || {}) };
-    setB({ titre: base.titre, jour: base.jour, heure: base.heure || "", qui: base.qui, niveau: base.niveau ?? null, repete: base.repete || "", note: base.note || "", etapes: base.etapes ? [...base.etapes] : [], evt: !!base.evt, fin: base.fin ?? "" });
+    const debut: Brouillon = { titre: base.titre, jour: base.jour, heure: base.heure || "", qui: base.qui, niveau: base.niveau ?? null, repete: base.repete || "", note: base.note || "", etapes: base.etapes ? [...base.etapes] : [], evt: !!base.evt, fin: base.fin ?? "", soir: !!base.soir && !base.heure && !base.evt };
+    setB(debut); setDepart(debut); setIgnorer(new Set()); setALaMain(new Set());
     setSur(false); setNouvelleEtape(""); setPhotosAjoutees([]); setPhotosRetirees([]); setEnvoi(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ouverte, tache, pre]);
 
   const maj = (x: Partial<Brouillon>) => setB((d) => ({ ...d, ...x }));
+  // Un choix fait au doigt reste : la lecture du titre ne le change plus.
+  const majMain = (x: Partial<Brouillon>) => { setALaMain((m) => new Set([...m, ...(Object.keys(x) as Array<keyof Brouillon>)])); maj(x); };
+  const lire = (titre: string, ign: ReadonlySet<Lecture>) => (!tache && titre.trim() ? comprendre(titre, noms, undefined, proprio, ign) : null);
+  const lu0 = lire(b.titre, ignorer);
+  // Seuls les mots dont la valeur est vraiment dans la feuille quittent le titre : un champ choisi au doigt (ou un titre
+  // pré-rempli jamais réécrit) garde son mot dans le texte, et il n'est pas montré comme lu.
+  const pasPris = lu0?.lus ? (Object.keys(lu0.lus) as Lecture[]).filter((q) =>
+    q === "jour" ? b.jour !== lu0.jour : q === "heure" ? (lu0.heure ? b.heure !== lu0.heure : !!b.heure || !b.soir)
+      : q === "qui" ? b.qui !== lu0.qui : q === "repete" ? b.repete !== lu0.repete : b.niveau !== lu0.niveau) : [];
+  const lu = pasPris.length ? lire(b.titre, new Set([...ignorer, ...pasPris])) : lu0;
+  const ecrireTitre = (titre: string, ign = ignorer) => {
+    const l = lire(titre, ign), lus = l?.lus ?? {};
+    setB((d) => {
+      const n: Brouillon = { ...d, titre };
+      if (tache) return n;
+      const poser = <K extends keyof Brouillon>(k: K, v: Brouillon[K]) => { if (!aLaMain.has(k)) n[k] = v; };
+      poser("jour", lus.jour ? l!.jour : depart.jour);
+      poser("heure", lus.heure ? l!.heure : depart.heure);
+      poser("soir", lus.heure ? !!l!.soir : depart.soir);
+      poser("qui", lus.qui ? l!.qui : depart.qui);
+      poser("repete", lus.repete || (lus.jour && l!.repete) ? l!.repete : depart.repete);
+      poser("niveau", lus.niveau ? l!.niveau : depart.niveau);
+      return n;
+    });
+  };
   const today = auJour(), demain = auJour(1);
   const autreJour = b.jour !== today && b.jour !== demain;
   const propose = niveauPropose({ titre: b.titre, jour: b.jour, heure: b.heure });
@@ -60,7 +92,9 @@ export function FeuilleTache({ ouverte, tache, pre, noms, proprio, onFermer }: P
               e.preventDefault();
               const formulaire = e.currentTarget;
               const etapes = [...(b.etapes || []), ...(nouvelleEtape.trim() ? [{ id: nouvelId(), texte: nouvelleEtape.trim(), fait: false }] : [])];
-              const d = { ...b, titre: b.titre.trim(), note: b.note.trim(), etapes, evt: !!b.evt, fin: b.evt && b.heure && (b.fin ?? "") > b.heure ? b.fin : "" };
+              // Les mots lus (« mardi », « 9 h ») quittent le titre : ils sont devenus le jour et l'heure.
+              const titre = lu?.lus ? lu.titre : b.titre.trim();
+              const d = { ...b, titre, note: b.note.trim(), etapes, evt: !!b.evt, fin: b.evt && b.heure && (b.fin ?? "") > b.heure ? b.fin : "", soir: !b.evt && !b.heure && b.soir ? true : undefined };
               if (!d.titre || envoi) return;
               setEnvoi(true);
               try {
@@ -76,48 +110,60 @@ export function FeuilleTache({ ouverte, tache, pre, noms, proprio, onFermer }: P
               <Drawer.Title asChild><h2>{b.evt ? (tache ? "Modifier l'événement" : "Nouvel événement") : (tache ? "Modifier la tâche" : "Nouvelle tâche")}</h2></Drawer.Title>
               {tache?.ical?.serie && <p className="aide-champ">Cet événement se répète dans iCloud : change-le dans l'app Calendrier, il suivra ici.</p>}
               <div className="champ"><label htmlFor="f-titre">Quoi</label>
-                <input className="saisie" id="f-titre" required maxLength={140} enterKeyHint="done" value={b.titre} onChange={(e) => maj({ titre: e.target.value })} autoFocus={!tache && !pre} /></div>
+                <input className="saisie" id="f-titre" required maxLength={140} enterKeyHint="done" value={b.titre} onChange={(e) => ecrireTitre(e.target.value)} autoFocus={!tache && !pre} />
+                {/* Ce que la feuille a lu dans le titre, mot pour mot : le toucher le laisse dans le texte (V2, AU4). */}
+                {lu?.lus && (
+                  <div className="lus" aria-live="polite"><span>Lu :</span>
+                    {(Object.entries(lu.lus) as Array<[Lecture, string]>).map(([q, mot]) => (
+                      <button key={q} type="button" className="lu" aria-label={`« ${mot} » : le laisser dans le titre`} onClick={() => { const ign = new Set([...ignorer, q]); setIgnorer(ign); ecrireTitre(b.titre, ign); }}>
+                        {mot}<X size={12} strokeWidth={2.6} animated={false} />
+                      </button>
+                    ))}
+                  </div>
+                )}</div>
 
               <div className="champ"><span className="lab">C'est</span>
                 <div className="puces">
                   {puce(!b.evt, () => maj({ evt: false }), "Une tâche")}
-                  {puce(!!b.evt, () => maj({ evt: true, repete: "" }), "Un événement")}
+                  {puce(!!b.evt, () => maj({ evt: true, repete: "", soir: false }), "Un événement")}
                 </div></div>
 
               <div className="champ"><span className="lab">Quand</span>
                 <div className="puces">
-                  {puce(b.jour === today, () => maj({ jour: today }), "Aujourd'hui")}
-                  {puce(b.jour === demain, () => maj({ jour: demain }), "Demain")}
+                  {puce(b.jour === today && !b.soir, () => majMain({ jour: today, soir: false }), "Aujourd'hui")}
+                  {/* V2 (AU3) : « Ce soir », le panier du soir d'Aujourd'hui (pas d'heure inventée). */}
+                  {!b.evt && puce(b.jour === today && !!b.soir, () => majMain({ jour: today, soir: true, heure: "" }), "Ce soir")}
+                  {puce(b.jour === demain, () => majMain({ jour: demain, soir: false }), "Demain")}
                   <span className="puce" data-choisie={autreJour}><label className="vh" htmlFor="f-date">Autre jour</label>
-                    <input type="date" id="f-date" value={b.jour} onChange={(e) => e.target.value && maj({ jour: e.target.value })} /></span>
+                    <input type="date" id="f-date" value={b.jour} onChange={(e) => e.target.value && majMain({ jour: e.target.value, soir: false })} /></span>
                 </div></div>
 
               <div className="champ"><span className="lab">Heure</span>
                 <div className="puces">
-                  {puce(!b.heure, () => maj({ heure: "" }), "Sans heure")}
+                  {puce(!b.heure, () => majMain({ heure: "" }), "Sans heure")}
                   <span className="puce" data-choisie={!!b.heure}><label className="vh" htmlFor="f-time">Choisir l'heure</label>
-                    <input type="time" id="f-time" value={b.heure} onChange={(e) => maj({ heure: e.target.value || "" })} /></span>
+                    <input type="time" id="f-time" value={b.heure} onChange={(e) => majMain({ heure: e.target.value || "", ...(e.target.value ? { soir: false } : {}) })} /></span>
                   {b.evt && b.heure && <span className="puce" data-choisie={!!b.fin}><label htmlFor="f-fin">Fin</label>
                     <input type="time" id="f-fin" value={b.fin ?? ""} onChange={(e) => maj({ fin: e.target.value || "" })} /></span>}
                 </div></div>
 
               <div className="champ"><span className="lab">Pour qui</span>
                 <div className="puces">
-                  {(["moi", "elle", "nous"] as Qui[]).map((q) => puce(b.qui === q, () => maj({ qui: q }), q === "nous" ? "Nous deux" : noms[q], q === "elle" ? "p-elle" : ""))}
+                  {(["moi", "elle", "nous"] as Qui[]).map((q) => puce(b.qui === q, () => majMain({ qui: q }), q === "nous" ? "Nous deux" : noms[q], q === "elle" ? "p-elle" : ""))}
                 </div></div>
 
               <div className="champ seul-tache"><span className="lab">Importance</span>
                 <div className="puces">
-                  {puce(b.niveau === null, () => maj({ niveau: null }), `Proposée : ${NIVEAUX[propose].toLowerCase()}`)}
-                  {([2, 1, 0] as Niveau[]).map((n) => puce(b.niveau === n, () => maj({ niveau: n }), NIVEAUX[n], n === 2 ? "p-imp" : ""))}
+                  {puce(b.niveau === null, () => majMain({ niveau: null }), `Proposée : ${NIVEAUX[propose].toLowerCase()}`)}
+                  {([2, 1, 0] as Niveau[]).map((n) => puce(b.niveau === n, () => majMain({ niveau: n }), NIVEAUX[n], n === 2 ? "p-imp" : ""))}
                 </div>
                 <p className="aide-champ">« Proposée » : l'app choisit avec une règle simple (heure proche, facture, rendez-vous…). L'assistant IA prendra le relais plus tard.</p>
               </div>
 
               <div className="champ seul-tache"><span className="lab">Répéter</span>
                 <div className="puces">
-                  {puce(b.repete === "", () => maj({ repete: "" }), "Non")}
-                  {(Object.keys(REPETES) as Array<Exclude<Repete, "">>).map((v) => puce(b.repete === v, () => maj({ repete: v }), REPETES[v][0].toUpperCase() + REPETES[v].slice(1)))}
+                  {puce(b.repete === "", () => majMain({ repete: "" }), "Non")}
+                  {(Object.keys(REPETES) as Array<Exclude<Repete, "">>).map((v) => puce(b.repete === v, () => majMain({ repete: v }), REPETES[v][0].toUpperCase() + REPETES[v].slice(1)))}
                 </div></div>
 
               <div className="champ seul-tache"><span className="lab">Étapes</span>

@@ -13,7 +13,7 @@ import { appliquer } from "../../sync/moteur";
 import { ajouterArticles, cocherArticle, rangerArticle, rangerFaits, remettreHabituels, retirerArticle } from "./actions";
 import { cuisine } from "./index";
 import { preparerDemande, refuserProposition, validerSemaine, versTravail } from "./semaineEcho";
-import { additionner, besoins, dejaAuStock, manquants, nettoyerRepas, phraseStock } from "./donnees";
+import { aAcheter, additionner, besoins, dejaAuStock, manquants, nettoyerRepas, phraseStock } from "./donnees";
 import { poserRepas } from "./actions";
 import { cleDe, devinerRayon, habituelsDus, lireArticles, lireDemande, parRayon, rythme, type Article, type Habitude } from "./donnees";
 
@@ -183,6 +183,11 @@ describe("la semaine proposée par Echo", () => {
     expect(manquants(repas, [{ id: "s", nom: "Oignon", lieu: "placard", cree: 1 }])).toEqual([
       { nom: "Haricots rouges", qte: "1 boîte", jours: ["2026-11-30"] }, { nom: "Riz", qte: "500 g", jours: ["2026-11-30", "2026-12-01"] }, { nom: "Pois chiches", qte: "1 boîte", jours: ["2026-12-01"] },
     ]);
+    // La feuille « À acheter » (V2, CU10) : tout, une fois chacun ; le stock et la liste sont signalés, pas retirés.
+    const courses = [{ id: "c", nom: "riz", qte: "", rayon: "epicerie", par: "moi", fait: null, cree: 1 }] as Article[];
+    expect(aAcheter(repas, [{ id: "s", nom: "Oignon", lieu: "placard", cree: 1 }, { id: "p", nom: "Pois chiches", lieu: "placard", reste: "peu", cree: 1 }], courses).map((a) => [a.nom, a.enStock, a.dansListe])).toEqual([
+      ["Haricots rouges", false, false], ["Riz", false, true], ["Oignons", true, false], ["Pois chiches", false, false],
+    ]);
     // Ce qu'on a déjà est dit, une fois (V2, CU2).
     expect(dejaAuStock(repas, [{ id: "s", nom: "Oignon", lieu: "placard", cree: 1 }, { id: "t", nom: "Sel", lieu: "placard", cree: 1 }])).toEqual(["oignons"]);
     expect([phraseStock([]), phraseStock(["riz"]), phraseStock(["riz", "oignon", "huile", "ail", "thym"])]).toEqual(["", " Déjà au stock, pas ajouté : riz.", " Déjà au stock, pas ajoutés : riz, oignon, huile et 2 autres."]);
@@ -241,6 +246,16 @@ describe("la semaine proposée par Echo", () => {
     expect((await db.cuisine_repas.toArray()).every((r) => r.propose)).toBe(true);
     await refuserProposition(semaine);
     expect(await db.cuisine_repas.count()).toBe(0);
+  });
+  it("« À acheter » : un article coché dans la feuille revient décoché s'il était déjà acheté, et Annuler le recoche (V2, CU10)", async () => {
+    await db.cuisine_courses.put({ id: "pris", nom: "Haricots rouges", qte: "3 boîtes", rayon: "epicerie", par: "moi", fait: 5, faitPar: "elle", cree: 1 });
+    await db.cuisine_repas.put({ jour: "2026-11-30", plat: "Chili", propose: true, ingredients: [{ nom: "haricots rouges", qte: "1 boîte" }, { nom: "riz", qte: "300 g" }] });
+    await validerSemaine(semaine, new Set(["haricots rouges", "riz"].map(cleDe)));
+    expect(await db.cuisine_courses.get("pris")).toMatchObject({ fait: null });
+    expect(await db.cuisine_courses.count()).toBe(2);
+    expect(toast.mock.calls.at(-1)![0]).toMatch(/2 articles ajoutés/);
+    await toast.mock.calls.at(-1)![1].action.onClick();
+    expect(await db.cuisine_courses.toArray()).toMatchObject([{ id: "pris", fait: 5, faitPar: "elle" }]);
   });
 });
 

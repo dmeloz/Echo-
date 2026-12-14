@@ -262,6 +262,15 @@ export function manquants(repas: Repas[], stock: Produit[]): Achat[] {
   return [...vus.values()];
 }
 
+// La feuille « À acheter » de la semaine (V2, CU10) : tous les ingrédients, une fois chacun (quantités additionnées).
+// Ce qui est au stock (pas presque fini) ou déjà dans la liste part décoché, avec la raison ; le reste est coché d'avance.
+export interface AAcheter extends Achat { cle: string; enStock: boolean; dansListe: boolean }
+export function aAcheter(repas: Repas[], stock: Produit[], courses: Article[]): AAcheter[] {
+  const auStock = new Set(stock.filter((p) => p.reste !== "peu").map((p) => cleDe(p.nom)));
+  const listes = new Set(courses.filter((a) => !a.fait).map((a) => cleDe(a.nom)));
+  return manquants(repas, []).map((m) => { const cle = cleDe(m.nom); return { ...m, cle, enStock: auStock.has(cle), dansListe: listes.has(cle) }; });
+}
+
 // Les ingrédients de ces repas qu'on a déjà au stock, une fois chacun : ils ne partent pas aux courses, et on le dit (V2, CU2).
 export function dejaAuStock(repas: Repas[], stock: Produit[]): string[] {
   const auStock = new Set(stock.map((p) => cleDe(p.nom)));

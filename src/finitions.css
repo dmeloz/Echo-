@@ -62,8 +62,8 @@
 :root:has(.gouts) .halo-capsule { opacity: 0; transition-duration: .08s; }
 
 /* 5. Feuille d'une tâche : « Ajouter » et « Enregistrer » restent en bas de la feuille, sans défiler jusqu'au bout. */
-.feuille-defile:has(form > .actions) { padding-bottom: 0; scroll-padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); }
-.feuille form > .actions { position: sticky; bottom: 0; z-index: 2; margin: 0 -18px; padding: 12px 18px calc(env(safe-area-inset-bottom, 0px) + 14px);
+.feuille-defile:has(form > .actions) { padding-bottom: 0; scroll-padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 76px); }
+.feuille form > .actions { position: sticky; bottom: 0; z-index: 2; margin: 0 -18px; padding: 12px 18px max(14px, calc(env(safe-area-inset-bottom, 0px) + 6px));
   background: linear-gradient(to top, rgb(250 252 253) calc(100% - 12px), rgb(250 252 253 / 0)); }
 
 /* 6. Lecture : rien sous 13 px, et des fins de paragraphe sans mot seul (Safari 26). */
@@ -116,7 +116,7 @@ html[data-sens="droite"] .arrivee > .agenda-barre, html[data-sens="gauche"] .arr
 /* Ce qui se touche sans être un <button> (lien, pastille, carte) revient lui aussi en ressort. */
 :where(a.ligne-journee, .dossier, .barre-echo.lien, .photo-echo, span.puce, label.puce) { transition: scale var(--ressort-duree) var(--ressort); }
 :where(a.ligne-journee, .dossier, .barre-echo.lien, .photo-echo, span.puce, label.puce):active { transition-duration: var(--m-presse); transition-timing-function: var(--douce); }
-.stock-ligne, .art-nom, .deja-tete, .res { border-radius: 10px; transition: background .2s var(--douce), box-shadow .2s var(--douce); }
+.stock-ligne, .art-nom, .deja-tete, .res { border-radius: var(--r2); transition: background .2s var(--douce), box-shadow .2s var(--douce); }
 .stock-ligne:active, .art-nom:active, .deja-tete:active, .res:active { background: rgb(18 40 58 / .05); box-shadow: 0 0 0 6px rgb(18 40 58 / .05); transition-duration: .05s; }
 
 /* 10. Le haut de la page : ce qui défile s'efface en arrivant sous l'heure, au lieu d'être coupé net (comme autour de la capsule). */
@@ -189,3 +189,53 @@ html[data-sens="droite"] .arrivee > .agenda-barre, html[data-sens="gauche"] .arr
 
 /* 16. La feuille prend le focus à l'ouverture (src/lib/focusFeuille.ts) : c'est un cadre, pas une commande, pas de contour. */
 .feuille:focus-visible { outline: none; }
+
+/* ===== V2, interface lot 2 « Moins de gestes » : l'Agenda ===== */
+/* AG5 : ajouter en une phrase ; ce qui est lu s'écrit en dessous, le bloc pâle se pose dans la vue. */
+.phrase-agenda { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e3); padding: 6px 6px 6px var(--e5); margin-bottom: var(--e5); }
+.phrase-agenda .saisie { flex: 1; min-width: 0; border: 0; background: none; padding: 10px 0; }
+.phrase-lu { flex: 1 1 100%; margin: 0 0 4px; font-size: var(--t-petit); color: var(--discret); }
+.bloc-p.apercu-p, .jr-puce.apercu-p { background: rgb(255 255 255 / .55); color: var(--accent-texte); border: 1.5px dashed color-mix(in srgb, var(--bleu) 55%, transparent); }
+/* AG6 : ce qui se porte au doigt ; le jour visé s'allume ; le fantôme suit le doigt (translate seulement). */
+[data-porte] { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.cible-porte { outline: 2px solid var(--bleu); outline-offset: -2px; background: color-mix(in srgb, var(--bleu-pale) 70%, transparent) !important; }
+.porte-fantome { position: fixed; z-index: 30; left: 0; top: 0; pointer-events: none; }
+.porte-fantome span { display: block; translate: -50% calc(-100% - 18px); max-width: 60vw; padding: 8px 14px; border-radius: 999px; background: var(--bleu); color: #fff; font-weight: 700; font-size: 15px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 12px 28px rgb(20 60 100 / .28); animation: porte-prise var(--m-presse, .12s) var(--douce) both; }
+@keyframes porte-prise { from { scale: .9; opacity: .6; } }
+@media (prefers-reduced-motion: reduce) { .porte-fantome span { animation: none; } }
+.phrase-agenda .rond-champ:disabled { opacity: .4; }
+
+/* ===== V2, interface lot 2 : la Cuisine ===== */
+/* CU10 : la feuille « À acheter » de la semaine, une ligne par ingrédient. */
+.a-acheter { list-style: none; margin: 0; padding: 0; }
+.a-acheter li + li { border-top: 1px solid var(--trait); }
+.a-acheter label { display: flex; align-items: center; gap: var(--e4); min-height: 48px; }
+.a-acheter input { width: 22px; height: 22px; flex: none; accent-color: var(--bleu); }
+.a-acheter label > span { flex: 1; min-width: 0; }
+.a-acheter .qte { color: var(--discret); font-weight: 500; }
+.a-acheter small { flex: none; font-size: var(--t-petit); color: var(--discret); }
+.a-acheter .deja { opacity: .6; }
+/* CU8 : au magasin, l'article coché reste barré à sa place, puis glisse un peu vers le bas en s'effaçant (3 s en tout). */
+.art-magasin.part.fait { animation: art-part 3s linear both; }
+@keyframes art-part { 0%, 88% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 10px; } }
+.recents { align-items: center; margin: var(--e2) 0 var(--e4); }
+.recents .lab { margin-right: var(--e2); }
+.recents .ray { display: inline-flex; align-items: center; gap: 6px; }
+@media (prefers-reduced-motion: reduce) { .art-magasin.part.fait { animation: none; } }
+/* UN4 : les courses en une seule liste ; le nom du rayon est un titre, pas une carte. CU9 : un rayon reçoit un article porté au doigt. */
+.liste-courses { border-radius: var(--r4); padding: 6px 18px 8px; }
+.rayon-groupe { scroll-margin-top: 12px; border-radius: var(--r2); margin: 0 -8px; padding: 0 8px; transition: background var(--m-etat); }
+.rayon-titre { display: flex; align-items: baseline; justify-content: space-between; gap: var(--e4); margin: 0; padding: 14px 0 6px; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.rayon-titre span { flex: none; font-size: 14px; font-weight: 500; color: var(--discret); font-variant-numeric: tabular-nums; }
+.rayon-groupe + .rayon-groupe { border-top: 1px solid var(--trait); }
+.rayon-groupe .art:first-child { border-top: 0; }
+.puces.centre { justify-content: center; }
+/* UN4 : un jour sans repas est une ligne fine (la zone de toucher garde 44 px). */
+.jour-repas.mince { min-height: 44px; padding-block: 4px; }
+.jour-repas.mince b { font-size: var(--t-petit); font-weight: 500; color: var(--discret); }
+
+/* ===== V2, interface lot 2 : le Budget ===== */
+/* BU9 : le repère « au rythme prévu » sur la barre d'une enveloppe (la part du mois passée, du 25 au 24). */
+.budget-enveloppe .barre { position: relative; overflow: visible; }
+.repere-rythme { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 999px; background: var(--encre); opacity: .45; }

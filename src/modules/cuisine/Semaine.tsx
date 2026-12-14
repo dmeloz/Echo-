@@ -1,6 +1,8 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { ChevronRight, CookingPot, Snowflake, Sparkles, ThumbsDown, ThumbsUp, X } from "pulsoicon-react";
+import { ChevronLeft, ChevronRight, CookingPot, Snowflake, Sparkles, ThumbsDown, ThumbsUp, X } from "pulsoicon-react";
 import { useState } from "react";
+import { Drawer } from "vaul";
+import { focusFeuille } from "../../lib/focusFeuille";
 import { toast } from "sonner";
 import { db } from "../../data/db";
 import { useHoraires } from "../../data/hooks";
@@ -8,7 +10,7 @@ import { auJour, plusJours } from "../../lib/dates";
 import type { ContexteModule } from "../contrat";
 import { vibrer } from "../../lib/gestes";
 import { noterRepas, poserRepas } from "./actions";
-import { besoins, cleDe, duree, type Besoin, type Repas } from "./donnees";
+import { aAcheter, besoins, cleDe, duree, type AAcheter, type Besoin, type Repas } from "./donnees";
 import { aMangerBientot } from "../../../supabase/functions/rappels/quoi";
 import { ErreurSemaine, changerRepas, proposerSemaine, refuserProposition, repasDuBatch, validerSemaine, versTravail } from "./semaineEcho";
 
@@ -35,6 +37,7 @@ export function Semaine({ now, noms, proprio, prochaine, setProchaine, onBatch }
   const [ouvert, setOuvert] = useState<string | null>(null);
   const [ecrit, setEcrit] = useState<string | null>(null);
   const [pense, setPense] = useState<"semaine" | string | null>(null); // Echo travaille : sur la semaine, ou sur un jour
+  const [achats, setAchats] = useState(false); // la feuille « À acheter » (V2, CU10)
 
   const tous = besoins(jours, versTravail(horaires));
   const besoinDe = (j: string) => tous.find((b) => b.jour === j)!;
@@ -63,13 +66,12 @@ export function Semaine({ now, noms, proprio, prochaine, setProchaine, onBatch }
     return `Soir : ${b.soir} portion${b.soir > 1 ? "s" : ""}${qui ? `, ${qui}` : ""}`;
   };
 
+  // V2 (UN8) : un titre et deux flèches, comme le mois du Budget (plus de deuxième rangée de pastilles sous les onglets).
   const tete = (
-      <div className="semaine-tete">
-        <div className="vue-choix petit" role="group" aria-label="Quelle semaine">
-          <button type="button" aria-pressed={!prochaine} onClick={() => { setProchaine(false); setOuvert(null); }}>Cette semaine</button>
-          <button type="button" aria-pressed={prochaine} onClick={() => { setProchaine(true); setOuvert(null); }}>La prochaine</button>
-        </div>
-        <span>{court(jours[0], { day: "numeric", month: "short" })} – {court(jours[6], { day: "numeric", month: "short" })}</span>
+      <div className="semaine-nav" role="group" aria-label="Choisir la semaine">
+        <button type="button" aria-label="Cette semaine" data-va="avant" disabled={!prochaine} onClick={() => { vibrer(4); setProchaine(false); setOuvert(null); }}><ChevronLeft size={18} strokeWidth={2.4} animated={false} /></button>
+        <div><b>{prochaine ? "La semaine prochaine" : "Cette semaine"}</b><small>{court(jours[0], { day: "numeric", month: "short" })} – {court(jours[6], { day: "numeric", month: "short" })}</small></div>
+        <button type="button" aria-label="La semaine prochaine" data-va="apres" disabled={prochaine} onClick={() => { vibrer(4); setProchaine(true); setOuvert(null); }}><ChevronRight size={18} strokeWidth={2.4} animated={false} /></button>
       </div>
   );
   if (!charge) return tete;
@@ -86,7 +88,7 @@ export function Semaine({ now, noms, proprio, prochaine, setProchaine, onBatch }
           <Sparkles size={18} strokeWidth={2} className="etoile" animated={false} />
           <b>Proposition d'Echo</b>
           <button type="button" className="rond-champ" aria-label="Refuser la proposition" onClick={() => refuserProposition(jours)}><X size={18} strokeWidth={2.2} /></button>
-          <button type="button" className="bouton petit" onClick={() => validerSemaine(jours)}>Garder ces repas</button>
+          <button type="button" className="bouton petit" onClick={() => setAchats(true)}>Garder ces repas</button>
         </div>
       )}
       {!pense && !proposes.length && !rienDuTout && aPrevoir.length > 0 && (
@@ -120,7 +122,7 @@ export function Semaine({ now, noms, proprio, prochaine, setProchaine, onBatch }
               </form>
             );
             if (!r) return (
-              <button key={j} type="button" className={`jour-repas${j < today ? " passe" : ""}`} onClick={() => setEcrit(j)} aria-label={`${court(j, { weekday: "long" })} : rien de prévu, écrire un repas`}>
+              <button key={j} type="button" className={`jour-repas mince${j < today ? " passe" : ""}`} onClick={() => setEcrit(j)} aria-label={`${court(j, { weekday: "long" })} : rien de prévu, écrire un repas`}>
                 <span className={j === today ? "auj" : ""}>{nom}</span><b className="libre">{b.soir === 0 ? "Personne le soir" : "Libre"}</b>
               </button>
             );
@@ -158,6 +160,8 @@ export function Semaine({ now, noms, proprio, prochaine, setProchaine, onBatch }
         </section>
       )}
 
+      {achats && <FeuilleAchats repas={proposes} onFermer={() => setAchats(false)} onValider={(choix) => { setAchats(false); void validerSemaine(jours, choix); }} />}
+
       {!pense && !proposes.length && (aCuisiner >= 2 || !!batch?.fini) && (
         <button type="button" className="g ligne-lien" onClick={() => onBatch(debut)}>
           <span className="tuile-icone" aria-hidden="true"><CookingPot size={18} strokeWidth={1.8} animated={false} /></span>
@@ -166,5 +170,51 @@ export function Semaine({ now, noms, proprio, prochaine, setProchaine, onBatch }
         </button>
       )}
     </>
+  );
+}
+
+// La feuille « À acheter » (V2, CU10) : tous les ingrédients des repas gardés, une fois chacun. Tout est coché d'avance,
+// sauf ce qui est au stock ou déjà dans la liste (dit en clair). Un seul bouton dit combien d'articles partent aux courses.
+function FeuilleAchats({ repas, onFermer, onValider }: { repas: Repas[]; onFermer: () => void; onValider: (choix: ReadonlySet<string>) => void }) {
+  const liste = useLiveQuery(async () => aAcheter(repas, await db.cuisine_stock.toArray(), await db.cuisine_courses.toArray()), [repas]);
+  const [decoches, setDecoches] = useState<ReadonlySet<string> | null>(null);
+  const depart = (l: AAcheter[]) => new Set(l.filter((a) => a.enStock || a.dansListe).map((a) => a.cle));
+  const sans = decoches ?? (liste ? depart(liste) : new Set<string>());
+  const choisis = (liste ?? []).filter((a) => !sans.has(a.cle) && !a.dansListe);
+  const basculer = (cle: string) => { vibrer(4); const n = new Set(sans); if (n.has(cle)) n.delete(cle); else n.add(cle); setDecoches(n); };
+  return (
+    <Drawer.Root open onOpenChange={(o) => { if (!o) onFermer(); }}>
+      <Drawer.Portal>
+        <Drawer.Overlay className="feuille-fond" />
+        <Drawer.Content className="feuille" aria-describedby={undefined} {...focusFeuille}>
+          <div className="feuille-defile">
+            <div className="poignee" aria-hidden="true" />
+            <form onSubmit={(e) => { e.preventDefault(); onValider(new Set(choisis.map((a) => a.cle))); }}>
+              <Drawer.Title asChild><h2>À acheter pour ces repas</h2></Drawer.Title>
+              {liste && !liste.length && <p className="aide-champ">Ces repas n'ont pas d'ingrédients notés : rien ne part aux courses.</p>}
+              {liste && liste.length > 0 && (
+                <ul className="a-acheter">
+                  {liste.map((a) => (
+                    <li key={a.cle}>
+                      <label className={a.dansListe ? "deja" : undefined}>
+                        <input type="checkbox" checked={!sans.has(a.cle) && !a.dansListe} disabled={a.dansListe} onChange={() => basculer(a.cle)} />
+                        <span><b>{a.nom}</b>{a.qte && <span className="qte"> {a.qte}</span>}</span>
+                        {a.dansListe ? <small>déjà dans la liste</small> : a.enStock ? <small>en stock</small> : null}
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="actions">
+                <div className="droite">
+                  <button type="button" className="bouton second" onClick={onFermer}>Annuler</button>
+                  <button type="submit" className="bouton" disabled={!liste}>{choisis.length ? `Garder et ajouter ${choisis.length} article${choisis.length > 1 ? "s" : ""}` : "Garder les repas"}</button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </Drawer.Content>
+      </Drawer.Portal>
+    </Drawer.Root>
   );
 }

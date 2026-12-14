@@ -6,6 +6,8 @@ interface Reconnaissance {
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
   onerror: ((e: { error: string }) => void) | null;
   onend: (() => void) | null;
+  onspeechstart?: (() => void) | null;
+  onspeechend?: (() => void) | null;
   start(): void; stop(): void; abort(): void;
 }
 type Fabrique = new () => Reconnaissance;
@@ -26,17 +28,41 @@ const ERREURS: Record<string, string> = {
   network: "La dictée a besoin d'internet. Écris ta phrase, ou réessaie plus tard.",
 };
 
-// Lance l'écoute. Renvoie de quoi l'arrêter. onFin est toujours appelé une fois, à la fin.
-export function ecouterVoix({ onTexte, onFin, onErreur }: { onTexte: (t: string) => void; onFin: () => void; onErreur: (message: string) => void }): () => void {
+// Ce que l'appelant garde en main pendant l'écoute.
+export interface Ecoute {
+  arreter: () => void; // « Fini » : le texte entendu reste
+  annuler: () => void; // glisser vers la gauche : rien n'est gardé
+  bloquer: () => void; // glisser vers le haut : l'écoute continue après les pauses, jusqu'à « Fini » (V2, EC8)
+}
+
+// Lance l'écoute. onFin est toujours appelé une fois, à la fin. onSon dit quand le téléphone entend quelqu'un parler.
+export function ecouterVoix({ onTexte, onFin, onErreur, onSon }: { onTexte: (t: string) => void; onFin: () => void; onErreur: (message: string) => void; onSon?: (entend: boolean) => void }): Ecoute {
   const F = fabrique();
-  if (!F) { onErreur("La dictée n'est pas possible sur ce téléphone. Touche le micro du clavier pour parler."); onFin(); return () => {}; }
-  const r = new F();
-  r.lang = "fr-FR"; r.interimResults = true; r.continuous = false;
-  let fini = false;
-  const finir = () => { if (!fini) { fini = true; onFin(); } };
-  r.onresult = (e) => onTexte(Array.from(e.results, (x) => x[0]?.transcript ?? "").join(" ").trim());
-  r.onerror = (e) => { if (e.error !== "aborted") onErreur(ERREURS[e.error] ?? "La dictée s'est arrêtée. Réessaie, ou écris ta phrase."); };
-  r.onend = finir;
-  try { r.start(); } catch { onErreur("La dictée n'a pas pu démarrer. Réessaie, ou écris ta phrase."); finir(); }
-  return () => { try { r.stop(); } catch { /* déjà arrêtée */ } };
+  const rien = { arreter: () => {}, annuler: () => {}, bloquer: () => {} };
+  if (!F) { onErreur("La dictée n'est pas possible sur ce téléphone. Touche le micro du clavier pour parler."); onFin(); return rien; }
+  let fini = false, bloque = false, arrete = false, annule = false, deja = "", dernier = "";
+  let r: Reconnaissance | null = null;
+  const finir = () => { if (!fini) { fini = true; onSon?.(false); onFin(); } };
+  const lancer = (reprise: boolean) => {
+    const x = new F();
+    x.lang = "fr-FR"; x.interimResults = true; x.continuous = bloque;
+    x.onresult = (e) => { if (annule) return; dernier = [deja, Array.from(e.results, (y) => y[0]?.transcript ?? "").join(" ").trim()].filter(Boolean).join(" "); onTexte(dernier); };
+    x.onerror = (e) => {
+      if (e.error === "aborted" || (reprise && e.error === "no-speech")) return;
+      // Bloquée, l'écoute repart après une pause : si l'iPhone refuse, ce qui a été dit reste dans la barre.
+      onErreur(reprise ? "La dictée s'est arrêtée. Ce que tu as dit est dans la barre : maintiens l'étoile pour continuer." : ERREURS[e.error] ?? "La dictée s'est arrêtée. Réessaie, ou écris ta phrase.");
+      arrete = true;
+    };
+    x.onspeechstart = () => onSon?.(true);
+    x.onspeechend = () => onSon?.(false);
+    x.onend = () => { if (bloque && !arrete && !fini) { deja = dernier; lancer(true); } else finir(); };
+    r = x;
+    try { x.start(); } catch { onErreur(reprise ? "La dictée s'est arrêtée. Ce que tu as dit est dans la barre." : "La dictée n'a pas pu démarrer. Réessaie, ou écris ta phrase."); finir(); }
+  };
+  lancer(false);
+  return {
+    arreter: () => { arrete = true; try { r?.stop(); } catch { finir(); } },
+    annuler: () => { arrete = annule = true; onTexte(""); try { r?.abort(); } catch { finir(); } },
+    bloquer: () => { bloque = true; },
+  };
 }

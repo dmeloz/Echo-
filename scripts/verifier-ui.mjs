@@ -1,6 +1,6 @@
 // Vérification automatique avant chaque version (lancée par la mise en ligne).
 // Tient les règles d'interface et de modules qui se vérifient sans jugement (voir CLAUDE.md) :
-// rien sous 13 px, pas d'emoji, -webkit-backdrop-filter avant backdrop-filter, pas de courbe à rebond écrite à la main,
+// rien sous 13 px, pas d'emoji, les arrondis en crans, -webkit-backdrop-filter avant backdrop-filter, pas de courbe à rebond écrite à la main,
 // un appui jamais sous 0,95, pas de « ! » ni de bouton « OK » ou « Valider », et les modules qui ne s'importent pas entre eux.
 // Usage : node scripts/verifier-ui.mjs [dossier] (src par défaut ; un autre dossier sert à prouver qu'une faute est vue).
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -59,6 +59,21 @@ for (const f of fichiers(RACINE).filter((f) => /\.(tsx?|css)$/.test(f) && !/\.te
     const jeton = /--ressort[\w-]*\s*:\s*$/.test(texte.slice(texte.lastIndexOf("\n", m.index) + 1, m.index)); // la valeur de secours des jetons --ressort (sans linear())
     if (!jeton && (y1 < 0 || y1 > 1 || y2 < 0 || y2 > 1)) fautes.push(`${f}:${numero(texte, m.index)} ${m[0]} : courbe à rebond écrite à la main (prendre var(--ressort) ou var(--ressort-doux))`);
   }
+}
+
+// Les arrondis (V2, UN7) : les quatre crans --r1 à --r4, le rond (999px ou 50 %), ou --r-ecran (les coins de l'iPhone).
+for (const f of fichiers(RACINE).filter((f) => f.endsWith(".css") && !f.includes(`${sep}atelier${sep}`))) { // l'atelier : l'outil de Dany, pas l'app
+  const css = sansCommentaires(readFileSync(f, "utf8"));
+  for (const m of css.matchAll(/border(?:-[a-z]+)*-radius\s*:\s*([^;{}]+)/g))
+    for (const v of m[1].replace(/!important/, "").trim().split(/\s+/))
+      if (!/^(0|999px|50%|inherit|var\(--r[1-4]\)|var\(--r-ecran\))$/.test(v)) fautes.push(`${f}:${numero(css, m.index)} arrondi « ${v} » écrit à la main (prendre var(--r1) à var(--r4), 999px ou 50 %)`);
+}
+
+// Le flou du verre (V2, PL7) : 20 px au plus. Au-delà, l'œil ne voit plus de différence et chaque image coûte plus cher.
+for (const f of fichiers(RACINE).filter((f) => f.endsWith(".css") && !f.includes(`${sep}atelier${sep}`))) {
+  const css = sansCommentaires(readFileSync(f, "utf8"));
+  for (const m of css.matchAll(/backdrop-filter\s*:[^;{}]*?blur\((\d+(?:\.\d+)?)px\)/g))
+    if (Number(m[1]) > 20) fautes.push(`${f}:${numero(css, m.index)} flou de ${m[1]} px (20 px au plus)`);
 }
 
 // L'appui : jamais sous 0,95 (jetons --presse*, toute règle :active qui écrit une échelle en chiffres, et whileTap de Motion).

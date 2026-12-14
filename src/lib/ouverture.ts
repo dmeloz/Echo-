@@ -29,12 +29,14 @@ if (typeof location !== "undefined") noterOuverture(location.hash.slice(1));
 // Tant qu'Echo est ouvert, toucher une notification dit où aller : le service worker l'envoie (anciens iPhone), ou l'iPhone
 // change lui-même l'adresse en #module/partie (notifications « déclaratives »). L'adresse redevient #module sans trace,
 // App suit (« hashchange ») et la page déjà affichée est prévenue (« echo-ouvrir »).
+// Aller à « module/partie » depuis l'app elle-même (« d'après : … » sous une réponse d'Echo mène à Réglages → Echo).
+export function allerA(endroit: unknown) {
+  if (typeof endroit !== "string" || !noterOuverture(endroit)) return;
+  dispatchEvent(new Event("hashchange"));
+  dispatchEvent(new Event("echo-ouvrir"));
+}
 export function suivreOuvertures() {
-  const aller = (endroit: unknown) => {
-    if (typeof endroit !== "string" || !noterOuverture(endroit)) return;
-    dispatchEvent(new Event("hashchange"));
-    dispatchEvent(new Event("echo-ouvrir"));
-  };
+  const aller = allerA;
   const recu = (e: MessageEvent) => {
     const d = e.data as { echo?: unknown; ouvrir?: unknown } | null;
     if (d?.echo === "ouvrir") aller(d.ouvrir);

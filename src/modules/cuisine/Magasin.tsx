@@ -1,6 +1,6 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { Plus, X } from "pulsoicon-react";
-import { useRef, useState } from "react";
+import { Plus, RotateCcw, X } from "pulsoicon-react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useEcranAllume, vibrer } from "../../lib/gestes";
 import { cocherArticle, rangerFaits } from "./actions";
@@ -12,6 +12,8 @@ import { cleDe, dansLOrdre, magasinHabituel, magasinsConnus, nettoyerOrdres, nom
 // Le mode « Au magasin » : gros articles, un rayon à la fois, l'écran reste allumé.
 // On dit où l'on est (les magasins des tickets, ou un magasin ajouté à la main) : ce qui s'achète d'habitude ailleurs passe en bas,
 // et les rayons suivent l'ordre de ce magasin. Cet ordre s'apprend seul, sur ce téléphone : c'est l'ordre où l'on coche (V2, CU3).
+const DUREE_PART = 3000;
+
 export function Magasin({ courses, onQuitter }: { courses: Article[]; onQuitter: () => void }) {
   const [choisi, setChoisi] = useState<Rayon | null>(null);
   const habitudes = useLiveQuery(() => db.cuisine_habitudes.toArray(), [], []);
@@ -25,6 +27,16 @@ export function Magasin({ courses, onQuitter }: { courses: Article[]; onQuitter:
   // Les rayons où l'on a coché cette fois, dans l'ordre.
   const passage = useRef<Rayon[]>([]);
   const [nouveau, setNouveau] = useState<string | null>(null);
+  // V2 (CU8) : un article coché reste barré à sa place environ 3 secondes (un deuxième toucher le remet), puis s'en va.
+  // « Récents » garde ce qu'on vient de prendre : un toucher le remet dans la liste.
+  const [partent, setPartent] = useState<ReadonlyMap<string, number>>(new Map());
+  const [recents, setRecents] = useState<string[]>([]);
+  useEffect(() => {
+    if (!partent.size) return;
+    const premier = Math.min(...partent.values());
+    const t = setTimeout(() => setPartent((m) => new Map([...m].filter(([, quand]) => Date.now() - quand < DUREE_PART))), Math.max(0, premier + DUREE_PART - Date.now()) + 20);
+    return () => clearTimeout(t);
+  }, [partent]);
   const remettre = (liste: string[], choix: string) => () => { poserReglage("cuisineMagasinsPlus", liste); poserReglage("cuisineMagasin", choix); };
   const ajouterMagasin = () => {
     const nom = nomMagasin(nouveau ?? "");
@@ -47,8 +59,10 @@ export function Magasin({ courses, onQuitter }: { courses: Article[]; onQuitter:
   const ailleurs = ou ? courses.filter((a) => !a.fait && habituel(a) && habituel(a) !== ou) : [];
   const ici = ailleurs.length ? courses.filter((a) => !ailleurs.includes(a)) : courses;
   const groupes = dansLOrdre(parRayon(ici), ou ? ordres[ou] : undefined);
-  const ouverts = groupes.filter((g) => g.reste > 0);
-  const finis = groupes.filter((g) => g.reste === 0);
+  const visible = (a: Article) => !a.fait || partent.has(a.id);
+  const ouverts = groupes.filter((g) => g.articles.some(visible));
+  const finis = groupes.filter((g) => !g.articles.some(visible));
+  const pris = recents.map((id) => courses.find((a) => a.id === id)).filter((a): a is Article => !!a?.fait && !partent.has(a.id)).slice(0, 6);
   const total = ici.length, reste = ici.filter((a) => !a.fait).length;
   const rayon = ouverts.find((g) => g.rayon === choisi) ?? ouverts[0];
   const suivant = ouverts[(ouverts.indexOf(rayon) + 1) % Math.max(1, ouverts.length)];
@@ -66,10 +80,12 @@ export function Magasin({ courses, onQuitter }: { courses: Article[]; onQuitter:
   const cocher = (a: Article) => {
     vibrer();
     if (!a.fait && !passage.current.includes(a.rayon)) passage.current.push(a.rayon);
+    setPartent((m) => { const n = new Map(m); if (a.fait) n.delete(a.id); else n.set(a.id, Date.now()); return n; });
+    if (!a.fait) setRecents((l) => [a.id, ...l.filter((x) => x !== a.id)].slice(0, 12));
     cocherArticle(a.id);
   };
   const Ligne = ({ a, lieu }: { a: Article; lieu?: string }) => (
-    <button type="button" className={`art-magasin${a.fait ? " fait" : ""}`} role="checkbox" aria-checked={!!a.fait} onClick={() => cocher(a)}>
+    <button type="button" className={`art-magasin${a.fait ? " fait" : ""}${partent.has(a.id) ? " part" : ""}`} role="checkbox" aria-checked={!!a.fait} onClick={() => cocher(a)}>
       <span className={`case${a.fait ? " cochee" : ""}`} aria-hidden="true">{a.fait && <Coche />}</span>
       <span className="art-nom">{a.nom}</span>{(lieu || a.qte) && <span className="qte">{lieu || a.qte}</span>}
     </button>
@@ -106,8 +122,14 @@ export function Magasin({ courses, onQuitter }: { courses: Article[]; onQuitter:
           )}
           <section className="g liste-magasin" aria-label={rayon.nom}>
             <h2>{rayon.nom}</h2>
-            {rayon.articles.map((a) => <Ligne key={a.id} a={a} />)}
+            {rayon.articles.filter(visible).map((a) => <Ligne key={a.id} a={a} />)}
           </section>
+          {pris.length > 0 && (
+            <div className="rayons recents" role="group" aria-label="Pris à l'instant : toucher pour remettre">
+              <span className="lab">Récents</span>
+              {pris.map((a) => <button key={a.id} type="button" className="ray" onClick={() => cocher(a)}><RotateCcw size={14} strokeWidth={2.4} animated={false} aria-hidden="true" />{a.nom}</button>)}
+            </div>
+          )}
           {suivant && suivant !== rayon && (
             <>
               <span className="lab magasin-lab">Ensuite : {suivant.nom}</span>

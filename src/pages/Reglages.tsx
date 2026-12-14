@@ -26,6 +26,7 @@ import { aProposDe, modifierSouvenir, oublier, retenir, type Refus } from "../li
 import { MAX_SOUVENIR, MAX_SOUVENIRS } from "../../supabase/functions/_shared/echo-outils";
 import { INTERRUPTEUR } from "../lib/gestes";
 import { poserVerre, verreOpaque } from "../lib/verre";
+import { finirOuverture, lireOuverture } from "../lib/ouverture";
 
 type Theme = "foyer" | "echo" | "notifications" | "agenda" | "modules" | "app";
 // Un module construit peut avoir sa propre sous-page : sa ligne arrive dans le sommaire, à son nom.
@@ -49,6 +50,13 @@ export function Reglages(props: { taches: Tache[]; noms: Noms; masques: string[]
   const haut = () => document.querySelector(".defile")?.scrollTo(0, 0);
   const ouvrir = (t: Theme | string) => { setTheme(t); haut(); };
   const fermer = () => { setTheme(null); haut(); };
+  // Ouvert depuis ailleurs (« d'après : … » sous une réponse d'Echo, V2 EC9) : « reglages/echo » ouvre la page d'Echo.
+  useEffect(() => {
+    const prendre = () => { const p = lireOuverture("reglages"); if (p && (p in TITRES || avecReglages(props.masques).some((m) => m.id === p))) setTheme(p); finirOuverture("reglages"); };
+    prendre();
+    addEventListener("echo-ouvrir", prendre);
+    return () => removeEventListener("echo-ouvrir", prendre);
+  }, [props.masques]);
   useEffect(() => {
     if (!theme) return;
     const retour = () => { setTheme(null); haut(); };
@@ -453,13 +461,39 @@ export function InterrupteursEcho({ autre: nomAutre }: { autre: string }) {
   </>);
 }
 
-const REFUS_REGLAGES: Record<Refus, string> = { vide: "Écris d'abord ce qu'Echo doit savoir.", deja: "Echo le sait déjà.", pleine: `Echo retient ${MAX_SOUVENIRS} choses au plus : oublie d'abord celles qui ne servent plus.` };
+const REFUS_REGLAGES: Record<Refus, string> = { vide: "Écris d'abord ce qu'Echo doit savoir.", deja: "Echo le sait déjà.", pleine: `Echo retient ${MAX_SOUVENIRS} choses au plus : oublie d'abord celles qui ne servent plus.`,
+  numero: "Echo ne garde jamais un numéro de compte, un IBAN, un numéro AVS, de carte ou de pièce d'identité." };
+
+const lireVise = () => { try { const v = sessionStorage.getItem("echoSouvenir"); sessionStorage.removeItem("echoSouvenir"); return v; } catch { return null; } };
 
 // La mémoire d'Echo, partagée au foyer : ce qu'il sait de vous. Chacun peut en ajouter ou en effacer.
 function MemoireEcho() {
   const souvenirs = useLiveQuery(() => db.echo_memoire.orderBy("quand").reverse().toArray(), [], []);
   const noms = useNoms();
   const { proprio } = useProfil();
+  // V2 (EC9) : la pause (Echo ne reçoit plus sa mémoire, elle reste) est à part de « Tout oublier » (deux touches, avec Annuler).
+  const utilise = useReglage("echoMemoire", true);
+  const [sur, setSur] = useState(false);
+  const toutOublier = async () => {
+    if (!sur) { setSur(true); return; }
+    setSur(false);
+    const avant = await db.echo_memoire.toArray();
+    await db.echo_memoire.bulkDelete(avant.map((s) => s.id)).then(() => toast("Echo a tout oublié.", { duration: 8000, action: { label: "Annuler", onClick: () => { void db.echo_memoire.bulkPut(avant); } } }), () => toast("Pas effacé. Réessaie."));
+  };
+  // Un souvenir cité sous une réponse d'Echo (« d'après : … ») : on arrive dessus, il s'allume un moment.
+  const [vise, setVise] = useState<string | null>(lireVise);
+  useEffect(() => {
+    // Déjà sur cette page quand on touche « d'après : … » : la page ne s'ouvre pas à nouveau, le souvenir s'allume quand même.
+    const prendre = () => { const v = lireVise(); if (v) setVise(v); };
+    addEventListener("echo-ouvrir", prendre);
+    return () => removeEventListener("echo-ouvrir", prendre);
+  }, []);
+  useEffect(() => {
+    if (!vise || !souvenirs.length) return;
+    document.getElementById("souvenir-" + vise)?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    const t = setTimeout(() => setVise(null), 2500);
+    return () => clearTimeout(t);
+  }, [vise, souvenirs.length]);
   const [texte, setTexte] = useState("");
   const [occupe, setOccupe] = useState(false);
   const ajouter = async () => {
@@ -488,11 +522,15 @@ function MemoireEcho() {
       const apres = await db.echo_memoire.get(corrige.id).catch(() => undefined);
       if (avant && apres && apres.texte !== avant.texte) toast("Corrigé.", { duration: 8000, action: { label: "Annuler", onClick: () => { void db.echo_memoire.update(avant.id, { texte: avant.texte }); } } });
     }
-    else toast(r === "vide" ? "Écris ce qu'Echo doit savoir, ou touche « Oublier »." : r === "deja" ? "Echo le sait déjà." : "Pas enregistré. Réessaie.");
+    else toast(r === "vide" ? "Écris ce qu'Echo doit savoir, ou touche « Oublier »." : r === "deja" ? "Echo le sait déjà." : r === "numero" ? REFUS_REGLAGES.numero : "Pas enregistré. Réessaie.");
   };
   return (
     <section className="g reglages">
       <span className="lab">Ce qu'Echo sait de vous</span>
+      <label className="module-ligne">
+        <span><b>Echo utilise sa mémoire</b><small>Éteint, Echo ne lit plus ces souvenirs et n'en retient pas de nouveaux. Rien n'est effacé. Il ne garde jamais un numéro de compte, un IBAN ou un numéro de pièce d'identité.</small></span>
+        <input type="checkbox" role="switch" {...INTERRUPTEUR} className="interrupteur" checked={utilise} onChange={() => poserReglage("echoMemoire", !utilise)} />
+      </label>
       {souvenirs.length > MAX_SOUVENIRS && <p className="aide-champ">Echo ne voit que les {MAX_SOUVENIRS} plus récents : oublie ceux qui ne servent plus.</p>}
       {!souvenirs.length ? <p>Rien pour l'instant. Dis à Echo « retiens que… » : il te propose de le garder. Vous le voyez tous les deux ici.</p> : (
         <ul className="corbeille">
@@ -505,7 +543,7 @@ function MemoireEcho() {
               </form>
             </li>
           ) : (
-            <li key={m.id}>
+            <li key={m.id} id={"souvenir-" + m.id} className={vise === m.id ? "vise" : undefined}>
               <span><b>{m.texte}</b><small>À propos de {aProposDe(m.texte, noms)}, {m.par ? `noté par ${m.par} le ` : "noté le "}{new Date(m.quand).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</small></span>
               <button type="button" className="bouton-texte" onClick={() => setCorrige({ id: m.id, texte: m.texte })}>Modifier</button>
               <button type="button" className="bouton-texte" onClick={() => effacer(m.id)}>Oublier</button>
@@ -516,6 +554,7 @@ function MemoireEcho() {
       <form className="champ" onSubmit={(e) => { e.preventDefault(); ajouter(); }}>
         <input className="saisie" aria-label="Ajouter un souvenir pour Echo" enterKeyHint="done" value={texte} maxLength={MAX_SOUVENIR} disabled={occupe} placeholder="Ajouter : Sarah n'aime pas les champignons" onChange={(e) => setTexte(e.target.value)} />
       </form>
+      {souvenirs.length > 0 && <button type="button" className={`bouton-texte danger${sur ? " sur" : ""}`} onClick={toutOublier} onBlur={() => setSur(false)}>{sur ? "Touche encore pour tout oublier" : "Tout oublier"}</button>}
     </section>
   );
 }

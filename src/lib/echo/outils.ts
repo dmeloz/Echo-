@@ -32,6 +32,8 @@ export interface Action {
   sansDeduits?: true;
   // Fait l'action, et rend de quoi l'annuler.
   faire: () => Promise<() => Promise<unknown>>;
+  // L'outil et ce qu'Echo lui a donné : pour refaire la proposition avec une autre date, heure ou somme (V2, EC4).
+  depuis?: { nom: string; entree: Record<string, unknown> };
 }
 
 export interface Executant {
@@ -221,6 +223,7 @@ export const OUTILS_BASE: Record<string, Executant> = {
   // La mémoire : retenir est une petite chose ; oublier efface, il attend toujours un oui (le journal les note, Annuler les défait).
   retenir: {
     preparer: async (e, ctx) => {
+      if ((await db.reglages.get("echoMemoire"))?.valeur === false) return "Ta mémoire est en pause (Réglages → Echo) : ne retiens rien pour l'instant.";
       const t = texteSouvenir(typeof e.texte === "string" ? e.texte : "");
       const refus = await refusSouvenir(t);
       if (refus) return REFUS_ECHO[refus];
@@ -260,6 +263,7 @@ const REFUS_ECHO: Record<Refus, string> = {
   vide: "Dis en une phrase ce qu'il faut retenir.",
   deja: "C'est déjà dans ta mémoire.",
   pleine: "Ta mémoire est pleine : propose d'abord d'oublier un souvenir dépassé.",
+  numero: "Refusé : tu ne retiens jamais un numéro de compte, un IBAN, un numéro AVS, de carte ou de pièce d'identité. Dis-le simplement à la personne.",
 };
 
 // Le genre final d'une action : celui de la liste, ou plus strict si l'app l'a durci (jamais plus souple).
