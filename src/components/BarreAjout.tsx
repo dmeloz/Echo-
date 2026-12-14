@@ -128,7 +128,7 @@ export function BarreAjout({ noms, proprio, ouverte, ecoute, texte, saisie, onTe
   const v = texte.trim();
   // V2 (AU4) : les morceaux lus que l'on a touchés redeviennent du texte, jusqu'à ce que la barre se vide.
   const [ignorer, setIgnorer] = useState<ReadonlySet<Lecture>>(new Set());
-  useEffect(() => { if (!v) setIgnorer(new Set()); }, [v]);
+  if (!v && ignorer.size) setIgnorer(new Set()); // la barre vidée : on repart de zéro (ajusté pendant le rendu, sans effet)
   const r = v ? comprendre(v, noms, undefined, proprio, ignorer) : null;
   const n = r ? (r.niveau ?? niveauPropose(r)) : 1;
   // Une phrase pour un module (« plus de lait » → les courses) ne devient pas une tâche et ne part pas à l'assistant.
