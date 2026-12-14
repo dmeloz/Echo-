@@ -24,10 +24,13 @@ interface Props { ouverte: boolean; tache: Tache | null; pre: Compris | null; no
 function QuiAFait({ t, noms, proprio }: { t: Tache; noms: Noms; proprio: Personne }) {
   const today = auJour();
   const quand = (jour: string) => (jour === today ? "aujourd'hui" : libelleJour(jour).toLowerCase());
-  const nom = (p: Personne) => (p === proprio ? "toi" : noms[p]);
+  // Sur son propre téléphone : « Tu l'as… » (jamais « par toi »). Une tâche qui revient garde l'auteur de la série,
+  // mais pas de date : la copie est créée en cochant la précédente, sa date ne dit pas quand l'idée est venue.
+  const e = t.evt ? "" : "e";
+  const quandAjout = t.repete ? "" : ` ${quand(iso(new Date(t.cree)))}`;
   const lignes: Array<[Personne, string]> = [];
-  if (t.par) lignes.push([t.par, `Ajouté par ${nom(t.par)}, ${quand(iso(new Date(t.cree)))}`]);
-  if (t.fait && t.faitPar) lignes.push([t.faitPar, `Fait par ${nom(t.faitPar)}, ${quand(t.faitLe ?? today)}`]);
+  if (t.par) lignes.push([t.par, t.par === proprio ? `Tu l'as ajouté${e}${quandAjout}` : `Ajouté${e} par ${noms[t.par]}${quandAjout ? "," + quandAjout : ""}`]);
+  if (t.fait && t.faitPar) lignes.push([t.faitPar, t.faitPar === proprio ? `Tu l'as fait${e} ${quand(t.faitLe ?? today)}` : `Fait${e} par ${noms[t.faitPar]}, ${quand(t.faitLe ?? today)}`]);
   if (!lignes.length) return null;
   return <ul className="qui-a-fait">{lignes.map(([p, texte]) => <li key={texte}><Pastilles qui={p} noms={noms} deco />{texte}</li>)}</ul>;
 }

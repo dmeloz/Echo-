@@ -154,6 +154,9 @@ async function entrer(foyerId: string, place: Personne, userId: string) {
       await db.budget_points.bulkPut(points.map((p) => ({ mois: p.mois, ...(p.elle ? { moi: p.elle } : {}), ...(p.moi ? { elle: p.moi } : {}) })));
       const apayer = await db.budget_apayer.toArray();
       await db.budget_apayer.bulkPut(apayer.map((l) => (l.compte === "moi" || l.compte === "elle" ? { ...l, compte: inv(l.compte) } : l)));
+      // L'équilibre convenu de la Maison (V2, MA6) : la part de « moi », réglée sur ce téléphone, suit la personne.
+      const objectif = (await db.reglages.get("maisonObjectif"))?.valeur;
+      if (typeof objectif === "number") await db.reglages.put({ cle: "maisonObjectif", valeur: 100 - objectif });
     }
     await db.reglages.bulkPut([{ cle: "proprio", valeur: place }, { cle: "foyer", valeur: { id: foyerId, userId } }, { cle: A_PARTAGER, valeur: { memeFoyer } }]);
   });

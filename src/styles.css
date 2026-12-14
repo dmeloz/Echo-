@@ -214,7 +214,7 @@ details.faites[open] summary { margin-bottom: 6px; }
 .tache .heure { flex: none; font-size: calc(13 * var(--px)); font-weight: 700; color: var(--discret); font-variant-numeric: tabular-nums; }
 .tache.n2 .heure { color: var(--accent-texte); }
 .tache .pour { flex: none; display: flex; }
-.tache .pour i { font-style: normal; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: calc(11 * var(--px)); font-weight: 800; color: #fff; background: var(--encre); border: 2px solid #fff; } /* exception : initiale dans une pastille de 24 px, lue par son aria-label */
+.tache .pour i { font-style: normal; width: calc(24 * var(--px)); height: calc(24 * var(--px)); border-radius: 50%; display: grid; place-items: center; font-size: calc(11 * var(--px)); font-weight: 800; color: #fff; background: var(--encre); border: 2px solid #fff; } /* exception : initiale dans une pastille de 24 px, lue par son aria-label */
 .tache .pour.elle i, .tache .pour.nous i + i { background: var(--turquoise-texte); }
 .tache .pour.nous i + i { margin-left: -8px; }
 .tache.n0:not(.fait) .titre { color: var(--discret); }
@@ -652,7 +652,7 @@ details.faites summary { padding: 6px 4px; color: var(--discret); }
 .bloc-p { width: 100%; text-align: left; border: 1px solid rgb(255 255 255 / .8); border-radius: var(--r2); padding: 9px 12px; min-height: 44px; display: flex; flex-direction: column; gap: 1px;
   background: #dbe6ff; color: #163a8c; }
 .bloc-p.elle { background: #cfeee9; color: #085e54; }
-.bloc-p.nous { background: linear-gradient(90deg, #dbe6ff, #cfeee9); color: var(--encre); }
+.bloc-p.nous { background: linear-gradient(90deg, var(--reflet-bleu), var(--turquoise-pale)); color: var(--encre); }
 .bloc-p b { font-size: calc(15 * var(--px)); overflow-wrap: anywhere; }
 .bloc-p small { font-size: var(--t-petit); opacity: .85; }
 .bloc-p.fait b { text-decoration: line-through; opacity: .7; }
@@ -960,7 +960,7 @@ button.case::after { content: ""; position: absolute; inset: -9px; } /* zone de 
 .art-nom { flex: 1; min-width: 0; min-height: 44px; border: 0; background: none; text-align: left; font-size: calc(17 * var(--px)); font-weight: 500; color: var(--encre); overflow: hidden; text-overflow: ellipsis; }
 .art.fait .art-nom { color: var(--discret); text-decoration: line-through; }
 .qte { flex: none; font-size: calc(14 * var(--px)); color: var(--discret); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.av { width: 24px; height: 24px; flex: none; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: calc(13 * var(--px)); font-weight: 700; color: #fff; background: var(--encre); }
+.av { width: calc(24 * var(--px)); height: calc(24 * var(--px)); flex: none; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: calc(13 * var(--px)); font-weight: 700; color: #fff; background: var(--encre); }
 .av.moi { background: var(--encre); }
 .av.elle { background: var(--turquoise-texte); }
 .av.echo { background: var(--bleu-pale); color: var(--bleu); }
@@ -1447,6 +1447,7 @@ button.budget-reste:active { scale: var(--presse); transition-duration: var(--m-
 .budget-partage i { flex: 0 1 0; border-radius: 999px; background: var(--progres); transition: flex-grow var(--m-barre) var(--douce); }
 .budget-partage i.deuxieme { background: repeating-linear-gradient(-45deg, var(--bleu) 0 4px, rgb(255 255 255 / .55) 4px 7px); }
 .budget-partage.comptes i { background: var(--encre); }
+.budget-partage.comptes i.deuxieme { background: repeating-linear-gradient(-45deg, var(--bleu) 0 4px, rgb(255 255 255 / .55) 4px 7px); } /* le compte des factures : rayé, comme sa légende carrée */
 .budget-legende { display: flex; flex-wrap: wrap; gap: var(--e2) var(--e6); font-size: calc(14 * var(--px)); color: var(--discret); }
 .budget-legende span, .budget-legende button { display: inline-flex; align-items: center; gap: var(--e3); }
 /* Les parts du commun se touchent : Épargne mène aux Comptes, Plaisir à son enveloppe. */
@@ -1658,7 +1659,7 @@ label.rond-champ:focus-within { outline: 2px solid var(--accent); outline-offset
 
 /* ===== V2, interface lot 3 : une couleur, un sens ===== */
 /* La pastille d'état (LI1) : un mot, une forme, une couleur douce. Les mêmes quatre partout. */
-.etat { display: inline-flex; align-items: center; gap: var(--e2); flex: none; padding: 3px 9px 3px 7px; border-radius: 999px; font-size: var(--t-petit); font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.etat { display: inline-flex; align-items: center; align-self: flex-start; gap: var(--e2); flex: none; padding: 3px 9px 3px 7px; border-radius: 999px; font-size: var(--t-petit); font-weight: 700; line-height: 1.2; white-space: nowrap; }
 .etat svg { flex: none; }
 .etat.e-va { color: var(--etat-va); background: var(--etat-va-fond); }
 .etat.e-bientot { color: var(--etat-bientot); background: var(--etat-bientot-fond); }
@@ -1666,11 +1667,11 @@ label.rond-champ:focus-within { outline: 2px solid var(--accent); outline-offset
 .etat.e-depasse { color: var(--etat-depasse); background: var(--etat-depasse-fond); }
 /* La pastille D ou S devant « Il te reste » (UN5), à la place de l'ancienne barre de couleur sur le côté. */
 .budget-qui { display: inline-flex; align-items: center; gap: var(--e3); }
-.budget-qui .av { width: 22px; height: 22px; }
+.budget-qui .av { width: calc(22 * var(--px)); height: calc(22 * var(--px)); }
 /* Qui y a pensé, qui l'a fait (V2, LI5) : sous le titre de la feuille, discret, sans chiffre. */
 .qui-a-fait { list-style: none; margin: calc(-1 * var(--e2)) 0 var(--e4); padding: 0; display: flex; flex-direction: column; gap: var(--e2); font-size: var(--t-petit); color: var(--discret); }
 .qui-a-fait li { display: flex; align-items: center; gap: var(--e3); }
-.qui-a-fait .av { width: 20px; height: 20px; }
+.qui-a-fait .av { width: calc(20 * var(--px)); height: calc(20 * var(--px)); }
 /* De qui on regarde l'Agenda (V2, AG7) : quatre mots et la même goutte de verre que les vues, plus discrets. */
 .vues-qui { width: min(calc(4 * 70 * var(--px)), 100%); margin-top: calc(-1 * var(--e3)); }
 .vues-qui button { font-size: calc(14 * var(--px)); }
@@ -1679,8 +1680,8 @@ label.rond-champ:focus-within { outline: 2px solid var(--accent); outline-offset
 .bloc-p { position: relative; }
 .bloc-p .bloc-qui { position: absolute; top: 8px; right: 8px; }
 .bloc-p:has(.bloc-qui) { padding-right: 46px; }
-.bloc-p.nous, .jr-puce.nous { border: 1.5px solid transparent; background: linear-gradient(90deg, #dbe6ff, #cfeee9) padding-box, linear-gradient(90deg, var(--bleu), var(--turquoise-texte)) border-box; }
+.bloc-p.nous, .jr-puce.nous { border: 1.5px solid transparent; background: linear-gradient(90deg, var(--reflet-bleu), var(--turquoise-pale)) padding-box, linear-gradient(90deg, var(--bleu), var(--turquoise-texte)) border-box; }
 .jr-puce { display: inline-flex; align-items: center; gap: 4px; }
-.jr-puce .av { width: 16px; height: 16px; font-size: calc(13 * var(--px)); line-height: 1; }
+.jr-puce .av { width: calc(16 * var(--px)); height: calc(16 * var(--px)); font-size: calc(13 * var(--px)); line-height: 1; }
 .jr-puce .avs .av + .av { margin-inline-start: -5px; box-shadow: 0 0 0 1px #fff; }
 .jr-puce .jr-texte { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

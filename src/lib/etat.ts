@@ -15,7 +15,7 @@ export function etatEcheance(n: number, bientot = 7): Etat {
 
 // Une enveloppe du Budget : ce qui est dépensé sur ce qui est prévu. Bientôt dès les trois quarts, dépassé au-delà.
 export function etatEnveloppe(depense: number, budget: number): Etat {
-  if (budget <= 0) return "va";
+  if (budget <= 0) return depense > 0 ? "depasse" : "va"; // rien de prévu et déjà dépensé : dépassé, comme la barre et la phrase
   if (depense > budget) return "depasse";
   return depense >= budget * 0.75 ? "bientot" : "va";
 }

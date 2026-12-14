@@ -257,7 +257,7 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
       // Un deuxième doigt (ou un toucher ailleurs) pendant le retour : la sous-page reprend sa place.
       if (g?.retour) lacherRetour(false);
       if (e.touches.length > 1 || cibleT.closest?.(".capsule, .tache, .barre-bas, .feuille, .grille-mois, .resume, .resume-fond, .rayons, .gouts, input, textarea") || racine.classList.contains("feuille-ouverte")) { g = null; return; }
-      if ((estOuvert() || rafId) && menu.contains(cibleT)) { g = null; return; }
+      if ((estOuvert() || rafId || grand.matches) && menu.contains(cibleT)) { g = null; return; } // sur grand écran, la barre du menu garde ses gestes
       const t = e.touches[0];
       g = { x0: t.clientX, y0: t.clientY, axe: null, base: 0, traces: [], cible: cibleT };
     }, { passive: true });
