@@ -3,7 +3,8 @@ import { autre, type Noms, type Personne, type Qui, type Tache } from "./types";
 
 // V2, VD2 : proposer plutôt qu'attribuer. Une tâche donnée à l'autre lui arrive comme une question (« tu prends ? »)
 // sur son accueil et dans son résumé, sans notification. `propose` = la place de celui ou celle qui la donne ;
-// le champ s'en va dès que l'autre répond, la change ou la coche. Un rendez-vous ne se propose pas : il est dans l'agenda.
+// le champ s'en va dès que l'autre répond ou la change. Un rendez-vous ne se propose pas : il est dans l'agenda.
+// « Pas moi » la rend : elle redevient la tâche de qui l'avait donnée (`rendue`), qui le lit une fois sur son accueil.
 
 // Ce qu'on écrit dans `propose` quand `proprio` enregistre une tâche. avant : la tâche telle qu'elle était (rien pour une nouvelle).
 export function proposePar(qui: Qui, proprio: Personne, evt?: boolean, avant?: Pick<Tache, "qui" | "propose">): Personne | undefined {
@@ -14,6 +15,10 @@ export function proposePar(qui: Qui, proprio: Personne, evt?: boolean, avant?: P
 
 // Une question attend-elle la réponse de `proprio` ?
 export const enAttente = (t: Tache, proprio: Personne) => !t.fait && !t.evt && !t.ex && t.qui === proprio && t.propose === autre(proprio);
+
+// Tant que la question attend, la tâche reste à la charge de qui l'a donnée (les rappels, côté serveur, suivent la même règle).
+// Ce que l'autre m'a rendu et que je n'ai pas encore vu.
+export const renduesA = (taches: Tache[], proprio: Personne) => taches.filter((t) => !t.fait && !t.ex && t.rendue && t.qui === proprio).sort((a, b) => a.jour.localeCompare(b.jour) || a.cree - b.cree);
 
 // Les questions qui m'attendent, les plus proches d'abord.
 export const propositionsPour = (taches: Tache[], proprio: Personne) =>

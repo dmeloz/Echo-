@@ -11,7 +11,8 @@ import { chf, lireMontant, lireQrFacture, type QrFacture } from "./donnees";
 // et la facture entre dans « À payer ». Echo la rappelle, il ne paie jamais. L'image ne quitte pas le téléphone.
 export function ScanFacture({ onQuitter }: { onQuitter: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
-  const [camera, setCamera] = useState<"attend" | "ok" | "non">("attend");
+  // « non » : la caméra n'a pas démarré (refusée, ou prise ailleurs). « lecteur » : la caméra marche, mais le lecteur de codes n'a pas pu se charger.
+  const [camera, setCamera] = useState<"attend" | "ok" | "non" | "lecteur">("attend");
   const [lue, setLue] = useState<QrFacture | null>(null);
   const [autre, setAutre] = useState(false); // un code QR qui n'est pas une QR-facture
   const [refus, setRefus] = useState("");
@@ -29,7 +30,9 @@ export function ScanFacture({ onQuitter }: { onQuitter: () => void }) {
       try {
         flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
         if (parti) { couper(); return; }
-        const lecteur = await ouvrirLecteur(["qr_code"]);
+        // Le lecteur se charge à part (au premier scan, sans réseau, il peut manquer) : ce n'est pas la caméra qui est en cause.
+        const lecteur = await ouvrirLecteur(["qr_code"]).catch(() => null);
+        if (!lecteur) { couper(); if (!parti) setCamera("lecteur"); return; }
         const v = video.current;
         if (parti || !v) { couper(); return; }
         v.srcObject = flux;
@@ -39,12 +42,13 @@ export function ScanFacture({ onQuitter }: { onQuitter: () => void }) {
         const lire = async () => {
           if (parti) return;
           if (!pause.current && v.readyState >= 2) {
-            let texte = "";
-            try { texte = (await lecteur.detect(v))[0]?.rawValue ?? ""; rates = 0; }
+            // Plusieurs codes peuvent être dans l'image (le QR d'un site à côté du bulletin) : on garde le premier qui est une QR-facture.
+            let textes: string[] = [];
+            try { textes = (await lecteur.detect(v)).map((c) => c.rawValue).filter(Boolean); rates = 0; }
             catch { if (++rates >= 6) { couper(); setCamera("non"); return; } }
-            const f = texte ? lireQrFacture(texte) : null;
+            const f = textes.map(lireQrFacture).find((x) => x) ?? null;
             if (f) { pause.current = true; vibrer(12); setAutre(false); setLue(f); }
-            else if (texte) setAutre(true);
+            else if (textes.length) setAutre(true);
           }
           minuteur = window.setTimeout(lire, 330);
         };
@@ -71,15 +75,16 @@ export function ScanFacture({ onQuitter }: { onQuitter: () => void }) {
     <div className="magasin scanner">
       <div className="magasin-tete">
         <button type="button" className="loupe-ouvrir" aria-label="Fermer le scanner" onClick={onQuitter}><X size={20} strokeWidth={2.2} /></button>
-        <div><b>Scanner une QR-facture</b><span>{camera === "non" ? "Caméra indisponible" : lue ? "Facture lue" : "Vise le code QR du bulletin"}</span></div>
+        <div><b>Scanner une QR-facture</b><span>{camera === "non" ? "Caméra indisponible" : camera === "lecteur" ? "Lecteur indisponible" : lue ? "Facture lue" : "Vise le code QR du bulletin"}</span></div>
       </div>
 
-      <div className={`viseur${camera === "ok" && !lue ? " actif" : ""}`} hidden={camera === "non" || !!lue}>
+      <div className={`viseur${camera === "ok" && !lue ? " actif" : ""}`} hidden={camera === "non" || camera === "lecteur" || !!lue}>
         <video ref={video} playsInline muted aria-label="Caméra" />
         <i aria-hidden="true" />
       </div>
       {camera === "ok" && !lue && autre && <p className="aide-champ" role="status">Ce code QR n'est pas celui d'une QR-facture suisse. Vise le grand code avec la croix au milieu.</p>}
       {camera === "non" && !lue && <p className="aide-champ">La caméra n'a pas pu démarrer. Autorise la caméra pour Echo dans les réglages du téléphone, puis rouvre le scanner.</p>}
+      {camera === "lecteur" && !lue && <p className="aide-champ">Le lecteur de codes n'a pas pu se charger. Vérifie le réseau, puis rouvre le scanner. La facture peut aussi s'ajouter depuis une photo.</p>}
 
       {lue && (
         <form className="g fiche-scan" autoComplete="off" onSubmit={(e) => { e.preventDefault(); void enregistrer(e.currentTarget.elements); }}>

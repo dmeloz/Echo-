@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { enAttente, phraseProposition, proposePar, propositionsPour } from "./proposer";
+import { enAttente, phraseProposition, proposePar, propositionsPour, renduesA } from "./proposer";
 import { construireResume } from "./resume";
 import { nettoyerTache } from "./valider";
 import type { Tache } from "./types";
@@ -56,8 +56,19 @@ describe("une tâche donnée à l'autre arrive comme une question (V2, VD2)", ()
     expect(nettoyerTache({ titre: "x", qui: "elle", propose: "moi" })?.propose).toBe("moi");
     expect(nettoyerTache({ titre: "x", qui: "elle", propose: "elle" })?.propose).toBeUndefined(); // on ne se propose rien à soi
     expect(nettoyerTache({ titre: "x", qui: "nous", propose: "moi" })?.propose).toBeUndefined();
-    expect(nettoyerTache({ titre: "x", qui: "elle", propose: "moi", fait: 3 })?.propose).toBeUndefined();
+    expect(nettoyerTache({ titre: "x", qui: "elle", propose: "moi", fait: 3 })?.propose).toBe("moi"); // elle revient si on décoche
     expect(nettoyerTache({ titre: "x", qui: "elle", propose: "moi", evt: true, heure: "10:00" })?.propose).toBeUndefined();
     expect(nettoyerTache({ titre: "x", qui: "elle", propose: "n'importe" })?.propose).toBeUndefined();
+  });
+
+  it("« Pas moi » : la tâche rendue se lit une fois chez qui l'avait donnée, et nulle part ailleurs", () => {
+    const rendue = t({ qui: "moi", rendue: true });
+    expect(renduesA([rendue, t({ id: "b", qui: "moi" })], "moi").map((x) => x.id)).toEqual(["a"]);
+    expect(renduesA([rendue], "elle")).toEqual([]);
+    expect(enAttente(rendue, "moi")).toBe(false);
+    expect(nettoyerTache({ titre: "x", qui: "moi", rendue: true })?.rendue).toBe(true);
+    expect(nettoyerTache({ titre: "x", qui: "nous", rendue: true })?.rendue).toBeUndefined();
+    expect(nettoyerTache({ titre: "x", qui: "elle", propose: "moi", rendue: true })?.rendue).toBeUndefined(); // une question en cours passe devant
+    expect(nettoyerTache({ titre: "x", qui: "moi", rendue: true, fait: 3 })?.rendue).toBeUndefined();
   });
 });

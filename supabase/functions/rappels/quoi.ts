@@ -29,7 +29,8 @@ export function messagePush(e: Pick<Envoi, "titre" | "texte" | "tag" | "ouvrir">
 // Un repas du soir du foyer (Cuisine → Semaine). propose = une proposition d'Echo pas encore acceptée.
 export interface RepasLu { jour: string; propose?: boolean }
 // Un produit du stock (Cuisine → Stock). avant : le jour avant lequel il faut le manger.
-export interface StockLu { nom: string; avant?: string }
+// lieu, reste, repas : comme dans l'app (un produit de la « maison », presque fini, ou une boîte déjà prévue pour un repas ne se cuisine pas).
+export interface StockLu { nom: string; avant?: string; lieu?: string; reste?: string; repas?: string }
 
 export const FENETRE = 5; // minutes : un rappel part dans les 5 minutes qui suivent son heure (si un passage a été manqué)
 
@@ -87,7 +88,9 @@ export function sansDoublons(taches: TacheLue[], h: HorairesLus = { poses: [] })
 export const JOURS_PERIME = 6;
 export function aMangerBientot(stock: StockLu[], jour: string): string {
   const fin = plusJours(jour, JOURS_PERIME);
-  const bientot = stock.filter((p) => p && typeof p.nom === "string" && p.nom.trim() && typeof p.avant === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.avant) && p.avant >= jour && p.avant <= fin)
+  // Seulement ce qu'Echo reçoit pour proposer les repas (src/modules/cuisine/semaineEcho.ts) : la phrase dit « Echo peut partir de là ».
+  const bientot = stock.filter((p) => p && typeof p.nom === "string" && p.nom.trim() && typeof p.avant === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.avant) && p.avant >= jour && p.avant <= fin
+    && p.lieu !== "maison" && p.reste !== "peu" && !p.repas)
     .sort((x, y) => x.avant!.localeCompare(y.avant!) || x.nom.localeCompare(y.nom));
   if (!bientot.length) return "";
   const quand = (j: string) => (j === jour ? "aujourd'hui" : j === plusJours(jour, 1) ? "demain" : new Date(`${j}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", timeZone: "UTC" }));
@@ -101,7 +104,7 @@ export function aEnvoyer(a: Abonne, tachesLues: TacheLue[], now: Date, papiers: 
   const sonne = (heure: string) => due(heure, ici.minutes);
   const taches = sansDoublons(tachesLues, horaires);
   // Une tâche proposée à l'autre n'est pas encore à lui : pas de notification pour une question. Tant qu'il n'a pas
-  // répondu, les rappels restent chez celui ou celle qui l'a donnée.
+  // répondu, les rappels restent chez celui ou celle qui l'a donnée. « Pas moi » retire le champ : elle sonne de nouveau chez `qui`.
   const tenuePar = (t: TacheLue) => (t.qui !== "nous" && !t.evt && (t.propose === "moi" || t.propose === "elle") && t.propose !== t.qui ? t.propose : t.qui);
   const miennes = taches.filter((t) => !t.fait && (t.qui === "nous" || tenuePar(t) === a.place));
   const envois: Envoi[] = [];

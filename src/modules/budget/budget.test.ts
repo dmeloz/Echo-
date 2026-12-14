@@ -1034,4 +1034,10 @@ describe("les chiffres et la phrase « par jour »", () => {
     expect(resteDuMois(autres, [], M, "2026-11-30")!.budget).toBe(bilan(autres, M).plaisir);
     expect(resteDuMois(FOYER.filter((p) => p.sorte !== "foyer" && p.sorte !== "virement"), [], M, "2026-11-30")).toBeNull();
   });
+  it("« Il reste ce mois » reste là quand un dépassement repris a mangé tout le budget", () => {
+    // Courses : 500 de budget, 700 de dépassement repris du mois d'avant. Le mois commence à -200, et il faut le voir.
+    const repris = FOYER.filter((p) => p.id !== PART_PLAISIR).map((p) => (p.id === "courses" ? { ...p, fins: { [M]: { choix: "report" as const, c: -70_000, quand: 1 } } } : p));
+    expect(enveloppes(repris, [], "2027-01").find((e) => e.cat === "courses")!.budget).toBe(-20_000);
+    expect(resteDuMois(repris, [], "2027-01", "2026-12-28")).toMatchObject({ reste: -20_000, parJour: null });
+  });
 });

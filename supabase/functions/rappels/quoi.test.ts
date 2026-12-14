@@ -39,6 +39,10 @@ describe("rappels : à l'heure d'une tâche", () => {
     // Une fois prise (le champ s'en va), elle sonne chez elle, plus chez lui.
     expect(aEnvoyer({ ...a, place: "elle" }, [t({ heure: "18:00", qui: "elle" })], a18h00)).toHaveLength(1);
     expect(aEnvoyer(a, [t({ heure: "18:00", qui: "elle" })], a18h00)).toHaveLength(0);
+    // « Pas moi » : elle est rendue à qui l'avait donnée (plus de question), et ne sonne que chez lui.
+    const rendue = t({ heure: "18:00", qui: "moi" });
+    expect(aEnvoyer(a, [rendue], a18h00)).toHaveLength(1);
+    expect(aEnvoyer({ ...a, place: "elle" }, [rendue], a18h00)).toHaveLength(0);
   });
 });
 
@@ -97,6 +101,8 @@ describe("rappels : « On prévoit les repas ? »", () => {
     expect(aEnvoyer(b, [], dim17h, [], [], { poses: [] }, stock)[0].texte).toBe("À manger cette semaine : œufs (aujourd'hui), lait (demain), poulet (jeudi) et 1 autre. Echo peut partir de là.");
     expect(aMangerBientot([{ nom: "Crème", avant: "2026-12-05" }], "2026-11-29")).toBe("À manger cette semaine : crème (samedi).");
     expect(aMangerBientot([{ nom: "Crème", avant: "pas un jour" }, { nom: "", avant: "2026-11-30" }], "2026-11-29")).toBe("");
+    // Seulement ce qu'Echo reçoit pour cuisiner : ni les produits de la maison, ni ce qui est presque fini, ni une boîte déjà prévue.
+    expect(aMangerBientot([{ nom: "Lessive", avant: "2026-11-30", lieu: "maison" }, { nom: "Beurre", avant: "2026-11-30", reste: "peu" }, { nom: "Chili", avant: "2026-11-30", repas: "2026-12-01" }, { nom: "Crème", avant: "2026-12-01", lieu: "frigo" }], "2026-11-29")).toBe("À manger cette semaine : crème (mardi).");
     // Rien qui périme : le texte d'avant.
     expect(aEnvoyer(b, [], dim17h, [], [], { poses: [] }, [{ nom: "Riz" }])[0].texte).toBe("Deux minutes pour la semaine qui vient. Echo peut proposer.");
   });

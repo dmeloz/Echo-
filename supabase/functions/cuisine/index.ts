@@ -263,19 +263,21 @@ Mets la recette au propre, en français (traduis si besoin) :
 - etapes : entre 3 et 10 phrases courtes, à l'impératif, en tutoyant, dans l'ordre. Garde les temps et les températures.
 N'invente rien : ni ingrédient, ni étape, ni quantité qui n'est pas dans le contenu.`;
 
-// Le nom mène-t-il à une adresse publique ? Sans réponse du résolveur (pas le droit de demander), c'est l'appel qui tranche.
+// Le nom mène-t-il à une adresse publique ? Si le résolveur ne répond pas, on ne va pas lire : on ne lit que ce qu'on a pu vérifier
+// (la recette se colle alors en texte). Entre cette vérification et l'appel, le nom pourrait changer d'adresse ; l'appel se fait
+// en https, sur le port 443, avec le certificat de ce nom : une machine privée qui n'a pas ce certificat ne répond pas.
 async function hotePublic(hote: string): Promise<boolean> {
-  let vues = 0, sansAvis = false;
+  let vues = 0;
   for (const type of ["A", "AAAA"] as const) {
     try {
       const ips = await Deno.resolveDns(hote, type);
       vues += ips.length;
       if (ips.some(adressePrivee)) return false;
     } catch (e) {
-      if (!(e instanceof Deno.errors.NotFound)) sansAvis = true;
+      if (!(e instanceof Deno.errors.NotFound)) return false; // pas de réponse sûre : refusé
     }
   }
-  return vues > 0 || sansAvis;
+  return vues > 0;
 }
 
 // Aller lire la page : https seulement, chaque redirection vérifiée comme le premier lien, 8 secondes, 1,5 Mo au plus.
@@ -345,7 +347,9 @@ async function recette(d: any, origine: string | null) {
     if (lu?.trouve !== true || !plat || !ingredients.length) return repondre({ erreur: "rien" }, 422, origine);
     if (aDuPorc(plat) || ingredients.some((i) => aDuPorc(i.nom))) return repondre({ erreur: "porc" }, 422, origine);
     const etapes = liste(lu?.etapes, 12).map((e) => court(e, 240)).filter(Boolean);
-    return repondre({ plat, portions: Math.max(0, Math.min(12, Math.round(Number(lu?.portions) || 0))), ingredients, etapes }, 200, origine);
+    // Hors de 1 à 12 (« pour 24 biscuits ») : on ne dit pas de nombre, plutôt qu'un nombre faux au-dessus des quantités.
+    const n = Math.round(Number(lu?.portions) || 0);
+    return repondre({ plat, portions: n >= 1 && n <= 12 ? n : 0, ingredients, etapes }, 200, origine);
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError) return repondre({ erreur: "cle" }, 503, origine);
     if (e instanceof Anthropic.RateLimitError) return repondre({ erreur: "occupe" }, 429, origine);

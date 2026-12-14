@@ -110,7 +110,7 @@ Deno.serve(async (req) => {
     if (e) console.warn("[rappels] stock", e.message);
     for (const x of page ?? []) {
       const d = x.data as StockLu | null;
-      if (d && typeof d.nom === "string") stock.set(x.foyer_id, [...(stock.get(x.foyer_id) ?? []), { nom: d.nom, avant: d.avant }]);
+      if (d && typeof d.nom === "string") stock.set(x.foyer_id, [...(stock.get(x.foyer_id) ?? []), { nom: d.nom, avant: d.avant, lieu: d.lieu, reste: d.reste, repas: d.repas }]);
     }
   }
 

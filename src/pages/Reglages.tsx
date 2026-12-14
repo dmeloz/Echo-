@@ -480,8 +480,14 @@ function MemoireEcho() {
   const [corrige, setCorrige] = useState<{ id: string; texte: string } | null>(null);
   const enregistrer = async () => {
     if (!corrige) return;
+    const avant = souvenirs.find((m) => m.id === corrige.id);
     const r = await modifierSouvenir(corrige.id, corrige.texte).catch(() => null);
-    if (r === "ok") setCorrige(null);
+    if (r === "ok") {
+      setCorrige(null);
+      // Corriger se défait comme oublier : l'ancien texte revient avec « Annuler ».
+      const apres = await db.echo_memoire.get(corrige.id).catch(() => undefined);
+      if (avant && apres && apres.texte !== avant.texte) toast("Corrigé.", { duration: 8000, action: { label: "Annuler", onClick: () => { void db.echo_memoire.update(avant.id, { texte: avant.texte }); } } });
+    }
     else toast(r === "vide" ? "Écris ce qu'Echo doit savoir, ou touche « Oublier »." : r === "deja" ? "Echo le sait déjà." : "Pas enregistré. Réessaie.");
   };
   return (

@@ -173,7 +173,7 @@ async function modifierTache(e: Record<string, unknown>, ctx: ContexteEcho): Pro
       const actuelle = await db.taches.get(t.id);
       if (!actuelle) throw new Error("tâche disparue");
       // Changer de main : donnée à l'autre, elle part comme une question ; reprise ou mise à deux, la question s'en va.
-      const ecrit: Partial<Tache> = maj.qui ? { ...maj, propose: proposePar(maj.qui, ctx.proprio, maj.evt ?? actuelle.evt, actuelle) } : maj;
+      const ecrit: Partial<Tache> = maj.qui ? { ...maj, propose: proposePar(maj.qui, ctx.proprio, maj.evt ?? actuelle.evt, actuelle), rendue: undefined } : maj;
       const avant: Partial<Tache> = Object.fromEntries(Object.keys(ecrit).map((k) => [k, actuelle[k as keyof Tache]]));
       await db.taches.update(t.id, ecrit);
       return () => db.taches.update(t.id, avant);

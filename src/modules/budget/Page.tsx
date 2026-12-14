@@ -1,6 +1,6 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { ChevronLeft, ChevronRight, Plus, QrCode, Users } from "pulsoicon-react";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { db } from "../../data/db";
 import { lirePostes } from "./calendrier";
@@ -676,7 +676,15 @@ export function PageBudget({ noms, proprio, now }: ContexteModule) {
   const [solde, setSolde] = useState<CompteSolde | null>(null);
   const [groupe, setGroupe] = useState<string | null>(null);
   const [scan, setScan] = useState(false);
-  useEffect(() => { document.querySelector(".defile")?.scrollTo(0, 0); }, [partie, chacun, entreNous, point, cloture, decalage, enveloppe, recherche, scan]);
+  const hautAvantScan = useRef(0);
+  const ouvrirScan = () => { hautAvantScan.current = document.querySelector(".defile")?.scrollTop ?? 0; setScan(true); };
+  useEffect(() => { document.querySelector(".defile")?.scrollTo(0, 0); }, [partie, chacun, entreNous, point, cloture, decalage, enveloppe, recherche]);
+  // Le scan s'ouvre en haut ; quand on le quitte, le Budget revient où il était.
+  useLayoutEffect(() => {
+    const page = document.querySelector(".defile");
+    if (scan) page?.scrollTo(0, 0);
+    else if (hautAvantScan.current) { page?.scrollTo(0, hautAvantScan.current); hautAvantScan.current = 0; }
+  }, [scan]);
   // Le geste « retour » de l'app (glisser vers la droite) ferme le détail de chacun.
   useEffect(() => { const retour = () => { setChacun(null); setGroupe(null); setEntreNous(false); setPoint(false); setCloture(null); setEnveloppe(null); setRecherche(false); }; window.addEventListener("echo-retour", retour); return () => window.removeEventListener("echo-retour", retour); }, []);
 
@@ -755,7 +763,7 @@ export function PageBudget({ noms, proprio, now }: ContexteModule) {
       <Fragment key={mois}>
       {partie === "charges" ? <Charges {...vue} today={today} onChacun={setChacun} onNouveau={setNouveau} onGroupe={setGroupe} />
         : partie === "comptes" ? <Comptes {...vue} soldes={soldes} depenses={depenses} apayer={apayer} today={today} onSolde={setSolde} onNouveau={setNouveau} onGroupe={setGroupe} />
-        : <Mois {...vue} depenses={depenses} categories={categories} apayer={apayer} today={today} onChacun={setChacun} onPartie={(p) => poserReglage("budgetPartie", p)} onPoint={() => setPoint(true)} onEnveloppe={setEnveloppe} onDepense={setFeuilleDep} onChercher={() => setRecherche(true)} onScanner={() => setScan(true)} onDebut={setDebut} onCloture={setCloture} />}
+        : <Mois {...vue} depenses={depenses} categories={categories} apayer={apayer} today={today} onChacun={setChacun} onPartie={(p) => poserReglage("budgetPartie", p)} onPoint={() => setPoint(true)} onEnveloppe={setEnveloppe} onDepense={setFeuilleDep} onChercher={() => setRecherche(true)} onScanner={ouvrirScan} onDebut={setDebut} onCloture={setCloture} />}
       </Fragment>
       {feuilles}
     </>

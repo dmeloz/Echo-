@@ -6,7 +6,7 @@ vi.stubGlobal("navigator", {});
 
 import { auJour } from "../lib/dates";
 import type { Tache } from "../lib/types";
-import { DELAI_CORBEILLE, aDemain, ajouter, cocher, decocher, donnerA, modifier, prendre, premierLancement, remettre, rendre, supprimer, viderVieilleCorbeille } from "./actions";
+import { DELAI_CORBEILLE, aDemain, ajouter, cocher, decocher, donnerA, modifier, prendre, premierLancement, remettre, rendre, supprimer, viderVieilleCorbeille, vuRendue } from "./actions";
 import { db } from "./db";
 
 const nouvelle = async (x: Partial<Tache> = {}) => {
@@ -113,11 +113,23 @@ describe("les données (vraie base, en mémoire)", () => {
     const prise = (await db.taches.get("a"))!;
     expect(prise.qui).toBe("elle");
     expect(prise.propose).toBeUndefined();
+    // « Pas moi » : elle redevient la tâche de Dany (plus de question), marquée « rendue » pour qu'il le lise une fois.
     await rendre((await db.taches.get("b"))!, "Dany");
-    expect(await db.taches.get("b")).toMatchObject({ qui: "moi", propose: "elle" });
+    const rendue = (await db.taches.get("b"))!;
+    expect(rendue).toMatchObject({ qui: "moi", rendue: true });
+    expect(rendue.propose).toBeUndefined();
+    await vuRendue(rendue);
+    expect((await db.taches.get("b"))!.rendue).toBeUndefined();
   });
 
-  it("la changer ou la faire, c'est répondre ; la tâche qui revient ne repose pas la question", async () => {
+  it("cochée puis décochée par celui qui l'a donnée, la question revient telle qu'elle était", async () => {
+    const t = await nouvelle({ qui: "elle" });
+    await cocher(t);
+    await decocher(t.id);
+    expect(await db.taches.get(t.id)).toMatchObject({ qui: "elle", propose: "moi", fait: null });
+  });
+
+  it("la changer, c'est répondre ; faite par celui ou celle qui la reçoit, la suivante n'est plus une question", async () => {
     await db.reglages.put({ cle: "proprio", valeur: "elle" });
     const base = { titre: "Poubelles", qui: "elle" as const, propose: "moi" as const, jour: auJour(), heure: "", niveau: null, note: "", fait: null, faitLe: null };
     await db.taches.bulkAdd([{ ...base, id: "a", repete: "", cree: 1 }, { ...base, id: "b", repete: "semaine", cree: 2 }]);
@@ -125,7 +137,7 @@ describe("les données (vraie base, en mémoire)", () => {
     expect((await db.taches.get("a"))!.propose).toBeUndefined();
     await cocher((await db.taches.get("b"))!);
     const toutes = await db.taches.toArray();
-    expect(toutes.filter((x) => x.titre === "Poubelles").map((x) => x.propose)).toEqual([undefined, undefined]);
+    expect(toutes.find((x) => x.titre === "Poubelles" && !x.fait)?.propose).toBeUndefined();
   });
 
   it("celui qui l'a donnée la change sans répondre à la place de l'autre", async () => {

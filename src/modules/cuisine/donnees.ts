@@ -238,8 +238,10 @@ export function additionner(a: string, b: string): string {
       const unite = [u(x), u(y)].filter((k) => k in famille).sort((k, l) => famille[l] - famille[k])[0];
       if (fx && fy && unite) return `${ecrireNombre((n(x) * fx + n(y) * fy) / famille[unite])} ${unite}`;
     }
-    // Une cuillère à soupe et une cuillère à café : tout en cuillères à café (une à soupe en vaut trois).
     const cx = CUILLERES[u(x)], cy = CUILLERES[u(y)];
+    // Deux fois la même cuillère, écrite autrement (« c. à s. » et « cs ») : on reste dans cette cuillère, en abrégé.
+    if (cx && cy && cx === cy) return `${ecrireNombre(n(x) + n(y))} ${cx === 15 ? "c. à s." : "c. à c."}`;
+    // Une cuillère à soupe et une cuillère à café : tout en cuillères à café (une à soupe en vaut trois).
     if (cx && cy) return `${ecrireNombre((n(x) * cx + n(y) * cy) / 5)} c. à c.`;
   }
   return `${a} + ${b}`.slice(0, 20);

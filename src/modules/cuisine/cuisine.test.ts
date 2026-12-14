@@ -191,6 +191,8 @@ describe("la semaine proposée par Echo", () => {
     expect([additionner("1,5 kg", "500 g"), additionner("800 g", "1 kg"), additionner("2 dl", "30 cl"), additionner("1 l", "250 ml")]).toEqual(["2 kg", "1,8 kg", "5 dl", "1,25 l"]);
     // Une cuillère compte face à un vrai volume ; un poids et un volume restent côte à côte ; deux sortes de cuillères se disent en cuillères à café.
     expect([additionner("2 c. à s.", "50 ml"), additionner("200 g", "2 dl"), additionner("1 c. à s.", "1 c. à c.")]).toEqual(["80 ml", "200 g + 2 dl", "4 c. à c."]);
+    // La même cuillère écrite de deux façons reste dans cette cuillère.
+    expect([additionner("1 cuillère à soupe", "2 cuillères à soupe"), additionner("1 c. à s.", "2 cs"), additionner("1 cc", "2 c. à c.")]).toEqual(["3 c. à s.", "3 c. à s.", "3 c. à c."]);
   });
   it("prépare la demande : jours, goûts par prénom, stock, plats gardés et récents", async () => {
     await db.cuisine_gouts.put({ qui: "elle", aime: ["Riz"], evite: "champignons", rechauffe: "oui", maj: 1 });

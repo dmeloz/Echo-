@@ -816,13 +816,13 @@ button.bandeau-travail { border: 0; width: 100%; text-align: left; font: inherit
 
 /* « Sarah a fait… » : une phrase calme sous la phrase du jour. */
 /* La phrase d'un horaire qui change : même ton calme, en encre (ce n'est pas l'autre qui a fait quelque chose). */
-.autre-fait.changement-horaire { color: var(--encre); font-weight: 500; }
+.autre-fait.a-voir { color: var(--encre); font-weight: 500; }
 /* Ce que l'autre propose (V2, VD2) : une question et deux réponses, calme, sans carte. */
 .proposition { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
 .proposition-texte { flex: 1 1 14em; min-height: 44px; border: 0; padding: 4px 0; background: none; text-align: left; font-size: var(--t-petit); font-weight: 600; color: var(--encre); overflow-wrap: anywhere; }
 .proposition-gestes { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 .proposition-gestes small { margin-right: 8px; font-size: var(--t-petit); color: var(--discret); }
-.changement-horaire .bouton-texte { min-height: 0; padding: 0 2px; }
+.a-voir .bouton-texte { min-height: 0; padding: 0 2px; }
 .autre-fait { margin: -6px 0 0; font-size: var(--t-petit); color: var(--turquoise-texte, var(--discret)); font-weight: 600; overflow-wrap: anywhere; }
 
 /* Changer l'ordre à la main : la ligne portée se soulève, un trait bleu montre où elle se posera. */
@@ -915,6 +915,7 @@ button.case::after { content: ""; position: absolute; inset: -9px; } /* zone de 
 .magasin-nouveau { display: flex; align-items: center; gap: var(--e4); }
 .magasin-nouveau .saisie { flex: 1; min-width: 0; }
 .ray-plus { display: inline-flex; align-items: center; gap: 4px; }
+.magasin-retirer { align-self: flex-start; margin-block: calc(-1 * var(--e5)); color: var(--discret); font-weight: 600; font-size: var(--t-petit); }
 .magasin-tete div { display: flex; flex-direction: column; }
 .magasin-tete b { font-size: 18px; }
 .magasin-tete span { font-size: var(--t-petit); color: var(--discret); font-variant-numeric: tabular-nums; }

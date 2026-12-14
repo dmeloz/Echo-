@@ -546,7 +546,8 @@ export function resteDuMois(postes: Poste[], depenses: Depense[], mois: string, 
   const auQuotidien = (cat: string) => { const p = porteur(postes, cat, mois); return !p || (p.rythme !== "an" && !aRemplir(p, mois)); };
   const envs = enveloppes(postes, depenses, mois, categories).filter((e) => auQuotidien(e.cat));
   const budget = envs.reduce((s, e) => s + e.budget, 0), depense = envs.reduce((s, e) => s + e.depense, 0), reste = budget - depense;
-  if (!envs.some((e) => !e.sansBudget && e.budget > 0)) return null;
+  // Un budget est posé, ou un dépassement repris du mois d'avant l'a déjà mangé (budget à zéro ou en dessous) : dans les deux cas, on le dit.
+  if (!envs.some((e) => !e.sansBudget && (e.budget > 0 || e.reste < 0))) return null;
   const parJour = reste > 0 && restants >= 2 ? Math.floor(reste / restants / 100) * 100 : 0;
   const fin = passes >= 5 && passes < total ? budget - Math.round(((depense / passes) * total) / 100) * 100 : null;
   return { reste, budget, depense, parJour: parJour > 0 ? parJour : null, fin, au };

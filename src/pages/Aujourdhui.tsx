@@ -6,8 +6,8 @@ import { auJour, heureFr, minutes } from "../lib/dates";
 import { DUREE_RESPIRE, vibrer } from "../lib/gestes";
 import { niveau } from "../lib/importance";
 import { autre, type Noms, type Personne, type Tache } from "../lib/types";
-import { changerNiveau, cocher, effacerExemples, prendre, ranger, rendre } from "../data/actions";
-import { enAttente, phraseProposition, propositionsPour } from "../lib/proposer";
+import { changerNiveau, cocher, effacerExemples, prendre, ranger, rendre, vuRendue } from "../data/actions";
+import { enAttente, phraseProposition, propositionsPour, renduesA } from "../lib/proposer";
 import { quandFait } from "../lib/messages";
 import { triJour } from "../lib/ordre";
 import { momentDe, phraseDuJour } from "../lib/moment";
@@ -42,6 +42,8 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
   // Ce que l'autre me propose (V2, VD2) : une question en haut de l'accueil, pas encore une ligne de ma journée.
   const propositions = propositionsPour(sansDoubles, proprio);
   const taches = propositions.length ? sansDoubles.filter((t) => !enAttente(t, proprio)) : sansDoubles;
+  // Ce que l'autre m'a rendu (« Pas moi ») : dit une fois, la tâche est de nouveau dans ma journée.
+  const rendues = renduesA(taches, proprio);
   const today = auJour(0, now);
   const demain = auJour(1, now);
   const vusBruts = useReglage<unknown>("horairesChangesVus", []);
@@ -174,7 +176,7 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
       )}
       {/* Un horaire corrigé après coup, dit une fois avec ce qu'il touche (V2, AG2). « Vu » le range pour de bon sur ce téléphone. */}
       {changement && (
-        <p className="autre-fait changement-horaire" key={changement.cle}>{changement.texte} <button type="button" className="bouton-texte" onClick={() => poserReglage("horairesChangesVus", [...vusChangements, changement.cle].slice(-40))}>Vu</button></p>
+        <p className="autre-fait a-voir" key={changement.cle}>{changement.texte} <button type="button" className="bouton-texte" onClick={() => poserReglage("horairesChangesVus", [...vusChangements, changement.cle].slice(-40))}>Vu</button></p>
       )}
       {/* Une tâche donnée par l'autre arrive comme une question (V2, VD2) : on la prend, ou on la rend.
           Une seule à la fois : la suivante vient après la réponse, pour que l'accueil reste calme. */}
@@ -187,6 +189,12 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
             <button type="button" className="bouton-texte" onClick={() => rendre(propositions[0], noms[lautre])}>Pas moi</button>
           </span>
         </section>
+      )}
+      {rendues.length > 0 && (
+        <p className="autre-fait a-voir" key={`rendue-${rendues[0].id}-${rendues.length}`}>
+          {noms[lautre]} te rend « {rendues[0].titre} »{rendues.length > 1 ? ` et ${rendues.length - 1} autre${rendues.length > 2 ? "s" : ""}` : ""}. {rendues.length > 1 ? "Elles sont de nouveau dans ta journée." : "Elle est de nouveau dans ta journée."}{" "}
+          <button type="button" className="bouton-texte" onClick={() => { for (const t of rendues) vuRendue(t); }}>Vu</button>
+        </p>
       )}
       {travail && codeDuJour && <p className={`travail-accueil code-${codeDuJour.toLowerCase()}`}>{travail}{pars ? `, ${pars}` : ""}</p>}
       <LigneDuTemps aHeure={aHeure} travail={codeDuJour} trajets={trajetsDuJour} nowMin={nowMin} onOuvrir={onOuvrir} />

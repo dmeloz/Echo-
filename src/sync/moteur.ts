@@ -317,7 +317,7 @@ const CHAMPS: Record<string, string> = {
   qui: "pour qui", repete: "la répétition", etapes: "les étapes", fait: "la case", nom: "le nom", qte: "la quantité",
 };
 // Les champs qui vont avec un autre (cocher change aussi le jour et l'auteur) : on ne les nomme pas.
-const DISCRETS = new Set(["faitLe", "faitPar", "suite", "ical", "par", "propose"]);
+const DISCRETS = new Set(["faitLe", "faitPar", "suite", "ical", "par", "propose", "rendue"]);
 function liste(mots: string[]) { return mots.length < 2 ? mots.join("") : mots.slice(0, -1).join(", ") + " et " + mots[mots.length - 1]; }
 export function phraseConflit(k: Conflit, prenom: string): string {
   const quoi = k.nom ? `« ${k.nom} »` : "une ligne";

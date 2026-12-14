@@ -16,19 +16,32 @@ export function Magasin({ courses, onQuitter }: { courses: Article[]; onQuitter:
   const [choisi, setChoisi] = useState<Rayon | null>(null);
   const habitudes = useLiveQuery(() => db.cuisine_habitudes.toArray(), [], []);
   const ajoutes = useReglage<unknown>("cuisineMagasinsPlus", []);
-  const magasins = [...new Set([...magasinsConnus(habitudes), ...(Array.isArray(ajoutes) ? ajoutes : []).map((m) => nomMagasin(String(m))).filter(Boolean)])].slice(0, 8);
+  const plus = (Array.isArray(ajoutes) ? ajoutes : []).map((m) => nomMagasin(String(m))).filter(Boolean);
+  const connus = magasinsConnus(habitudes);
+  const magasins = [...new Set([...connus, ...plus])].slice(0, 8);
   const garde = useReglage<string>("cuisineMagasin", "");
   const ou = magasins.includes(garde) ? garde : "";
   const ordres = nettoyerOrdres(useReglage<unknown>("cuisineOrdreRayons", {}));
   // Les rayons où l'on a coché cette fois, dans l'ordre.
   const passage = useRef<Rayon[]>([]);
   const [nouveau, setNouveau] = useState<string | null>(null);
+  const remettre = (liste: string[], choix: string) => () => { poserReglage("cuisineMagasinsPlus", liste); poserReglage("cuisineMagasin", choix); };
   const ajouterMagasin = () => {
     const nom = nomMagasin(nouveau ?? "");
     if (!nom) { toast("Écris le nom du magasin."); return; }
-    if (!magasins.includes(nom)) poserReglage("cuisineMagasinsPlus", [...(Array.isArray(ajoutes) ? ajoutes : []), nom].slice(-6));
+    const neuf = !magasins.includes(nom);
+    if (neuf) poserReglage("cuisineMagasinsPlus", [...plus, nom].slice(-6));
     poserReglage("cuisineMagasin", nom);
     setNouveau(null);
+    if (neuf) toast(`Magasin ajouté : ${nom}.`, { duration: 8000, action: { label: "Annuler", onClick: remettre(plus, ou) } });
+  };
+  // Un magasin ajouté à la main se retire (ceux des tickets viennent des achats, ils restent).
+  const aLaMain = !!ou && plus.includes(ou) && !connus.includes(ou);
+  const retirerMagasin = () => {
+    passage.current = [];
+    poserReglage("cuisineMagasinsPlus", plus.filter((m) => m !== ou));
+    poserReglage("cuisineMagasin", "");
+    toast(`${ou} n'est plus dans tes magasins.`, { duration: 8000, action: { label: "Annuler", onClick: remettre(plus, ou) } });
   };
   const habituel = (a: Article) => magasinHabituel(habitudes.find((h) => h.cle === cleDe(a.nom)));
   const ailleurs = ou ? courses.filter((a) => !a.fait && habituel(a) && habituel(a) !== ou) : [];
@@ -74,6 +87,7 @@ export function Magasin({ courses, onQuitter }: { courses: Article[]; onQuitter:
         {magasins.length > 0 && ["", ...magasins].map((m) => <button key={m} type="button" className="ray" aria-pressed={ou === m} onClick={() => { passage.current = []; poserReglage("cuisineMagasin", m); }}>{m || "Partout"}</button>)}
         {nouveau === null && magasins.length < 8 && <button type="button" className="ray ray-plus" onClick={() => setNouveau("")}><Plus size={15} strokeWidth={2.4} animated={false} />{magasins.length ? "Magasin" : "Dire dans quel magasin"}</button>}
       </div>
+      {aLaMain && nouveau === null && <button type="button" className="bouton-texte magasin-retirer" onClick={retirerMagasin}>Retirer {ou} de mes magasins</button>}
       {nouveau !== null && (
         <form className="champ magasin-nouveau" onSubmit={(e) => { e.preventDefault(); ajouterMagasin(); }}>
           <label className="vh" htmlFor="magasin-nom">Nom du magasin</label>
