@@ -1,0 +1,44 @@
+# Preuves Phase 2 (2026-12-11)
+
+## npm run verifier sur une fixture fautive (/tmp/audit/fixture)
+```
+--- ./a.css
+.x { backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.y { transition: scale 300ms cubic-bezier(.3, 1.6, .5, 1); }
+.z:active { scale: .9; }
+:root { --presse-fort: .92; --ressort: cubic-bezier(.34, 1.45, .5, 1); }
+--- ./modules/budget/b.ts
+import { aPayer } from "../maison/donnees";
+--- ./modules/cuisine/a.ts
+import { chf } from "../budget/donnees";
+--- ./modules/maison/ok.ts
+import { ajouterAPayer } from "../budget/actions";
+
+Règles UI non tenues :
+- /tmp/audit/fixture/a.css:1 backdrop-filter sans -webkit-backdrop-filter avant lui
+- /tmp/audit/fixture/a.css:2 cubic-bezier(.3, 1.6, .5, 1) : courbe à rebond écrite à la main (prendre var(--ressort) ou var(--ressort-doux))
+- /tmp/audit/fixture/a.css:3 appui à l'échelle 0.9 (minimum 0,95)
+- /tmp/audit/fixture/a.css:4 appui à l'échelle 0.92 (minimum 0,95)
+- /tmp/audit/fixture/modules/budget/b.ts:1 le module budget importe le module maison (passer par la base)
+- /tmp/audit/fixture/modules/cuisine/a.ts:1 le module cuisine importe le module budget (passer par la base)
+code de sortie: 1
+```
+
+## npm run verifier sur le vrai code
+```
+Règles UI : tout est bon.
+code de sortie: 0
+```
+
+## genres.regles.test.ts avec genres.ts faussé (budget_depense fusion: true ; journal → taches), puis remis
+```
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/sync/genres.regles.test.ts > les données des modules > chaque table qui part au foyer est préfixée par l'id de son module (ou echo_ pour l'assistant)
+AssertionError: journal → taches: expected false to be true // Object.is equality
+ FAIL  src/sync/genres.regles.test.ts > les données des modules > aucun genre du Budget n'est fusionné champ par champ : un montant daté ou une dépense n'a de sens qu'en entier
+AssertionError: budget_depense: expected true to be false // Object.is equality
+      Tests  2 failed (2)
+```
+```
+      Tests  2 passed (2)
+```

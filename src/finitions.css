@@ -1,0 +1,299 @@
+/* ===== Finitions 2027 =====
+   Les petits détails, tenus à un seul endroit (chargé après styles.css). Vérifié par npm run accessibilite (44 px) et scripts/verifier-ui.mjs.
+   Lot 1 « Sous le doigt » : tout ce qui se touche fait au moins 44 px, un seul bouton retour,
+   rien ne se cache sous la capsule, le bouton qui enregistre reste sous le pouce. */
+
+/* 1. Zones de toucher : 44 px au moins (la forme visible peut rester plus petite, la zone déborde). */
+.vues button { min-height: 44px; }
+.rond-horaires, .rond-petit { width: 44px; height: 44px; }
+.puce { position: relative; min-height: 40px; }
+.puce:not(:has(input))::after { content: ""; position: absolute; inset: -2px 0; }
+.filtre-qui .puce::after { inset: -4px 0; }
+.duo { position: relative; }
+.duo::after { content: ""; position: absolute; inset: -4px; }
+
+/* 1 bis. Passage de mesure sur les écrans remplis (27 nov.) : ce qui restait sous 44 px. */
+.matin-bouton, .budget-mois > button:not(.bouton-texte):not(.budget-mois-titre) { width: 44px; height: 44px; }
+.capsule .bascule { position: relative; }
+.capsule .bascule::after { content: ""; position: absolute; inset: -2px; }
+.puce:has(input) { min-height: 44px; }
+.pilule-entete { position: relative; }
+.pilule-entete::after, .ray::after, .vac-qui button::after, .glisse > .corps::after { content: ""; position: absolute; inset: -2px 0; }
+.ray, .vac-qui button, .glisse > .corps { position: relative; }
+.focus-titre { position: relative; }
+.focus-titre::after { content: ""; position: absolute; inset: -9px 0; }
+.suite summary { padding: 11px 0; }
+.ajout input { min-height: 44px; text-overflow: ellipsis; }
+.echo-fermer { position: relative; }
+.echo-fermer::after { content: ""; position: absolute; inset: -4px; }
+/* Le bouton « Annuler » d'un message : la forme reste petite, la zone prend toute la hauteur du message. */
+.message [data-button] { position: relative; }
+.message [data-button]::after { content: ""; position: absolute; inset: -10px -8px; }
+/* « Plus d'options » ne se coupe plus en deux lignes dans l'aperçu de la barre. */
+.apercu .pied-ap .bouton-texte { flex: none; white-space: nowrap; }
+/* Au magasin : le rayon choisi suit les autres pastilles (bleu pâle, plus de marine plein). */
+.ray[aria-selected="true"], .ray[aria-pressed="true"] { background: var(--bleu-pale); border-color: var(--bleu); color: #1d4ed8; box-shadow: inset 0 0 0 .5px var(--bleu); }
+
+/* 2. Un seul bouton retour dans toute l'app : une pastille de verre, en haut à gauche de la sous-page. */
+.retour, .retour-agenda { position: relative; align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; margin: 0; min-height: 40px; padding: 0 14px 0 8px;
+  border: 1px solid rgb(255 255 255 / .9); border-radius: 999px; background: rgb(255 255 255 / .72); box-shadow: 0 4px 14px var(--ombre);
+  font: 700 calc(14.5 * var(--px))/1 var(--police); color: var(--accent-texte); cursor: pointer; transition: scale var(--ressort-duree) var(--ressort); }
+.retour::after, .retour-agenda::after { content: ""; position: absolute; inset: -4px; }
+.retour:active, .retour-agenda:active { scale: var(--presse-fort); transition-duration: var(--m-presse); }
+
+/* 3. « Cette semaine / La prochaine » : plus de bande grise, la même goutte de verre que les onglets (choix à deux seulement). */
+.vue-choix.petit:not(:has(> :nth-child(3))) { position: relative; grid-template-columns: 1fr 1fr; padding: 0; background: none; }
+.vue-choix.petit:not(:has(> :nth-child(3)))::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 50%; border-radius: 999px;
+  background: linear-gradient(180deg, rgb(255 255 255 / .95), rgb(255 255 255 / .7)); border: 1px solid rgb(255 255 255 / .9);
+  box-shadow: 0 4px 14px var(--ombre), inset 0 1px 0 #fff; transition: translate var(--ressort-duree) var(--ressort); }
+.vue-choix.petit:not(:has(> :nth-child(3))):has(> :last-child[aria-pressed="true"])::before { translate: 100% 0; }
+.vue-choix.petit:not(:has(> :nth-child(3))) button, .vue-choix.petit:not(:has(> :nth-child(3))) button[aria-pressed="true"] { position: relative; min-height: 44px; padding: 0 10px; background: none; box-shadow: none; }
+.vue-choix button:active { transition-duration: var(--m-presse); }
+.vue-choix.petit button:active { scale: var(--presse-fort); }
+
+/* 4. Le givre autour de la capsule : ce qui défile dessous s'efface au lieu de se glisser sous les boutons
+   (l'effet de bord d'iOS 26, ramené au coin du pouce). */
+.halo-capsule { position: fixed; z-index: 3; right: 0; bottom: var(--clavier); width: calc(env(safe-area-inset-right, 0px) + 124px); height: calc(env(safe-area-inset-bottom, 0px) + 230px);
+  pointer-events: none; background: color-mix(in srgb, var(--fond) 55%, transparent); -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px);
+  -webkit-mask-image: radial-gradient(ellipse 100% 100% at 100% 100%, #000 50%, transparent 100%); mask-image: radial-gradient(ellipse 100% 100% at 100% 100%, #000 50%, transparent 100%);
+  transition: opacity .25s; }
+.feuille-ouverte .halo-capsule, .menu-ouvert .halo-capsule, .scene.en-carte ~ .halo-capsule { opacity: 0; transition-duration: .08s; }
+/* « Tes goûts » cache la capsule : sa lueur floue part avec elle. À part : un navigateur sans :has() jetterait toute la liste. */
+:root:has(.gouts) .halo-capsule { opacity: 0; transition-duration: .08s; }
+
+/* 5. Feuille d'une tâche : « Ajouter » et « Enregistrer » restent en bas de la feuille, sans défiler jusqu'au bout. */
+.feuille-defile:has(form > .actions) { padding-bottom: 0; scroll-padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 76px); }
+.feuille form > .actions { position: sticky; bottom: 0; z-index: 2; margin: 0 -18px; padding: 12px 18px max(14px, calc(env(safe-area-inset-bottom, 0px) + 6px));
+  background: linear-gradient(to top, rgb(250 252 253) calc(100% - 12px), rgb(250 252 253 / 0)); }
+
+/* 6. Lecture : rien sous 13 px, et des fins de paragraphe sans mot seul (Safari 26). */
+p { text-wrap: pretty; }
+
+@media (prefers-reduced-motion: reduce) {
+  .vue-choix.petit::before, .retour, .retour-agenda, .halo-capsule { transition: none; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .halo-capsule { -webkit-backdrop-filter: none; backdrop-filter: none; background: color-mix(in srgb, var(--fond) 90%, transparent); }
+  .retour, .retour-agenda { background: #fff; border-color: rgb(18 40 58 / .14); }
+}
+:root[data-verre="opaque"] .halo-capsule { -webkit-backdrop-filter: none; backdrop-filter: none; background: color-mix(in srgb, var(--fond) 90%, transparent); }
+:root[data-verre="opaque"] :is(.retour, .retour-agenda) { background: #fff; border-color: rgb(18 40 58 / .14); }
+
+/* 7. La barre d'écriture et son aperçu : assez opaques pour qu'on ne lise pas la page à travers. */
+.ajout, .apercu { background: rgb(255 255 255 / .93); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .ajout, .apercu { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+:root[data-verre="opaque"] :is(.ajout, .apercu) { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* ===== Lot 2 « Mouvement » : on sent d'où l'on vient et où l'on va. Le sens est donné par src/lib/mouvement.ts. ===== */
+
+/* 8. Le sens d'arrivée. La base (styles.css) : ce qui arrive monte de 10 px. Ici, selon le chemin :
+   une sous-page (elle montre le bouton retour) vient de la droite ; au retour, la page d'avant revient de la gauche ;
+   d'un onglet ou d'un jour à l'autre, la page vient du côté touché. Une seule animation (« apparition »), deux variables. */
+.cadre.arrivee:has(.retour, .retour-agenda) { --dx: 26px; --dy: 0px; }
+html[data-sens] .cadre.arrivee { --dy: 0px; }
+html[data-sens="droite"] .cadre.arrivee, html[data-sens="apres"] .cadre.arrivee { --dx: 26px; }
+html[data-sens="gauche"] .cadre.arrivee, html[data-sens="retour"] .cadre.arrivee, html[data-sens="avant"] .cadre.arrivee { --dx: -26px; }
+/* Mois d'avant, mois d'après (flèches marquées data-va) : seule la grille glisse, les flèches restent sous le doigt. */
+html:is([data-sens="avant"], [data-sens="apres"]) :is(.mois-grille, .grille-mois) { animation: apparition var(--m-apparition) var(--douce) both; }
+.reglage-page { animation: apparition var(--m-onglet) var(--douce) both; }
+/* La barre des onglets ne bouge pas quand on change d'onglet : seule la goutte glisse, même si la barre est redessinée. */
+html[data-sens="droite"] .arrivee > .agenda-barre, html[data-sens="gauche"] .arrivee > .agenda-barre { --dx: 0px; --op: 1; }
+.vues-goutte { animation: goutte-part var(--ressort-duree) var(--ressort); }
+@keyframes goutte-part { from { translate: calc(var(--i-avant, var(--i)) * 100%) 0; } }
+/* Le titre de la page change avec elle, sans sauter. */
+.page-titre { animation: titre-arrive var(--m-apparition) var(--douce) both; }
+@keyframes titre-arrive { from { opacity: 0; translate: 0 6px; } }
+
+/* 9. L'appui : tout ce qui se touche répond sous le doigt, tout de suite. Un bouton se tasse un peu, une ligne de liste s'éclaire.
+   Règle de base sans poids (:where) : un bouton qui a déjà son propre appui le garde. */
+:where(button, [role="button"], a.duo) { transition: scale var(--ressort-duree) var(--ressort); } /* relâché : il revient en ressort */
+:where(button:active, [role="button"]:active, a.duo:active) { transition-duration: var(--m-presse); transition-timing-function: var(--douce); } /* appuyé : tout de suite */
+:where(button:active, [role="button"]:active, a.duo:active):where(:not(:disabled, .ombrage, .corps, .tuile, .jour-rang, .stock-ligne, .sommaire-ligne, .art-nom, .art-magasin, .deja-tete, .res, .jour-repas, .etape-batch, .lt-ajout, .tourner, .focus-titre)) { scale: var(--presse); }
+.lt-libre button:active { scale: none; }
+.puce:active, .case:active, .retirer:active, .ray:active { scale: var(--presse-fort); transition-duration: var(--m-presse); } /* leurs propres transitions passent devant :where */
+/* Ce qui se touche sans être un <button> (lien, pastille, carte) revient lui aussi en ressort. */
+:where(a.ligne-journee, .dossier, .barre-echo.lien, .photo-echo, span.puce, label.puce) { transition: scale var(--ressort-duree) var(--ressort); }
+:where(a.ligne-journee, .dossier, .barre-echo.lien, .photo-echo, span.puce, label.puce):active { transition-duration: var(--m-presse); transition-timing-function: var(--douce); }
+.stock-ligne, .art-nom, .deja-tete, .res { border-radius: var(--r2); transition: background .2s var(--douce), box-shadow .2s var(--douce); }
+.stock-ligne:active, .art-nom:active, .deja-tete:active, .res:active { background: rgb(18 40 58 / .05); box-shadow: 0 0 0 6px rgb(18 40 58 / .05); transition-duration: .05s; }
+
+/* 10. Le haut de la page : ce qui défile s'efface en arrivant sous l'heure, au lieu d'être coupé net (comme autour de la capsule). */
+.scene::before { content: ""; position: absolute; z-index: 2; top: 0; left: 0; right: 0; height: calc(env(safe-area-inset-top, 0px) + 20px); pointer-events: none;
+  background: color-mix(in srgb, var(--fond) 40%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  -webkit-mask-image: linear-gradient(#000 30%, transparent); mask-image: linear-gradient(#000 30%, transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .vues-goutte, .page-titre, .mois-grille, .grille-mois { animation: none !important; }
+  :where(button, [role="button"], a.duo) { transition: none; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .scene::before { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(var(--fond), transparent); -webkit-mask-image: none; mask-image: none; }
+}
+:root[data-verre="opaque"] .scene::before { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(var(--fond), transparent); -webkit-mask-image: none; mask-image: none; }
+
+/* ===== Lot 3 « Vitesse » : rien ne tourne pour rien, le verre là où il sert. ===== */
+
+/* 11. Les lueurs des coulisses ne bougent que quand on les voit (page écartée). Page fermée par-dessus,
+   elles dérivaient sans fin : l'écran recalculait chaque image pour rien, et la batterie s'usait. */
+.coulisses:has(~ .scene:not(.en-carte)) .lueur { animation-play-state: paused; } /* dès que la page s'écarte, même un peu, elles repartent */
+/* Le point d'« Entre nous » pulse trois fois pour se faire voir, puis reste calme (et repulse si le montant change). */
+.budget-nous i { animation-iteration-count: 3; }
+
+/* 12. Le verre là où il sert : sur ce qui flotte (capsule, barre, feuilles, messages, résumé), pas sur les cartes de la page.
+   Sous une carte, il n'y a que le fond lisse : le flou n'y change rien à l'œil (mesuré : moins de 1 % des points, de 8/255 au plus),
+   mais chaque carte floutée coûte un calcul de plus à chaque image du défilement. Les cartes gardent leur blanc translucide et leurs reflets. */
+.defile .g { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* Réglages : « Mettre à jour Echo ». Le point bleu dit qu'une version attend ; pendant la recherche, la ligne ne se grise pas. */
+.sommaire-ligne[aria-busy="true"] { cursor: progress; }
+.pastille-maj { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent); margin-right: 4px; }
+
+/* 11. Clavier physique (iPad avec clavier ou pavé, ordinateur) : les champs « sans bord » montrent où l'on écrit.
+   Sur iPhone (pas de survol possible) rien ne change : le curseur et le clavier suffisent. Règle Vercel « focus visible ». */
+@media (any-hover: hover) {
+  .ajout:focus-within, .loupe:focus-within, .ajout-courses:focus-within, .budget-montant:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+}
+
+/* ===== Lot 4 « Ressorts » (UI UX Pro Max, « Animation ») : un seul langage de mouvement.
+   Deux ressorts (--ressort pour les petites choses, --ressort-doux pour les grandes, calculés par src/lib/ressorts.ts),
+   une sortie plus rapide que l'arrivée (--sortie, --m-sortie), un appui vif relâché en ressort (--presse*). ===== */
+
+/* 13. Les feuilles du bas montent en 500 ms ; elles repartent en 260 ms, en accélérant (elles quittent l'écran). */
+/* Les sélecteurs portent les attributs de Vaul pour passer devant ses propres règles (injectées après nos styles). */
+.feuille[data-vaul-drawer][data-state="closed"], .feuille-fond[data-vaul-overlay][data-state="closed"] { animation-duration: var(--m-sortie); animation-timing-function: var(--sortie); }
+/* Le résumé du matin repart vers son bouton, en haut, plus vite qu'il n'est venu ; on peut toucher la page pendant qu'il s'efface. */
+.resume.part { animation: resume-part var(--m-sortie) var(--sortie) forwards; pointer-events: none; }
+.resume-fond.part { animation: resume-fond-part var(--m-sortie) var(--sortie) forwards; pointer-events: none; }
+@keyframes resume-part { to { opacity: 0; transform: translateY(-8px) scale(.96); } }
+@keyframes resume-fond-part { to { opacity: 0; } }
+
+/* 14. Moins d'animations (réglage de l'iPhone) : ce qui glissait se contente d'un fondu, ce qui bougeait pour rien reste posé. */
+@media (prefers-reduced-motion: reduce) {
+  .feuille[data-vaul-drawer][data-vaul-snap-points][data-vaul-drawer-direction][data-state="open"] { animation-name: fadeIn; }
+  .feuille[data-vaul-drawer][data-vaul-snap-points][data-vaul-drawer-direction][data-state="closed"] { animation-name: fadeOut; }
+  .resume.part, .resume-fond.part { animation: resume-fond-part 1ms forwards; }
+  .bv-corps, .bandeau-maj, .jour-detail { animation: none; }
+  .astuce { animation-name: astuce-calme; }
+  .lumiere, .zone-echo { transition: none; }
+  .tuile, .jour-rang, .budget-reste, .budget-bulle, .gm-jour, .bv-personne, .capsule button, .coche, .case, .ray, .retour, .retour-agenda,
+  :where(a.ligne-journee, .dossier, .barre-echo.lien, .photo-echo, span.puce, label.puce) { transition-property: background, border-color, color, opacity; }
+}
+@keyframes astuce-calme { 0%, 100% { opacity: 0; } 6%, 90% { opacity: 1; } }
+
+/* 15. Un bouton bloqué se voit bloqué : plus pâle, sans ombre ni appui (l'appui l'exclut déjà, règle 9).
+   Avant, « Ajouter » restait du même bleu avec un montant refusé : on touchait et rien ne se passait. */
+.bouton:disabled { opacity: .45; box-shadow: none; cursor: default; }
+.bouton-texte:disabled { color: var(--discret); cursor: default; }
+
+/* 16. La feuille prend le focus à l'ouverture (src/lib/focusFeuille.ts) : c'est un cadre, pas une commande, pas de contour. */
+.feuille:focus-visible { outline: none; }
+
+/* ===== V2, interface lot 2 « Moins de gestes » : l'Agenda ===== */
+/* AG5 : ajouter en une phrase ; ce qui est lu s'écrit en dessous, le bloc pâle se pose dans la vue. */
+.phrase-agenda { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e3); padding: 6px 6px 6px var(--e5); margin-bottom: var(--e5); }
+.phrase-agenda .saisie { flex: 1; min-width: 0; border: 0; background: none; padding: 10px 0; }
+.phrase-lu { flex: 1 1 100%; margin: 0 0 4px; font-size: var(--t-petit); color: var(--discret); }
+.bloc-p.apercu-p, .jr-puce.apercu-p { background: rgb(255 255 255 / .55); color: var(--accent-texte); border: 1.5px dashed color-mix(in srgb, var(--bleu) 55%, transparent); }
+/* AG6 : ce qui se porte au doigt ; le jour visé s'allume ; le fantôme suit le doigt (translate seulement). */
+[data-porte] { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.cible-porte { outline: 2px solid var(--bleu); outline-offset: -2px; background: color-mix(in srgb, var(--bleu-pale) 70%, transparent) !important; }
+.porte-fantome { position: fixed; z-index: 30; left: 0; top: 0; pointer-events: none; }
+.porte-fantome span { display: block; translate: -50% calc(-100% - 18px); max-width: 60vw; padding: 8px 14px; border-radius: 999px; background: var(--bleu); color: #fff; font-weight: 700; font-size: calc(15 * var(--px));
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 12px 28px rgb(20 60 100 / .28); animation: porte-prise var(--m-presse, .12s) var(--douce) both; }
+@keyframes porte-prise { from { scale: .9; opacity: .6; } }
+@media (prefers-reduced-motion: reduce) { .porte-fantome span { animation: none; } }
+.phrase-agenda .rond-champ:disabled { opacity: .4; }
+
+/* ===== V2, interface lot 2 : la Cuisine ===== */
+/* CU10 : la feuille « À acheter » de la semaine, une ligne par ingrédient. */
+.a-acheter { list-style: none; margin: 0; padding: 0; }
+.a-acheter li + li { border-top: 1px solid var(--trait); }
+.a-acheter label { display: flex; align-items: center; gap: var(--e4); min-height: 48px; }
+.a-acheter input { width: 22px; height: 22px; flex: none; accent-color: var(--bleu); }
+.a-acheter label > span { flex: 1; min-width: 0; }
+.a-acheter .qte { color: var(--discret); font-weight: 500; }
+.a-acheter small { flex: none; font-size: var(--t-petit); color: var(--discret); }
+.a-acheter .deja { opacity: .6; }
+/* CU8 : au magasin, l'article coché reste barré à sa place, puis glisse un peu vers le bas en s'effaçant (3 s en tout). */
+.art-magasin.part.fait { animation: art-part 3s linear both; }
+@keyframes art-part { 0%, 88% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 10px; } }
+.recents { align-items: center; margin: var(--e2) 0 var(--e4); }
+.recents .lab { margin-right: var(--e2); }
+.recents .ray { display: inline-flex; align-items: center; gap: 6px; }
+@media (prefers-reduced-motion: reduce) { .art-magasin.part.fait { animation: none; } }
+/* UN4 : les courses en une seule liste ; le nom du rayon est un titre, pas une carte. CU9 : un rayon reçoit un article porté au doigt. */
+.liste-courses { border-radius: var(--r4); padding: 6px 18px 8px; }
+.rayon-groupe { scroll-margin-top: 12px; border-radius: var(--r2); margin: 0 -8px; padding: 0 8px; transition: background var(--m-etat); }
+.rayon-titre { display: flex; align-items: baseline; justify-content: space-between; gap: var(--e4); margin: 0; padding: 14px 0 6px; font-size: calc(17 * var(--px)); font-weight: 700; letter-spacing: -.01em; }
+.rayon-titre span { flex: none; font-size: calc(14 * var(--px)); font-weight: 500; color: var(--discret); font-variant-numeric: tabular-nums; }
+.rayon-groupe + .rayon-groupe { border-top: 1px solid var(--trait); }
+.rayon-groupe .art:first-child { border-top: 0; }
+.puces.centre { justify-content: center; }
+/* UN4 : un jour sans repas est une ligne fine (la zone de toucher garde 44 px). */
+.jour-repas.mince { min-height: 44px; padding-block: 4px; }
+.jour-repas.mince b { font-size: var(--t-petit); font-weight: 500; color: var(--discret); }
+
+/* ===== V2, interface lot 2 : le Budget ===== */
+/* BU9 : le repère « au rythme prévu » sur la barre d'une enveloppe (la part du mois passée, du 25 au 24). */
+.budget-enveloppe .barre { position: relative; overflow: visible; }
+.repere-rythme { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 999px; background: var(--encre); opacity: .45; }
+
+/* ===== V2, interface lot 3 ===== */
+/* PL4 : la bande du haut. Page en haut, rien dessous : pas de bande. Dès que la page descend, une bande givrée plus haute
+   apparaît sous l'heure (l'« effet de bord » d'iOS), en suivant le défilement : rien ne tourne au repos (Safari 26).
+   Sans ce moteur, ou avec « Réduire les animations », la bande fine d'avant reste posée (règle 10). */
+@supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
+  @media (prefers-reduced-motion: no-preference) {
+    .scene { timeline-scope: --page; }
+    .defile { scroll-timeline: --page block; }
+    .scene::before { height: calc(env(safe-area-inset-top, 0px) + 44px); animation: bande-haut linear both; animation-timeline: --page; animation-range: 0 32px; }
+  }
+}
+@keyframes bande-haut { from { opacity: 0; } to { opacity: 1; } }
+
+/* PL5 et IP1 : chaque carte se règle sur sa propre largeur, en « em » pour suivre aussi la taille du texte.
+   Les grilles gardent deux colonnes sur iPhone, en prennent plus sur iPad, et passent sur une seule quand le texte est très grand. */
+/* Les trois rythmes de la Maison : tous sur une ligne, ou tous l'un sous l'autre (jamais deux plus un). */
+.niveau { flex: 1 1 calc((19em - 100%) * 999); min-width: 0; }
+/* Une tâche : à grande taille, l'heure passe sous le titre au lieu d'à côté. */
+.taches > .tache { container-type: inline-size; }
+@container (max-width: 20em) {
+  .tache .glisse { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; }
+  .tache .glisse > .coche { grid-row: 1 / span 2; }
+  .tache .glisse > .corps { grid-column: 2; grid-row: 1; }
+  .tache .glisse > .heure { grid-column: 2; grid-row: 2; justify-self: start; }
+  .tache .glisse > .pour { grid-column: 3; grid-row: 1 / span 2; }
+}
+
+/* IP2 : sur grand écran (iPad en paysage, grande fenêtre), le menu devient une barre fixe à gauche et la page vit à côté, sans bouger.
+   La capsule garde l'étoile Echo ; son bouton de menu n'a plus rien à ouvrir. Le détail d'un élément s'ouvre dans un panneau à droite.
+   La même limite que GRAND_ECRAN (src/lib/largeur.ts). Pas de barre d'onglets en bas. */
+@media (min-width: 900px) {
+  :root { --laterale: calc(272px + env(safe-area-inset-left, 0px)); }
+  .coulisses { right: auto; width: var(--laterale); }
+  .menu { left: 0; right: auto; width: 100%; align-items: stretch; text-align: left;
+    padding: calc(env(safe-area-inset-top, 0px) + 28px) 16px calc(env(safe-area-inset-bottom, 0px) + 24px) max(20px, calc(env(safe-area-inset-left, 0px) + 12px)); }
+  .menu > * { will-change: auto; }
+  .qui { flex-direction: row; }
+  .liste { align-items: stretch; margin: 0 0 auto; padding: 28px 0; }
+  .ligne { flex-direction: row; align-items: center; justify-content: space-between; min-height: 44px; padding: 6px 10px 6px 22px; font-size: calc(22 * var(--px)); transform-origin: 0 50%; }
+  .ligne .pastille { transform: none; }
+  .point { right: auto; left: 4px; }
+  .pied { flex-direction: row; }
+  .lumiere { display: none; }
+  .scene { left: var(--laterale); }
+  .ombrage, .capsule .bascule, .capsule .sep { display: none; }
+  .barre-bas, .bandeau-maj { left: calc(var(--laterale) + 14px); }
+  .cadre { max-width: 720px; }
+
+  .feuille[data-vaul-drawer-direction="right"] { top: 8px; bottom: 8px; left: auto; right: max(8px, env(safe-area-inset-right, 0px)); margin-bottom: 0;
+    width: min(460px, 44vw); max-height: none; border-radius: var(--r4) var(--r-ecran) var(--r-ecran) var(--r4); box-shadow: -10px 0 40px rgb(20 60 100 / .18); }
+  .feuille[data-vaul-drawer-direction="right"] .feuille-defile { flex: 1; min-height: 0; }
+  .feuille[data-vaul-drawer-direction="right"] .poignee { display: none; }
+}
+/* PL5 : quand le titre et les boutons du haut ne tiennent plus sur une ligne (grand texte), les boutons passent dessous au lieu de le couvrir. */
+.entete { flex-wrap: wrap; row-gap: var(--e3); }
+/* Le titre ne descend jamais sous son mot le plus long : c'est ce qui décide du passage à la ligne. La date, elle, peut se replier. */
+.entete > div:first-child { flex: 1 1 0; min-width: min-content; }
