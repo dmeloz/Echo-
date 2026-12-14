@@ -35,7 +35,7 @@ export async function premierLancement() {
   });
 }
 
-export interface Brouillon { titre: string; qui: Qui; jour: string; heure: string; niveau: Niveau | null; repete: Repete; note: string; etapes?: Etape[]; evt?: boolean; fin?: string }
+export interface Brouillon { titre: string; qui: Qui; jour: string; heure: string; niveau: Niveau | null; repete: Repete; note: string; etapes?: Etape[]; evt?: boolean; fin?: string; soir?: boolean }
 
 // Le téléphone de qui ? (« moi » tant que rien n'est choisi.)
 const lireProprio = async () => ((await db.reglages.get("proprio"))?.valeur as Personne | undefined) ?? "moi";

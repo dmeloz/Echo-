@@ -10,6 +10,7 @@ export interface Tache {
   qui: Qui;
   jour: string; // AAAA-MM-JJ
   heure: string; // HH:MM ou ""
+  soir?: boolean; // V2 (AU3) : pour ce soir, sans heure précise (le panier « Ce soir » d'Aujourd'hui et la carte du soir)
   niveau: Niveau | null; // null = proposé par l'app
   repete: Repete;
   note: string;

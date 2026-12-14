@@ -103,4 +103,10 @@ describe("répétitions plus riches", () => {
     expect(prochainJour("2027-01-31", "mois", "2027-01-31")).toBe("2027-02-28");
     expect(prochainJour("2027-01-31", "mois", "2027-02-28")).toBe("2027-03-31");
   });
+  it("« ce soir » : seulement une tâche sans heure (V2, AU3)", () => {
+    expect(nettoyerTache({ titre: "Appeler", soir: true })?.soir).toBe(true);
+    expect(nettoyerTache({ titre: "Appeler", soir: true, heure: "20:00" })?.soir).toBeUndefined();
+    expect(nettoyerTache({ titre: "Resto", soir: true, evt: true })?.soir).toBeUndefined();
+    expect(nettoyerTache({ titre: "Appeler", soir: "oui" })?.soir).toBeUndefined();
+  });
 });

@@ -47,6 +47,8 @@ export function nettoyerTache(x: unknown, today = auJour()): Tache | null {
     ...(o.ex === true ? { ex: true } : {}),
     ...(etapes.length ? { etapes } : {}),
     ...(o.evt === true ? { evt: true } : {}),
+    // « Ce soir » : seulement une tâche sans heure (une heure dit déjà quand).
+    ...(o.soir === true && o.evt !== true && !(typeof o.heure === "string" && HEURE.test(o.heure)) ? { soir: true } : {}),
     ...(o.evt === true && typeof o.fin === "string" && HEURE.test(o.fin) ? { fin: o.fin } : {}),
     ...(ical ? { ical } : {}),
   };

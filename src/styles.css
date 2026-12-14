@@ -264,6 +264,11 @@ details.faites summary { padding: 6px 4px; color: var(--discret); }
 .apercu .ligne-ap b { font-size: 15px; font-weight: 700; width: 100%; overflow-wrap: anywhere; }
 .apercu .tag { background: rgb(18 40 58 / .07); border-radius: 999px; padding: 3px 9px; font-weight: 600; }
 .apercu .tag.imp { background: var(--bleu-pale); color: var(--accent-texte); }
+/* V2 (AU4) : ce qui a été lu dans la phrase est surligné et se touche (le mot redevient du texte). La zone de toucher déborde le mot. */
+.apercu button.tag.lu, .lus .lu { position: relative; border: 0; font: inherit; font-weight: 600; color: var(--accent-texte); background: var(--bleu-pale); cursor: pointer; }
+.apercu button.tag.lu::after, .lus .lu::after { content: ""; position: absolute; inset: -10px -4px; }
+.lus { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: var(--t-petit); color: var(--discret); }
+.lus .lu { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 3px 8px 3px 10px; font-size: var(--t-petit); }
 .apercu .pied-ap { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: var(--t-petit); color: var(--discret); }
 /* Echo réfléchit / propose (assistant) */
 .apercu.echo-pense { flex-direction: row; align-items: center; gap: 10px; font-size: 14px; color: var(--discret); }
@@ -1515,6 +1520,9 @@ label.rond-champ:focus-within { outline: 2px solid var(--accent); outline-offset
 .ps-fermer { width: 44px; height: 44px; margin: -10px -12px -10px 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--discret); }
 .ps-bilan { margin: var(--e2) 0 0; font-size: 17px; font-weight: 600; color: var(--encre); text-wrap: pretty; }
 .ps-actions { display: flex; flex-wrap: wrap; gap: var(--e3); margin-top: var(--e4); }
+/* Le panier « Ce soir » repris dans la carte (V2, AU3). */
+.ps-panier { margin-top: var(--e4); }
+.ps-panier .taches { margin-top: var(--e2); }
 .ps-actions:empty { display: none; }
 .ps-bouton { display: inline-flex; align-items: center; gap: var(--e2); min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--bleu-pale); color: var(--accent-texte); font-weight: 700; font-size: 15px; }
 @media (prefers-reduced-motion: reduce) { .point-soir { animation: none; } }

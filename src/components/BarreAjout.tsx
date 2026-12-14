@@ -2,7 +2,7 @@ import { Camera, Check, Mic, Plus, X } from "pulsoicon-react";
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from "react";
 import { toast } from "sonner";
 import { trembler } from "../lib/gestes";
-import { comprendre, type Compris } from "../lib/comprendre";
+import { comprendre, sansLus, type Compris, type Lecture } from "../lib/comprendre";
 import { heureFr, libelleJour } from "../lib/dates";
 import { NIVEAUX, niveauPropose } from "../lib/importance";
 import { appelerServeur, ErreurEcho } from "../lib/assistant";
@@ -126,7 +126,10 @@ export function BarreAjout({ noms, proprio, ouverte, ecoute, texte, saisie, onTe
   };
   const demande = useRef(0);
   const v = texte.trim();
-  const r = v ? comprendre(v, noms, undefined, proprio) : null;
+  // V2 (AU4) : les morceaux lus que l'on a touchés redeviennent du texte, jusqu'à ce que la barre se vide.
+  const [ignorer, setIgnorer] = useState<ReadonlySet<Lecture>>(new Set());
+  useEffect(() => { if (!v) setIgnorer(new Set()); }, [v]);
+  const r = v ? comprendre(v, noms, undefined, proprio, ignorer) : null;
   const n = r ? (r.niveau ?? niveauPropose(r)) : 1;
   // Une phrase pour un module (« plus de lait » → les courses) ne devient pas une tâche et ne part pas à l'assistant.
   const { actifs } = useModulesActifs();
@@ -379,6 +382,12 @@ export function BarreAjout({ noms, proprio, ouverte, ecoute, texte, saisie, onTe
     }
   };
 
+  // Une étiquette de l'aperçu : un bouton quand ce morceau a été lu dans la phrase, sinon un simple mot.
+  const lu = (q: Lecture, valeur: string, classe = "") => r?.lus?.[q]
+    ? <button key={q} type="button" className={`tag lu${classe}`} aria-label={`« ${r.lus[q]} » lu comme ${valeur}. Le laisser dans le texte`}
+        onPointerDown={(e) => e.preventDefault()} onClick={() => setIgnorer((s) => new Set([...s, q]))}>{valeur}</button>
+    : <span key={q} className={`tag${classe}`}>{valeur}</span>;
+
   return (
     <form id="barre-ecriture" className={`barre-bas${ouverte ? "" : " ferme"}`} inert={!ouverte} autoComplete="off" onSubmit={(e) => {
       e.preventDefault();
@@ -396,7 +405,7 @@ export function BarreAjout({ noms, proprio, ouverte, ecoute, texte, saisie, onTe
         if (tropLong) { trembler(boite.current); toast(`C'est trop long pour Echo (${v.length} signes, ${MAX_PHRASE} au plus) : coupe en deux messages.`, { duration: 6000 }); return; }
         demanderA(); return;
       }
-      enregistrer(() => ajouter({ ...r, note: "" }), texte);
+      enregistrer(() => ajouter({ ...sansLus(r), note: "" }), texte);
     }}>
       {ecran && (
         <div className="echo-ecran g" role="log" aria-label="Discussion avec Echo">
@@ -480,15 +489,16 @@ export function BarreAjout({ noms, proprio, ouverte, ecoute, texte, saisie, onTe
             <>
               <div className="ligne-ap">
                 <b>{r.titre}</b>
-                <span className="tag">{libelleJour(r.jour)}</span>
-                {r.heure && <span className="tag">{heureFr(r.heure)}</span>}
-                <span className="tag">{nomDe(noms, r.qui)}</span>
-                {r.repete && <span className="tag">{REPETES[r.repete]}</span>}
-                <span className={`tag${n === 2 ? " imp" : ""}`}>{NIVEAUX[n]}</span>
+                {/* Ce qui a été lu dans la phrase se touche : le mot redevient du texte (V2, AU4). Le reste est la valeur par défaut. */}
+                {lu("jour", libelleJour(r.jour))}
+                {(r.heure || r.soir) && lu("heure", r.heure ? heureFr(r.heure) : "Ce soir")}
+                {lu("qui", nomDe(noms, r.qui))}
+                {r.repete && (r.lus?.repete ? lu("repete", REPETES[r.repete]) : <span className="tag">{REPETES[r.repete]}</span>)}
+                {lu("niveau", NIVEAUX[n], n === 2 ? " imp" : "")}
               </div>
               <div className="pied-ap">
-                <span>Je comprends le jour, l'heure et pour qui.</span>
-                <button type="button" className="bouton-texte" onPointerDown={(e) => e.preventDefault()} onClick={() => { onPlusOptions(r); setTexte(""); }}>Plus d'options</button>
+                <span>{r.lus ? "Touche un mot lu pour le laisser dans le texte." : "Je comprends le jour, l'heure et pour qui."}</span>
+                <button type="button" className="bouton-texte" onPointerDown={(e) => e.preventDefault()} onClick={() => { onPlusOptions(sansLus(r)); setTexte(""); }}>Plus d'options</button>
               </div>
             </>
           )}
