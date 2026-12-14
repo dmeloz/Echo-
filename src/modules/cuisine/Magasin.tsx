@@ -1,26 +1,39 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { X } from "pulsoicon-react";
-import { useState } from "react";
+import { Plus, X } from "pulsoicon-react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { useEcranAllume, vibrer } from "../../lib/gestes";
 import { cocherArticle, rangerFaits } from "./actions";
 import { Coche } from "./Courses";
 import { db } from "../../data/db";
 import { poserReglage, useReglage } from "../../data/hooks";
-import { cleDe, magasinHabituel, magasinsConnus, parRayon, type Article, type Rayon } from "./donnees";
+import { cleDe, dansLOrdre, magasinHabituel, magasinsConnus, nettoyerOrdres, nomMagasin, ordreAppris, parRayon, type Article, type Rayon } from "./donnees";
 
 // Le mode « Au magasin » : gros articles, un rayon à la fois, l'écran reste allumé.
-// Quand Echo connaît au moins deux magasins (par les tickets), on dit où l'on est : ce qui s'achète d'habitude ailleurs passe en bas.
+// On dit où l'on est (les magasins des tickets, ou un magasin ajouté à la main) : ce qui s'achète d'habitude ailleurs passe en bas,
+// et les rayons suivent l'ordre de ce magasin. Cet ordre s'apprend seul, sur ce téléphone : c'est l'ordre où l'on coche (V2, CU3).
 export function Magasin({ courses, onQuitter }: { courses: Article[]; onQuitter: () => void }) {
   const [choisi, setChoisi] = useState<Rayon | null>(null);
   const habitudes = useLiveQuery(() => db.cuisine_habitudes.toArray(), [], []);
-  const magasins = magasinsConnus(habitudes);
+  const ajoutes = useReglage<unknown>("cuisineMagasinsPlus", []);
+  const magasins = [...new Set([...magasinsConnus(habitudes), ...(Array.isArray(ajoutes) ? ajoutes : []).map((m) => nomMagasin(String(m))).filter(Boolean)])].slice(0, 8);
   const garde = useReglage<string>("cuisineMagasin", "");
-  const ou = magasins.length > 1 && magasins.includes(garde) ? garde : "";
+  const ou = magasins.includes(garde) ? garde : "";
+  const ordres = nettoyerOrdres(useReglage<unknown>("cuisineOrdreRayons", {}));
+  // Les rayons où l'on a coché cette fois, dans l'ordre.
+  const passage = useRef<Rayon[]>([]);
+  const [nouveau, setNouveau] = useState<string | null>(null);
+  const ajouterMagasin = () => {
+    const nom = nomMagasin(nouveau ?? "");
+    if (!nom) { toast("Écris le nom du magasin."); return; }
+    if (!magasins.includes(nom)) poserReglage("cuisineMagasinsPlus", [...(Array.isArray(ajoutes) ? ajoutes : []), nom].slice(-6));
+    poserReglage("cuisineMagasin", nom);
+    setNouveau(null);
+  };
   const habituel = (a: Article) => magasinHabituel(habitudes.find((h) => h.cle === cleDe(a.nom)));
   const ailleurs = ou ? courses.filter((a) => !a.fait && habituel(a) && habituel(a) !== ou) : [];
   const ici = ailleurs.length ? courses.filter((a) => !ailleurs.includes(a)) : courses;
-  const groupes = parRayon(ici);
+  const groupes = dansLOrdre(parRayon(ici), ou ? ordres[ou] : undefined);
   const ouverts = groupes.filter((g) => g.reste > 0);
   const finis = groupes.filter((g) => g.reste === 0);
   const total = ici.length, reste = ici.filter((a) => !a.fait).length;
@@ -30,12 +43,20 @@ export function Magasin({ courses, onQuitter }: { courses: Article[]; onQuitter:
   useEcranAllume();
 
   const finir = async () => {
+    // L'ordre des rayons de ce magasin : retenu dès qu'on en a traversé au moins deux.
+    const appris = ou && new Set(passage.current).size > 1;
+    if (appris) poserReglage("cuisineOrdreRayons", { ...ordres, [ou]: ordreAppris(passage.current, ordres[ou]) });
     const n = await rangerFaits(true);
     onQuitter();
-    toast(n ? "Courses rangées. Echo retient ce que vous achetez." : "Mode magasin fermé");
+    toast(n ? `Courses rangées. Echo retient ce que vous achetez${appris ? `, et l'ordre de tes rayons chez ${ou}` : ""}.` : "Mode magasin fermé");
+  };
+  const cocher = (a: Article) => {
+    vibrer();
+    if (!a.fait && !passage.current.includes(a.rayon)) passage.current.push(a.rayon);
+    cocherArticle(a.id);
   };
   const Ligne = ({ a, lieu }: { a: Article; lieu?: string }) => (
-    <button type="button" className={`art-magasin${a.fait ? " fait" : ""}`} role="checkbox" aria-checked={!!a.fait} onClick={() => { vibrer(); cocherArticle(a.id); }}>
+    <button type="button" className={`art-magasin${a.fait ? " fait" : ""}`} role="checkbox" aria-checked={!!a.fait} onClick={() => cocher(a)}>
       <span className={`case${a.fait ? " cochee" : ""}`} aria-hidden="true">{a.fait && <Coche />}</span>
       <span className="art-nom">{a.nom}</span>{(lieu || a.qte) && <span className="qte">{lieu || a.qte}</span>}
     </button>
@@ -49,10 +70,17 @@ export function Magasin({ courses, onQuitter }: { courses: Article[]; onQuitter:
       </div>
       <div className="magasin-barre" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={total - reste} aria-label="Articles pris"><i style={{ width: `${total ? ((total - reste) / total) * 100 : 0}%` }} /></div>
 
-      {magasins.length > 1 && (
-        <div className="rayons" role="group" aria-label="Dans quel magasin">
-          {["", ...magasins].map((m) => <button key={m} type="button" className="ray" aria-pressed={ou === m} onClick={() => poserReglage("cuisineMagasin", m)}>{m || "Tous"}</button>)}
-        </div>
+      <div className="rayons" role="group" aria-label="On va où ?">
+        {magasins.length > 0 && ["", ...magasins].map((m) => <button key={m} type="button" className="ray" aria-pressed={ou === m} onClick={() => { passage.current = []; poserReglage("cuisineMagasin", m); }}>{m || "Partout"}</button>)}
+        {nouveau === null && magasins.length < 8 && <button type="button" className="ray ray-plus" onClick={() => setNouveau("")}><Plus size={15} strokeWidth={2.4} animated={false} />{magasins.length ? "Magasin" : "Dire dans quel magasin"}</button>}
+      </div>
+      {nouveau !== null && (
+        <form className="champ magasin-nouveau" onSubmit={(e) => { e.preventDefault(); ajouterMagasin(); }}>
+          <label className="vh" htmlFor="magasin-nom">Nom du magasin</label>
+          <input id="magasin-nom" className="saisie" autoFocus maxLength={20} enterKeyHint="done" placeholder="Nom du magasin" value={nouveau} onChange={(e) => setNouveau(e.target.value)} />
+          <button type="submit" className="bouton-texte">Ajouter</button>
+          <button type="button" className="bouton-texte" onClick={() => setNouveau(null)}>Annuler</button>
+        </form>
       )}
 
       {rayon ? (

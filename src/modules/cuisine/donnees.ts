@@ -215,14 +215,32 @@ export function besoins(jours: string[], travail: Travail[]): Besoin[] {
   });
 }
 
-// Deux quantités du même produit : on additionne quand l'unité est la même (« 300 g » + « 200 g »), sinon on les écrit côte à côte.
+// Les unités qui se convertissent entre elles : les poids (en grammes) et les volumes (en millilitres).
+// Les cuillères comptent comme un volume (15 et 5 ml), seulement face à un vrai volume.
+const POIDS: Record<string, number> = { g: 1, gr: 1, kg: 1000 };
+const VOLUMES: Record<string, number> = { ml: 1, cl: 10, dl: 100, l: 1000 };
+const CUILLERES: Record<string, number> = { "c. à s.": 15, "c.à.s.": 15, "c à s": 15, cs: 15, "cuillère à soupe": 15, "cuillères à soupe": 15, "c. à c.": 5, "c.à.c.": 5, "c à c": 5, cc: 5, "cuillère à café": 5, "cuillères à café": 5 };
+const ecrireNombre = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
+// Deux quantités du même produit : on additionne quand l'unité est la même (« 300 g » + « 200 g ») ou de la même famille
+// (« 1,5 kg » + « 500 g » = « 2 kg », « 2 dl » + « 30 cl » = « 5 dl », « 2 c. à s. » + « 50 ml » = « 80 ml ») : la plus grande
+// des deux unités écrites est gardée. Un poids et un volume ne s'additionnent pas : on les écrit côte à côte.
 export function additionner(a: string, b: string): string {
   if (!a || !b) return a || b;
-  const lire = (q: string) => q.match(/^(\d+(?:,\d+)?)\s*(.*)$/);
+  const lire = (q: string) => q.match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/);
   const x = lire(a), y = lire(b);
-  if (x && y && x[2].toLowerCase() === y[2].toLowerCase()) {
-    const somme = Math.round((Number(x[1].replace(",", ".")) + Number(y[1].replace(",", "."))) * 100) / 100;
-    return `${String(somme).replace(".", ",")}${x[2] ? ` ${x[2]}` : ""}`;
+  if (x && y) {
+    const n = (m: RegExpMatchArray) => Number(m[1].replace(",", ".")), u = (m: RegExpMatchArray) => m[2].trim().toLowerCase();
+    if (u(x) === u(y)) return `${ecrireNombre(n(x) + n(y))}${x[2] ? ` ${x[2]}` : ""}`;
+    for (const famille of [POIDS, VOLUMES]) {
+      const avecCuilleres = famille === VOLUMES ? { ...VOLUMES, ...CUILLERES } : famille;
+      const fx = avecCuilleres[u(x)], fy = avecCuilleres[u(y)];
+      // Au moins une vraie unité de la famille.
+      const unite = [u(x), u(y)].filter((k) => k in famille).sort((k, l) => famille[l] - famille[k])[0];
+      if (fx && fy && unite) return `${ecrireNombre((n(x) * fx + n(y) * fy) / famille[unite])} ${unite}`;
+    }
+    // Une cuillère à soupe et une cuillère à café : tout en cuillères à café (une à soupe en vaut trois).
+    const cx = CUILLERES[u(x)], cy = CUILLERES[u(y)];
+    if (cx && cy) return `${ecrireNombre((n(x) * cx + n(y) * cy) / 5)} c. à c.`;
   }
   return `${a} + ${b}`.slice(0, 20);
 }
@@ -240,6 +258,23 @@ export function manquants(repas: Repas[], stock: Produit[]): Achat[] {
     else vus.set(cle, { nom: i.nom.charAt(0).toUpperCase() + i.nom.slice(1), qte: i.qte, jours: [r.jour] });
   }
   return [...vus.values()];
+}
+
+// Les ingrédients de ces repas qu'on a déjà au stock, une fois chacun : ils ne partent pas aux courses, et on le dit (V2, CU2).
+export function dejaAuStock(repas: Repas[], stock: Produit[]): string[] {
+  const auStock = new Set(stock.map((p) => cleDe(p.nom)));
+  const vus = new Map<string, string>();
+  for (const r of repas) for (const i of r.ingredients ?? []) {
+    const cle = cleDe(i.nom);
+    if (cle && auStock.has(cle) && !vus.has(cle)) vus.set(cle, i.nom.toLowerCase());
+  }
+  return [...vus.values()];
+}
+// « Déjà au stock, pas ajouté : riz, oignon et 2 autres. » (vide s'il n'y en a pas)
+export function phraseStock(noms: string[]): string {
+  if (!noms.length) return "";
+  const montres = noms.slice(0, 3), reste = noms.length - montres.length;
+  return ` Déjà au stock, pas ajouté${noms.length > 1 ? "s" : ""} : ${montres.join(", ")}${reste ? ` et ${reste} autre${reste > 1 ? "s" : ""}` : ""}.`;
 }
 
 /* ---------- Regrouper pour l'écran ---------- */
@@ -366,6 +401,32 @@ export function magasinsConnus(habitudes: Habitude[]) {
   return [...total].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([m]) => m);
 }
 
+// L'ordre des rayons dans un magasin (V2, CU3) : appris en faisant les courses, dans l'ordre où l'on coche.
+// passage : les rayons visités cette fois, dans l'ordre ; les autres gardent leur place d'avant.
+export function ordreAppris(passage: Rayon[], avant: Rayon[] = []): Rayon[] {
+  const vus = [...new Set(passage)].filter(estRayon);
+  const base = [...avant.filter(estRayon), ...RAYONS.map((r) => r.id)].filter((r, i, t) => t.indexOf(r) === i);
+  if (vus.length < 2) return base;
+  // Les rayons visités prennent, dans leur nouvel ordre, les places qu'ils occupaient ensemble.
+  const places = base.map((r, i) => (vus.includes(r) ? i : -1)).filter((i) => i >= 0);
+  const ordre = [...base];
+  vus.forEach((r, k) => { ordre[places[k]] = r; });
+  return ordre;
+}
+export function nettoyerOrdres(x: unknown): Record<string, Rayon[]> {
+  return Object.fromEntries(Object.entries(obj(x)).slice(0, 12).flatMap(([m, o]) => {
+    const nom = nomMagasin(m), ordre = (Array.isArray(o) ? o : []).filter(estRayon);
+    return nom && ordre.length ? [[nom, ordreAppris([], ordre)]] : [];
+  }));
+}
+export const dansLOrdre = <T extends { rayon: Rayon }>(groupes: T[], ordre: Rayon[] | undefined): T[] =>
+  (ordre ? [...groupes].sort((a, b) => ordre.indexOf(a.rayon) - ordre.indexOf(b.rayon)) : groupes);
+
+// La liste en texte, rayon par rayon, pour la coller ailleurs (une commande en ligne, un message) : seulement ce qui reste à prendre.
+export function listeEnTexte(courses: Article[]): string {
+  return parRayon(courses.filter((a) => !a.fait)).map((g) => `${g.nom}\n${g.articles.map((a) => `- ${a.nom}${a.qte ? ` (${a.qte})` : ""}`).join("\n")}`).join("\n\n");
+}
+
 /* ---------- Le code-barres ---------- */
 
 // Un code-barres déjà vu : son nom et sa taille, pour ne pas les redemander.
@@ -434,7 +495,18 @@ export function nettoyerBatch(x: unknown): Batch | null {
 /* ---------- Le livre de recettes ---------- */
 
 // Un plat noté après le repas (clé : son nom simplifié). dernier = le jour du dernier avis, precedent = celui d'avant (pour défaire). avis 1 = on a aimé (il entre dans le livre), -1 = Echo ne le repropose plus.
-export interface Recette { cle: string; plat: string; ingredients?: Lu[]; lien?: string; congele?: boolean; avis: 1 | -1; fois: number; dernier: string; precedent?: string; maj: number }
+// etapes, portions : seulement pour une recette importée (un lien, un texte collé, la photo d'une page).
+export interface Recette { cle: string; plat: string; ingredients?: Lu[]; lien?: string; congele?: boolean; etapes?: string[]; portions?: number; avis: 1 | -1; fois: number; dernier: string; precedent?: string; maj: number }
+// Ce qu'Echo a lu d'une recette à importer, avant qu'on l'ajoute au livre.
+export interface RecetteLue { plat: string; portions: number; ingredients: Lu[]; etapes: string[]; lien: string }
+export function nettoyerRecetteLue(x: unknown, lien = ""): RecetteLue | null {
+  const o = obj(x), plat = txt(o.plat, 80).replace(/\s+/g, " ").trim(), p = nb(o.portions);
+  const ingredients = (Array.isArray(o.ingredients) ? o.ingredients : []).slice(0, 20)
+    .map((i) => ({ nom: txt(obj(i).nom, 60).replace(/\s+/g, " ").trim(), qte: txt(obj(i).qte, 20).replace(/\s+/g, " ").trim() })).filter((i) => i.nom);
+  if (!plat || !cleDe(plat) || !ingredients.length) return null;
+  return { plat, portions: p !== null && p >= 1 && p <= 12 ? Math.round(p) : 0, ingredients, etapes: etapesRecette(o.etapes), lien: lienRecette(lien) };
+}
+const etapesRecette = (x: unknown) => (Array.isArray(x) ? x : []).slice(0, 12).map((e) => txt(e, 240).replace(/\s+/g, " ").trim()).filter(Boolean);
 // Un lien de recette : seulement http(s), pour ne jamais ouvrir autre chose qu'une page web.
 export function lienRecette(brut: string): string {
   const s = brut.trim();
@@ -447,5 +519,7 @@ export function nettoyerRecette(x: unknown): Recette | null {
   const ingredients = (Array.isArray(o.ingredients) ? o.ingredients : []).slice(0, 20)
     .map((i) => ({ nom: txt(obj(i).nom, 60).trim(), qte: txt(obj(i).qte, 20).trim() })).filter((i) => i.nom);
   const lien = lienRecette(txt(o.lien, 300));
-  return { cle, plat, ...(ingredients.length ? { ingredients } : {}), ...(lien ? { lien } : {}), ...(o.congele === true ? { congele: true } : {}), avis: o.avis, fois: f !== null && f >= 1 ? Math.round(f) : 1, dernier: JOUR_ISO.test(dernier) ? dernier : "", ...(JOUR_ISO.test(precedent) ? { precedent } : {}), maj: nb(o.maj) ?? 0 };
+  const etapes = etapesRecette(o.etapes), p = nb(o.portions);
+  return { cle, plat, ...(ingredients.length ? { ingredients } : {}), ...(lien ? { lien } : {}), ...(o.congele === true ? { congele: true } : {}),
+    ...(etapes.length ? { etapes } : {}), ...(p !== null && Number.isInteger(p) && p >= 1 && p <= 12 ? { portions: p } : {}), avis: o.avis, fois: f !== null && f >= 1 ? Math.round(f) : 1, dernier: JOUR_ISO.test(dernier) ? dernier : "", ...(JOUR_ISO.test(precedent) ? { precedent } : {}), maj: nb(o.maj) ?? 0 };
 }

@@ -91,8 +91,9 @@ export interface Valeur { des: string; c: number; une?: boolean; quand: number; 
 // fins : pour une enveloppe (ou la part du plaisir), ce qui a été choisi à la fin d'un mois pour son reste (clé : le mois fini).
 // payes : pour une charge du foyer, le jour où elle a été cochée « payée », par mois.
 // debuts : sur la Part du plaisir seulement, le jour où un mois a été démarré à la main (clé : le mois).
+// partage : pour une charge du foyer, la part payée par « moi », en pour cent (50 = moitié-moitié). Absent : selon les salaires (V2, BU1).
 export interface Poste {
-  id: string; nom: string; sorte: Sorte; qui?: Personne; compte?: Compte; rythme: Rythme;
+  id: string; nom: string; sorte: Sorte; qui?: Personne; compte?: Compte; rythme: Rythme; partage?: number;
   groupe?: string; cat?: string; note?: string; echeance?: string; valeurs: Valeur[]; fin?: string; cree: number;
   fins?: Record<string, Fin>; payes?: Record<string, string>; debuts?: Record<string, string>;
 }
@@ -162,13 +163,25 @@ export function bilan(postes: Poste[], mois: string): Bilan {
 }
 
 // Les virements calculés par Echo : le même total qu'aujourd'hui, réparti selon les salaires. null s'il manque un salaire.
+// Une charge qui a sa propre règle (moitié-moitié, 60/40…) est partagée selon elle ; tout le reste suit les salaires (V2, BU1).
 export function proposerVirements(postes: Poste[], mois: string): Deux | null {
   // Un demi 13e salaire ne compte pas : il ne vaut que ce mois-là.
-  const b = bilan(postes.filter((p) => !estTreizieme(p)), mois), salaires = b.revenu.moi + b.revenu.elle;
+  const comptes = postes.filter((p) => !estTreizieme(p));
+  const b = bilan(comptes, mois), salaires = b.revenu.moi + b.revenu.elle;
   if (b.revenu.moi <= 0 || b.revenu.elle <= 0 || b.entree <= 0) return null;
-  const moi = Math.round((b.entree * b.revenu.moi) / salaires / 100) * 100; // au franc près
+  let regle = 0, partMoi = 0; // ce que pèsent les charges à règle, et ce que « moi » en paie
+  for (const p of comptes) {
+    const c = p.sorte === "foyer" && typeof p.partage === "number" ? parMois(p, mois) : null;
+    if (c === null) continue;
+    regle += c;
+    partMoi += (c * p.partage!) / 100;
+  }
+  // Si le total versé ne couvre pas les charges à règle, tout repart selon les salaires (on ne partage pas ce qui n'est pas versé).
+  if (regle > b.entree) { regle = 0; partMoi = 0; }
+  const moi = Math.round((partMoi + ((b.entree - regle) * b.revenu.moi) / salaires) / 100) * 100; // au franc près
   return { moi, elle: b.entree - moi };
 }
+export const aUnPartage = (postes: Poste[], mois: string) => postes.some((p) => p.sorte === "foyer" && typeof p.partage === "number" && valeurDe(p, mois) !== null);
 
 /* ---------- Changer une valeur sans rien casser ---------- */
 
@@ -345,6 +358,21 @@ export function echeancesDu(jour: string, today: string, apayer: APayer[], poste
   return [...factures, ...annuelles];
 }
 
+// Ce qui vient dans les 30 jours en plus des factures à payer (V2, BU2) : les charges à l'année dont la date est notée, et le prochain
+// salaire (le jour où le mois suivant commence). Montrés avec « À payer », dans l'ordre des dates : une seule liste pour voir venir.
+export interface Avenir { cle: string; jour: string; titre: string; c: number; entree?: true }
+export function autresAVenir(postes: Poste[], apayer: APayer[], today: string, jours = 30): Avenir[] {
+  const liste: Avenir[] = [];
+  const factures = new Set(apayer.map((l) => l.id));
+  for (let i = 0; i <= jours; i++) {
+    const jour = plusJours(today, i);
+    for (const e of echeancesDu(jour, today, apayer, postes)) if (!factures.has(e.cle)) liste.push({ cle: `${e.cle}|${jour}`, jour, titre: e.titre, c: e.c });
+  }
+  const suivant = plusMoisB(moisDe(today), 1), arrive = bornes(suivant).du, r = bilan(postes.filter((p) => !estTreizieme(p)), suivant).revenu;
+  if (arrive > today && arrive <= plusJours(today, jours) && r.moi + r.elle > 0) liste.push({ cle: `salaires|${arrive}`, jour: arrive, titre: r.moi > 0 && r.elle > 0 ? "Les salaires" : "Le salaire", c: r.moi + r.elle, entree: true });
+  return liste.sort((a, b) => a.jour.localeCompare(b.jour));
+}
+
 // Le résumé du matin : au plus deux phrases, ce qui tombe le jour raconté, puis ce qui traîne d'avant.
 // avecPapiers false (la Maison est allumée) : les factures venues des Papiers (id « papier:… ») sont déjà dites par la Maison, on ne les redit pas.
 // Le soir (demain), ce qui reste d'avant n'est pas dit « en retard » : il est simplement encore là.
@@ -442,6 +470,20 @@ export interface APayer {
 }
 export const resteAPayer = (lignes: APayer[]) => lignes.filter((l) => !l.paye).sort((a, b) => a.echeance.localeCompare(b.echeance));
 
+// La QR-facture suisse (V2, BU4) : le texte du code QR (« Swiss Payments Code », une valeur par ligne) donne le créancier, le montant
+// et le message. Echo note la facture dans « À payer » et la rappelle : il ne paie jamais, et ne garde pas l'IBAN.
+// null : ce n'est pas une QR-facture. c null : montant libre (à écrire) ou facture en euros.
+export interface QrFacture { creancier: string; c: number | null; monnaie: "CHF" | "EUR"; message: string }
+export function lireQrFacture(texte: string): QrFacture | null {
+  const l = texte.replace(/\r\n?/g, "\n").split("\n").map((x) => x.trim());
+  if (l[0] !== "SPC" || !/^02\d\d$/.test(l[1] ?? "") || l.length < 28 || !/^(CH|LI)[0-9A-Z]{19}$/.test((l[3] ?? "").replace(/\s/g, "").toUpperCase())) return null;
+  const creancier = (l[5] ?? "").replace(/\s+/g, " ").slice(0, 60);
+  const monnaie = l[19] === "EUR" ? "EUR" : l[19] === "CHF" ? "CHF" : null;
+  if (!creancier || !monnaie) return null;
+  const montant = /^\d{1,9}(\.\d{1,2})?$/.test(l[18] ?? "") ? Math.round(Number(l[18]) * 100) : null;
+  return { creancier, c: monnaie === "CHF" && montant !== null && montant > 0 && montant <= MAX ? montant : null, monnaie, message: (l[29] ?? "").replace(/\s+/g, " ").slice(0, 80) };
+}
+
 /* ---------- Le point du mois : ce qui a été dépensé, ce qui reste, ce qui a changé ---------- */
 
 // Tout est recalculé à chaque fois, comme le reste : rien n'est gardé. avant : la même chose le mois d'avant (null : le budget n'existait pas encore).
@@ -492,21 +534,22 @@ export function parJour(e: Enveloppe, restants: number): number | null {
   const c = Math.floor(e.reste / restants / 100) * 100;
   return c > 0 ? c : null;
 }
-// La phrase du haut du mois en cours : « Courses : 16 par jour, Plaisir : 8 par jour, jusqu'au 24 décembre ».
-// Les Courses d'abord, puis le Plaisir, puis les autres enveloppes ; deux au plus. Une enveloppe dépassée le dit.
-export interface ParJour { cat: string; nom: string; c: number | null; reste: number }
-export function parJourDuMois(postes: Poste[], depenses: Depense[], mois: string, today: string, categories: Categorie[] = []): { lignes: ParJour[]; au: string } | null {
+// Un seul chiffre en haut du mois en cours (V2, BU3) : ce qu'il reste à dépenser, toutes les enveloppes du quotidien réunies
+// (ce qui entre, moins les charges fixes, moins l'épargne, moins ce qui est déjà dépensé). Ce qui est dépensé hors budget compte aussi.
+// parJour : au franc en dessous, s'il reste au moins deux jours. fin : ce qu'il restera le dernier jour si le rythme continue
+// (négatif : ce qu'il manquera) ; null avant le 5e jour. null : mois pas en cours, ou aucun budget du quotidien encore posé.
+export interface ResteDuMois { reste: number; budget: number; depense: number; parJour: number | null; fin: number | null; au: string }
+export function resteDuMois(postes: Poste[], depenses: Depense[], mois: string, today: string, categories: Categorie[] = []): ResteDuMois | null {
   const { du, au } = bornes(mois);
   if (today < du || today > au) return null;
-  const { restants } = avancee(mois, today);
-  const ordre = (cat: string) => (cat === "courses" ? 0 : cat === "plaisir" ? 1 : 2);
-  // Une enveloppe passée sous zéro par un dépassement reporté reste là : c'est quand elle va mal qu'on doit la voir.
-  // Pas les enveloppes à l'année (Vacances : ce n'est pas un budget de tous les jours) ni celles encore à remplir.
+  const { passes, total, restants } = avancee(mois, today);
   const auQuotidien = (cat: string) => { const p = porteur(postes, cat, mois); return !p || (p.rythme !== "an" && !aRemplir(p, mois)); };
-  const lignes = enveloppes(postes, depenses, mois, categories).filter((e) => !e.sansBudget && (e.budget > 0 || e.reste < 0) && auQuotidien(e.cat))
-    .sort((a, b) => ordre(a.cat) - ordre(b.cat) || b.budget - a.budget).slice(0, 2)
-    .map((e) => ({ cat: e.cat, nom: e.nom, c: parJour(e, restants), reste: e.reste }));
-  return lignes.length ? { lignes, au } : null;
+  const envs = enveloppes(postes, depenses, mois, categories).filter((e) => auQuotidien(e.cat));
+  const budget = envs.reduce((s, e) => s + e.budget, 0), depense = envs.reduce((s, e) => s + e.depense, 0), reste = budget - depense;
+  if (!envs.some((e) => !e.sansBudget && e.budget > 0)) return null;
+  const parJour = reste > 0 && restants >= 2 ? Math.floor(reste / restants / 100) * 100 : 0;
+  const fin = passes >= 5 && passes < total ? budget - Math.round(((depense / passes) * total) / 100) * 100 : null;
+  return { reste, budget, depense, parJour: parJour > 0 ? parJour : null, fin, au };
 }
 
 /* ---------- La clôture d'une année ---------- */
@@ -707,6 +750,7 @@ export function nettoyerPoste(x: unknown): Poste | null {
     id, nom, sorte, ...(qui && sorte !== "foyer" && sorte !== "part" ? { qui } : {}), ...(sorte === "foyer" ? { compte: o.compte === "facture" ? "facture" : "commun" } : {}),
     rythme: o.rythme === "an" ? "an" : "mois", ...(txt(o.groupe, 40).trim() ? { groupe: txt(o.groupe, 40).trim() } : {}), ...(txt(o.cat, 40) ? { cat: txt(o.cat, 40) } : {}),
     ...(txt(o.note, 200) ? { note: txt(o.note, 200) } : {}), ...(/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(echeance) ? { echeance } : {}),
+    ...(sorte === "foyer" && Number.isInteger(o.partage) && (o.partage as number) >= 0 && (o.partage as number) <= 100 ? { partage: o.partage as number } : {}),
     valeurs, ...(MOIS_ISO.test(fin) ? { fin } : {}), cree: nb(o.cree) ?? Date.now(),
     ...nettoyerFins(o.fins), ...nettoyerPayes(o.payes), ...(id === PART_PLAISIR ? nettoyerDebuts(o.debuts) : {}),
   };

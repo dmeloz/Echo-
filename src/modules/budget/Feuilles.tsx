@@ -7,7 +7,7 @@ import { vibrer } from "../../lib/gestes";
 import type { Noms, Personne } from "../../lib/types";
 import { ajouterCategorie, ajouterDepense, ajouterTreizieme, demarrerMois, renommerCategorie, retirerCategorie, ajouterPoste, modifierDepense, retirerDepense, arreterPoste, changerPoste, changerValeur, noterSolde, recalculerVirements, retirerDerniereValeur } from "./actions";
 import {
-  AVANCE_MAX, CATS_BASE, DEBUT, JOURS_MIN, RETARD_MAX, chf, debutAccepte, debutDuMois, periode, ecrire, effets, estTicket, jourLong, historique, lireMontant, nomMois, plusMoisB, proposerVirements, toutesCategories, valeurDe,
+  AVANCE_MAX, CATS_BASE, DEBUT, JOURS_MIN, RETARD_MAX, aUnPartage, chf, debutAccepte, debutDuMois, periode, ecrire, effets, estTicket, jourLong, historique, lireMontant, nomMois, plusMoisB, proposerVirements, toutesCategories, valeurDe,
   type Categorie, type ChoixTreizieme, type Compte, type Frequente, type CompteSolde, type Depense, type Effet, type Payeur, type Poste, type Rythme, type Sorte,
 } from "./donnees";
 
@@ -123,7 +123,7 @@ export function FeuilleChanger({ poste, postes, mois, noms, proprio, onFermer }:
 
       {calcule && poste.qui && calcule[poste.qui] !== actuel && (
         <div className="champ"><span className="lab">Le calcul d'Echo</span>
-          <p className="aide-champ">Selon vos deux salaires, ce serait {chf(calcule[poste.qui])} pour {poste.qui === proprio ? "toi" : noms[poste.qui]} et {chf(calcule[poste.qui === "moi" ? "elle" : "moi"])} pour {poste.qui === proprio ? noms[proprio === "moi" ? "elle" : "moi"] : "toi"}. Le total versé au commun reste le même.</p>
+          <p className="aide-champ">{aUnPartage(postes, mois) ? "Selon vos deux salaires, et le partage choisi pour chaque charge" : "Selon vos deux salaires"}, ce serait {chf(calcule[poste.qui])} pour {poste.qui === proprio ? "toi" : noms[poste.qui]} et {chf(calcule[poste.qui === "moi" ? "elle" : "moi"])} pour {poste.qui === proprio ? noms[proprio === "moi" ? "elle" : "moi"] : "toi"}. Le total versé au commun reste le même.</p>
           <button type="button" className="bouton-texte gauche" onClick={async () => { await recalculerVirements(mois, proprio); onFermer(); }}>Prendre ce calcul pour vous deux</button>
         </div>
       )}
@@ -136,6 +136,7 @@ export function FeuilleChanger({ poste, postes, mois, noms, proprio, onFermer }:
           </div>
         </div>
       )}
+      {poste.sorte === "foyer" && <Partage poste={poste} noms={noms} />}
       {poste.rythme === "an" && (
         <div className="champ"><label htmlFor="b-echeance">La facture tombe le</label>
           <input id="b-echeance" className="saisie" type="date" value={poste.echeance ? `${mois.slice(0, 4)}-${poste.echeance}` : ""} onChange={(e) => changerPoste(poste.id, { echeance: e.target.value ? e.target.value.slice(5) : undefined })} />
@@ -167,6 +168,31 @@ export function FeuilleChanger({ poste, postes, mois, noms, proprio, onFermer }:
 // cat : une enveloppe (une catégorie de dépenses qui reçoit un budget) ; nom : le nom proposé.
 // une : une entrée de ce mois seulement (13e salaire, extra), qui s'arrête le mois suivant.
 export interface Nouveau { sorte: Sorte; qui?: Personne; groupe?: string; cat?: string; nom?: string; une?: boolean }
+// Comment une charge du foyer se partage entre vous deux (V2, BU1) : selon les salaires (rien à régler), moitié-moitié, ou une part choisie.
+// Ça ne déplace pas d'argent : ça sert au calcul des virements (« Prendre ce calcul pour vous deux », sur la ligne d'un virement).
+function Partage({ poste, noms }: { poste: Poste; noms: Noms }) {
+  const p = poste.partage;
+  const [libre, setLibre] = useState(typeof p === "number" && p !== 50);
+  const poser = (v: number | undefined) => { vibrer(4); void changerPoste(poste.id, { partage: v }); };
+  return (
+    <div className="champ"><span className="lab">Partagée entre vous</span>
+      <div className="puces" role="group" aria-label="Comment cette charge se partage">
+        <button type="button" className="puce" aria-pressed={p === undefined && !libre} onClick={() => { setLibre(false); poser(undefined); }}>Selon les salaires</button>
+        <button type="button" className="puce" aria-pressed={p === 50 && !libre} onClick={() => { setLibre(false); poser(50); }}>Moitié-moitié</button>
+        <button type="button" className="puce" aria-pressed={libre} onClick={() => { setLibre(true); if (p === undefined) poser(60); }}>Autrement</button>
+      </div>
+      {libre && (
+        <>
+          <label className="vh" htmlFor="b-partage">La part de {noms.moi}, en pour cent</label>
+          <input id="b-partage" type="range" min={0} max={100} step={5} value={p ?? 60} onChange={(e) => void changerPoste(poste.id, { partage: Number(e.target.value) })} />
+          <p className="aide-champ">{noms.moi} {p ?? 60} %, {noms.elle} {100 - (p ?? 60)} %.</p>
+        </>
+      )}
+      <p className="aide-champ">Sert au calcul de vos virements au compte commun. Rien ne bouge tant que tu ne prends pas le calcul.</p>
+    </div>
+  );
+}
+
 export function FeuillePoste({ nouveau, mois, proprio, onFermer }: { nouveau: Nouveau; mois: string; proprio: Personne; onFermer: () => void }) {
   const [nom, setNom] = useState(nouveau.nom ?? "");
   const [texte, setTexte] = useState("");

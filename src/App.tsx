@@ -37,6 +37,7 @@ import { Reglages } from "./pages/Reglages";
 import { suivreOuvertures } from "./lib/ouverture";
 import { Secours } from "./components/Secours";
 import { HorsLigne } from "./components/HorsLigne";
+import { EVT_PHOTO } from "./lib/echo/discussions";
 
 // Un lien d'invitation (#rejoindre=…) ouvre l'accueil : le code est lu à part (src/lib/invitation.ts).
 // Une notification peut ouvrir une partie d'un module (#cuisine/semaine) : la page est le module (src/lib/ouverture.ts).
@@ -121,6 +122,12 @@ export default function App() {
     });
   };
   useEffect(() => { document.documentElement.classList.toggle("barre-ouverte", barre !== "ferme"); }, [barre]);
+  // Une photo choisie depuis un module : la barre d'Echo s'ouvre, la photo y est déjà (V2, AS1).
+  useEffect(() => {
+    const ouvrirBarre = () => setBarre((b) => (b === "ferme" ? "texte" : b));
+    window.addEventListener(EVT_PHOTO, ouvrirBarre);
+    return () => window.removeEventListener(EVT_PHOTO, ouvrirBarre);
+  }, []);
   useEffect(() => {
     if (barre === "ferme") return;
     const echap = (e: KeyboardEvent) => { if (e.key === "Escape") ranger(); };

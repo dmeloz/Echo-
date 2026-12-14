@@ -107,6 +107,8 @@ export function LigneTache({ t, n, noms, onCocher, onOuvrir, onNiveau, aPhoto, o
 
   const today = auJour();
   const retard = t.jour < today && !t.fait;
+  // Donnée à l'autre, qui n'a pas encore répondu (lib/proposer.ts) : le même mot sur les deux téléphones.
+  const attend = !t.fait && !!t.propose;
   const sens = dx > 4 ? "vers-haut" : dx < -4 ? "vers-bas" : "";
 
   return (
@@ -129,9 +131,10 @@ export function LigneTache({ t, n, noms, onCocher, onOuvrir, onNiveau, aPhoto, o
         </button>
         <button className="corps" onClick={() => { if (!vientDeGlisser.current) onOuvrir(t); }}>
           <span className="titre">{t.titre}</span>
-          {(retard || t.repete || t.note || !!t.etapes?.length || aPhoto) && (
+          {(retard || attend || t.repete || t.note || !!t.etapes?.length || aPhoto) && (
             <span className="meta">
               {retard && <span className="retard">{t.jour === auJour(-1) ? "d'hier" : "en retard"}</span>}
+              {attend && <span className="ic-meta">proposé</span>}
               {t.repete && <span className="ic-meta" title={REPETES[t.repete]}><Repeat size={13} strokeWidth={2.2} animated={false} /></span>}
               {!!t.etapes?.length && <span className="ic-meta etapes-meta" title="étapes"><ListChecks size={13} strokeWidth={2.2} animated={false} />{t.etapes.filter((e) => e.fait).length}/{t.etapes.length}</span>}
               {t.note && <span className="ic-meta" title="note"><StickyNote size={13} strokeWidth={2.2} animated={false} /></span>}

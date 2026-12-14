@@ -7,6 +7,7 @@ import { reordonner } from "../lib/ordre";
 import { CODES, type Code, type Horaire } from "../lib/horaires";
 import { prochainJour } from "../lib/valider";
 import { NOMS_DEFAUT, db } from "./db";
+import { proposePar } from "../lib/proposer";
 import { TABLES_MODULES } from "../sync/genres";
 import { DUREE_JOURNAL } from "../lib/echo/journal";
 
@@ -36,8 +37,13 @@ export async function premierLancement() {
 
 export interface Brouillon { titre: string; qui: Qui; jour: string; heure: string; niveau: Niveau | null; repete: Repete; note: string; etapes?: Etape[]; evt?: boolean; fin?: string }
 
+// Le téléphone de qui ? (« moi » tant que rien n'est choisi.)
+const lireProprio = async () => ((await db.reglages.get("proprio"))?.valeur as Personne | undefined) ?? "moi";
+// Une tâche donnée à l'autre part comme une question (lib/proposer.ts).
+const avecProposition = <T extends Brouillon>(d: T, proprio: Personne, avant?: Pick<Tache, "qui" | "propose">) => ({ ...d, propose: proposePar(d.qui, proprio, d.evt, avant) });
+
 export async function ajouter(d: Brouillon, photos: Blob[] = []) {
-  const t: Tache = { id: nouvelId(), ...d, fait: null, faitLe: null, cree: Date.now() };
+  const t: Tache = { id: nouvelId(), ...avecProposition(d, await lireProprio()), fait: null, faitLe: null, cree: Date.now() };
   await db.transaction("rw", db.taches, db.photos, async () => {
     await db.taches.add(t);
     await db.photos.bulkAdd(photos.map((blob, i) => ({ id: nouvelId() + i, tacheId: t.id, blob, cree: Date.now() + i })));
@@ -49,7 +55,8 @@ export async function ajouter(d: Brouillon, photos: Blob[] = []) {
 // Ajouter d'un coup ce qu'Echo a proposé : un seul message, et « Annuler » retire tout.
 export async function ajouterTout(ds: Brouillon[]) {
   if (ds.length === 1) return ajouter(ds[0]);
-  const ts: Tache[] = ds.map((d, i) => ({ id: nouvelId() + i, ...d, fait: null, faitLe: null, cree: Date.now() + i }));
+  const proprio = await lireProprio();
+  const ts: Tache[] = ds.map((d, i) => ({ id: nouvelId() + i, ...avecProposition(d, proprio), fait: null, faitLe: null, cree: Date.now() + i }));
   await db.taches.bulkAdd(ts);
   toast(`${ts.length} ajoutés`, { action: { label: "Annuler", onClick: () => db.transaction("rw", db.taches, db.photos, async () => {
     await db.taches.bulkDelete(ts.map((t) => t.id));
@@ -64,8 +71,9 @@ const retirer = (id: string) => db.transaction("rw", db.taches, db.photos, async
 });
 
 export async function modifier(id: string, d: Brouillon, photos: Blob[] = [], photosRetirees: string[] = []) {
-  await db.transaction("rw", db.taches, db.photos, async () => {
-    await db.taches.update(id, { ...d, ex: false });
+  await db.transaction("rw", db.taches, db.photos, db.reglages, async () => {
+    // Changée par celui ou celle qui la reçoit : la question est répondue. Donnée à l'autre : elle part comme une question.
+    await db.taches.update(id, { ...avecProposition(d, await lireProprio(), await db.taches.get(id)), ex: false });
     await db.photos.bulkDelete(photosRetirees);
     await db.photos.bulkAdd(photos.map((blob, i) => ({ id: nouvelId() + i, tacheId: id, blob, cree: Date.now() + i })));
   });
@@ -88,11 +96,13 @@ export async function marquerFait(id: string, dejaCochee = false): Promise<{ mes
     const t = await db.taches.get(id);
     if (!t) { deja = true; return; }
     if (t.fait) { deja = true; if (dejaCochee) await annulerFait(t.id); return; }
-    const maj: Partial<Tache> = { fait: Date.now(), faitLe: auJour(), faitPar: ((await db.reglages.get("proprio"))?.valeur as Personne | undefined) ?? "moi" };
+    const proprio = await lireProprio();
+    // La faire, c'est répondre : la question s'en va. Cochée par celui qui l'a donnée, la suivante reste une question.
+    const maj: Partial<Tache> = { fait: Date.now(), faitLe: auJour(), faitPar: proprio, propose: undefined };
     // Une tâche qui revient : on prépare la suivante.
     if (t.repete) {
       const suiv = prochainJour(t.jour, t.repete);
-      const copie: Tache = { ...t, ordre: undefined, id: nouvelId(), jour: suiv, fait: null, faitLe: null, suite: null, cree: Date.now(), etapes: t.etapes?.map((e) => ({ ...e, fait: false })) };
+      const copie: Tache = { ...t, ordre: undefined, id: nouvelId(), jour: suiv, fait: null, faitLe: null, suite: null, cree: Date.now(), etapes: t.etapes?.map((e) => ({ ...e, fait: false })), propose: t.qui === proprio ? undefined : t.propose };
       await db.taches.add(copie);
       maj.suite = copie.id;
       message = `Fait. Revient ${libelleJour(suiv).toLowerCase()}`.replace(/\.?$/, ".");
@@ -133,7 +143,7 @@ export async function mettreCorbeille(id: string) {
   await db.transaction("rw", db.taches, db.corbeille, db.reglages, async () => {
     const t = await db.taches.get(id);
     if (!t) return;
-    const proprio = ((await db.reglages.get("proprio"))?.valeur as Personne | undefined) ?? "moi";
+    const proprio = await lireProprio();
     const noms = ((await db.reglages.get("noms"))?.valeur as Noms | undefined) ?? NOMS_DEFAUT;
     await db.corbeille.put({ id, tache: t, par: noms[proprio] ?? "", quand: Date.now() });
     await db.taches.delete(id);
@@ -206,10 +216,26 @@ export async function toutADemain(liste: Tache[], now = new Date()) {
 }
 
 // « Pour l'autre » (dos de la carte En premier) : la tâche change de main, sans être perdue.
+// Donnée à l'autre, elle lui arrive comme une question (« tu prends ? ») ; reprise, elle est à soi tout de suite.
 export async function donnerA(t: Tache, qui: Qui, nom: string) {
-  const avant = t.qui;
-  await db.taches.update(t.id, { qui });
-  toast(`Pour ${nom} maintenant`, { action: { label: "Annuler", onClick: () => db.taches.update(t.id, { qui: avant }) } });
+  const avant = { qui: t.qui, propose: t.propose };
+  const propose = proposePar(qui, await lireProprio(), t.evt);
+  await db.taches.update(t.id, { qui, propose });
+  toast(propose ? `Proposé à ${nom}` : `Pour ${nom} maintenant`, { action: { label: "Annuler", onClick: () => db.taches.update(t.id, avant) } });
+}
+
+// Répondre à une proposition (accueil) : « Je prends » la garde, « Pas moi » la rend à celui ou celle qui l'a donnée,
+// qui la voit revenir comme une question à son tour. Rien ne se perd, et personne ne reçoit de notification.
+export async function prendre(t: Tache) {
+  const avant = t.propose;
+  await db.taches.update(t.id, { propose: undefined });
+  toast("C'est noté, elle est à toi", { action: { label: "Annuler", onClick: () => db.taches.update(t.id, { propose: avant }) } });
+}
+export async function rendre(t: Tache, nom: string) {
+  if (!t.propose || t.qui === "nous") return;
+  const avant = { qui: t.qui, propose: t.propose };
+  await db.taches.update(t.id, { qui: t.propose, propose: t.qui });
+  toast(`Rendu à ${nom}`, { action: { label: "Annuler", onClick: () => db.taches.update(t.id, avant) } });
 }
 
 // Cocher une étape sans ouvrir la feuille.

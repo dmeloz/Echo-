@@ -4,6 +4,7 @@ import { auJour, heureFr, libelleJour, nouvelId, plusJours, sansAccents } from "
 import { completer } from "../fixes";
 import { CODES, phraseDe } from "../horaires";
 import { autre, type Noms, type Personne, type Qui, type Repete, type Tache } from "../types";
+import { proposePar } from "../proposer";
 import { oublier, refusSouvenir, retenir, texteSouvenir, type Refus } from "./memoire";
 import { genreDe, type GenreOutil } from "../../../supabase/functions/_shared/echo-outils";
 
@@ -11,7 +12,8 @@ import { genreDe, type GenreOutil } from "../../../supabase/functions/_shared/ec
 // Un outil « lire » répond tout de suite. Un outil qui change quelque chose prépare une Action :
 // rien ne change tant que la personne n'a pas dit oui (ou que le réglage « Petites choses sans demander » le permet).
 
-export interface ContexteEcho { noms: Noms; proprio: Personne; now: Date }
+// source : d'où vient la demande quand ce n'est pas du texte tapé (une photo lue, une phrase dictée) ; le journal le dit (V2, AS3).
+export interface ContexteEcho { noms: Noms; proprio: Personne; now: Date; source?: "photo" | "voix" }
 
 export interface Action {
   outil: string;
@@ -100,15 +102,17 @@ function ajouterTache(e: Record<string, unknown>, ctx: ContexteEcho): Action | s
   const b: Brouillon = { titre, qui, jour, heure, repete, niveau: e.important === true ? 2 : null, note: "" };
   if (etapes.length) b.etapes = etapes.map((texte, i) => ({ id: nouvelId() + i, texte, fait: false }));
   if (evt) { b.evt = true; if (fin) b.fin = fin; }
+  const propose = proposePar(qui, ctx.proprio, evt);
   return {
     outil: "ajouter_tache", genre: qui === autre(ctx.proprio) ? "gros" : "petit", libelle: `${evt ? "Rendez-vous" : "Ajouter"} : ${titre}`,
-    bouton: "Ajouter", recu: `Ajouté : ${titre}`,
+    // Pour l'autre : elle lui arrive comme une question (lib/proposer.ts), et le reçu le dit.
+    bouton: propose ? `Proposer à ${ctx.noms[autre(ctx.proprio)]}` : "Ajouter", recu: propose ? `Proposé à ${ctx.noms[autre(ctx.proprio)]} : ${titre}` : `Ajouté : ${titre}`,
     details: [libelleJour(jour, ctx.now), heure ? heureFr(heure) + (fin ? ` – ${heureFr(fin)}` : "") : "", nomDe(ctx.noms, qui),
       repete ? "revient" : "", b.niveau === 2 ? "important" : "", etapes.length ? `${etapes.length} étape${etapes.length > 1 ? "s" : ""}` : ""].filter(Boolean),
     brouillon: b,
     faire: async () => {
       const id = nouvelId();
-      await db.taches.add({ id, ...b, fait: null, faitLe: null, cree: Date.now() });
+      await db.taches.add({ id, ...b, propose, fait: null, faitLe: null, cree: Date.now() });
       return () => db.taches.delete(id);
     },
   };
@@ -168,8 +172,10 @@ async function modifierTache(e: Record<string, unknown>, ctx: ContexteEcho): Pro
       // Ce qu'Annuler remettra : la tâche telle qu'elle est au moment du oui (elle a pu changer depuis la proposition).
       const actuelle = await db.taches.get(t.id);
       if (!actuelle) throw new Error("tâche disparue");
-      const avant: Partial<Tache> = Object.fromEntries(Object.keys(maj).map((k) => [k, actuelle[k as keyof Tache]]));
-      await db.taches.update(t.id, maj);
+      // Changer de main : donnée à l'autre, elle part comme une question ; reprise ou mise à deux, la question s'en va.
+      const ecrit: Partial<Tache> = maj.qui ? { ...maj, propose: proposePar(maj.qui, ctx.proprio, maj.evt ?? actuelle.evt, actuelle) } : maj;
+      const avant: Partial<Tache> = Object.fromEntries(Object.keys(ecrit).map((k) => [k, actuelle[k as keyof Tache]]));
+      await db.taches.update(t.id, ecrit);
       return () => db.taches.update(t.id, avant);
     },
   };

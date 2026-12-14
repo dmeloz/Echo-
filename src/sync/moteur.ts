@@ -118,7 +118,7 @@ async function entrer(foyerId: string, place: Personne, userId: string) {
     await db.photos.where("tacheId").anyOf(ex).delete();
     // Les tâches notées « pour moi » sur ce téléphone restent à la bonne personne.
     if (avant && avant !== place && !memeFoyer) {
-      const tache = <T extends Pick<Tache, "qui" | "faitPar">>(t: T): T => ({ ...t, ...(t.qui === "nous" ? {} : { qui: inv(t.qui) }), ...(t.faitPar ? { faitPar: inv(t.faitPar) } : {}) });
+      const tache = <T extends Pick<Tache, "qui" | "faitPar" | "propose">>(t: T): T => ({ ...t, ...(t.qui === "nous" ? {} : { qui: inv(t.qui) }), ...(t.faitPar ? { faitPar: inv(t.faitPar) } : {}), ...(t.propose ? { propose: inv(t.propose) } : {}) });
       const taches = await db.taches.toArray();
       await db.taches.bulkPut(taches.map(tache));
       const corbeille = await db.corbeille.toArray();
@@ -143,7 +143,7 @@ async function entrer(foyerId: string, place: Personne, userId: string) {
       // Budget : le salaire, les charges perso et le virement de chacun suivent la personne (les lignes de départ ont la place dans leur id).
       const postes = await db.budget_postes.toArray();
       await db.budget_postes.clear();
-      await db.budget_postes.bulkPut(postes.map((p) => ({ ...p, id: p.id.replace(/-(moi|elle)$/, (_m, q: Personne) => "-" + inv(q)), ...(p.qui ? { qui: inv(p.qui) } : {}), valeurs: p.valeurs.map((v) => ({ ...v, ...(v.par ? { par: inv(v.par) } : {}) })) })));
+      await db.budget_postes.bulkPut(postes.map((p) => ({ ...p, id: p.id.replace(/-(moi|elle)$/, (_m, q: Personne) => "-" + inv(q)), ...(p.qui ? { qui: inv(p.qui) } : {}), ...(typeof p.partage === "number" ? { partage: 100 - p.partage } : {}), valeurs: p.valeurs.map((v) => ({ ...v, ...(v.par ? { par: inv(v.par) } : {}) })) })));
       const depenses = await db.budget_depenses.toArray();
       await db.budget_depenses.bulkPut(depenses.map((d) => ({ ...d, qui: d.qui === "commun" ? d.qui : inv(d.qui) })));
       const apayer = await db.budget_apayer.toArray();
@@ -317,7 +317,7 @@ const CHAMPS: Record<string, string> = {
   qui: "pour qui", repete: "la répétition", etapes: "les étapes", fait: "la case", nom: "le nom", qte: "la quantité",
 };
 // Les champs qui vont avec un autre (cocher change aussi le jour et l'auteur) : on ne les nomme pas.
-const DISCRETS = new Set(["faitLe", "faitPar", "suite", "ical", "par"]);
+const DISCRETS = new Set(["faitLe", "faitPar", "suite", "ical", "par", "propose"]);
 function liste(mots: string[]) { return mots.length < 2 ? mots.join("") : mots.slice(0, -1).join(", ") + " et " + mots[mots.length - 1]; }
 export function phraseConflit(k: Conflit, prenom: string): string {
   const quoi = k.nom ? `« ${k.nom} »` : "une ligne";

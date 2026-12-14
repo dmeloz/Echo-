@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 import { db } from "../../data/db";
 import { nouvelId } from "../../lib/dates";
+import { ouvrirLecteur as ouvrirLecteurDe } from "../../lib/lecteurCodes";
 import { cleDe, codeValide, lireQuantite, type CodeConnu, type Lieu, type Produit } from "./donnees";
 
 // Le code-barres : l'appareil photo lit le code, Open Food Facts (base libre de produits) donne le nom et la taille.
@@ -45,22 +46,6 @@ export async function rangerScanne(t: CodeConnu, lieu: Lieu) {
   }) } });
 }
 
-// Le lecteur de codes : celui du téléphone s'il existe, sinon la bibliothèque (chargée seulement ici, avec son fichier servi par l'app).
-type Lecteur = { detect: (source: ImageBitmapSource) => Promise<Array<{ rawValue: string }>> };
+// Le lecteur de codes-barres des produits (src/lib/lecteurCodes.ts : celui du téléphone s'il existe, sinon la bibliothèque).
 const FORMATS = ["ean_13", "ean_8", "upc_a"];
-let lecteur: Promise<Lecteur> | null = null;
-export function ouvrirLecteur(): Promise<Lecteur> {
-  lecteur ??= (async () => {
-    // Le lecteur du téléphone ne sert que s'il dit lire ces codes (il peut exister sans rien savoir lire).
-    const natif = (globalThis as { BarcodeDetector?: (new (o: { formats: string[] }) => Lecteur) & { getSupportedFormats?: () => Promise<string[]> } }).BarcodeDetector;
-    if (natif) try {
-      const lus = (await natif.getSupportedFormats?.()) ?? [];
-      if (FORMATS.every((f) => lus.includes(f))) return new natif({ formats: FORMATS });
-    } catch { /* on passe à la bibliothèque */ }
-    const [{ BarcodeDetector, prepareZXingModule }, { default: wasm }] = await Promise.all([import("barcode-detector/ponyfill"), import("zxing-wasm/reader/zxing_reader.wasm?url")]);
-    prepareZXingModule({ overrides: { locateFile: (chemin: string, dossier: string) => (chemin.endsWith(".wasm") ? wasm : dossier + chemin) } });
-    return new BarcodeDetector({ formats: FORMATS as never }) as Lecteur;
-  })();
-  lecteur.catch(() => { lecteur = null; });
-  return lecteur;
-}
+export const ouvrirLecteur = () => ouvrirLecteurDe(FORMATS);

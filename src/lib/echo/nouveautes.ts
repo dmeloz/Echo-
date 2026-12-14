@@ -4,6 +4,22 @@ export interface Nouveaute { jour: string; titre: string; points: string[] }
 
 export const NOUVEAUTES: Nouveaute[] = [
   {
+    jour: "2026-12-14", titre: "Moins de saisie",
+    points: [
+      "Une photo suffit : un flyer, une lettre ou une facture depuis l'Agenda et le Budget, et Echo montre chaque chose trouvée, à accepter une par une. Le Budget lit aussi le code QR d'une facture suisse.",
+      "Cuisine : une recette s'importe par son lien, un texte ou une photo ; les quantités s'additionnent (500 g et 1 kg) ; la liste suit l'ordre de tes rayons et se copie en texte ; ce qui est déjà au stock n'est pas racheté.",
+      "Budget : « Il reste ce mois » en premier, ce qui arrive dans les 30 jours, et chaque charge se partage selon les salaires, à moitié ou autrement.",
+    ],
+  },
+  {
+    jour: "2026-12-14", titre: "Proposer plutôt qu'attribuer",
+    points: [
+      "Une tâche donnée à l'autre lui arrive comme une question, « tu prends ? », sur son accueil et dans son résumé, sans notification. « Pas moi » la rend.",
+      "Un horaire corrigé après coup est dit une fois sur l'accueil, avec ce qui tombe pendant le travail.",
+      "Réglages → Echo : chaque chose retenue dit de qui elle parle et se corrige ; le journal dit ce qui a été lu sur une photo ou dit à la voix.",
+    ],
+  },
+  {
     jour: "2026-12-14", titre: "Echo plus sûr et plus lisible",
     points: [
       "Les boutons d'Echo disent ce qu'ils font (« Ajouter les 3 », « Enregistrer 42.50 CHF »). L'argent et ce qui efface se confirment un par un, et ce qu'Echo a deviné est écrit sous sa proposition.",

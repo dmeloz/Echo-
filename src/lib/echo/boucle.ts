@@ -172,7 +172,7 @@ export async function executer(a: Action, phrase: string, ctx: ContexteEcho, seu
   const { resultat: defaire, retours } = await suivre(() => a.faire());
   const id = nouvelId();
   const ligne = ligneDe(a);
-  await db.echo_journal.add({ id, quand: Date.now(), par: ctx.noms[ctx.proprio], demande: phrase.slice(0, 1000), action: ligne.slice(0, 200), outil: a.outil, ...(seul ? { seul: true } : {}) });
+  await db.echo_journal.add({ id, quand: Date.now(), par: ctx.noms[ctx.proprio], demande: phrase.slice(0, 1000), action: ligne.slice(0, 200), outil: a.outil, ...(seul ? { seul: true } : {}), ...(ctx.source ? { source: ctx.source } : {}) });
   await garderRetours(id, retours).catch(() => {});
   return {
     action: a, ligne,

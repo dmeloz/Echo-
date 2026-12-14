@@ -4,7 +4,8 @@
 // soir : l'heure du point du soir (« 20:30 »), absent ou null = pas de notification du soir.
 // vu : la dernière synchro réussie de ce téléphone (ISO), notée par l'app ; absent ou null = on ne sait pas, rien n'est dit.
 export interface Abonne { id: string; place: "moi" | "elle"; fuseau: string; aLHeure: boolean; matin: string | null; repas?: number | null; soir?: string | null; vu?: string | null }
-export interface TacheLue { id: string; titre: string; jour: string; heure: string; qui: "moi" | "elle" | "nous"; fait: number | null; evt?: boolean; ical?: unknown }
+// propose : la place de qui l'a donnée à l'autre, tant que l'autre n'a pas répondu (src/lib/proposer.ts).
+export interface TacheLue { id: string; titre: string; jour: string; heure: string; qui: "moi" | "elle" | "nous"; fait: number | null; evt?: boolean; ical?: unknown; propose?: string }
 // Mes horaires du foyer : les jours posés (seuls qui et jour comptent ici), et qui a des horaires fixes (lundi à vendredi, comme lib/fixes.ts).
 export interface HorairesLus { poses: Array<{ qui: string; jour: string; code?: string }>; fixes?: string[] }
 // Un papier du foyer (Maison → Papiers) : ce qu'il y a à faire, pour quand, et le montant en centimes s'il faut payer.
@@ -27,6 +28,8 @@ export function messagePush(e: Pick<Envoi, "titre" | "texte" | "tag" | "ouvrir">
 }
 // Un repas du soir du foyer (Cuisine → Semaine). propose = une proposition d'Echo pas encore acceptée.
 export interface RepasLu { jour: string; propose?: boolean }
+// Un produit du stock (Cuisine → Stock). avant : le jour avant lequel il faut le manger.
+export interface StockLu { nom: string; avant?: string }
 
 export const FENETRE = 5; // minutes : un rappel part dans les 5 minutes qui suivent son heure (si un passage a été manqué)
 
@@ -80,12 +83,27 @@ export function sansDoublons(taches: TacheLue[], h: HorairesLus = { poses: [] })
   });
 }
 
-export function aEnvoyer(a: Abonne, tachesLues: TacheLue[], now: Date, papiers: PapierLu[] = [], repas: RepasLu[] = [], horaires: HorairesLus = { poses: [] }): Envoi[] {
+// Ce qui périme dans les six jours (V2, CU4) : « À manger cette semaine : poulet (jeudi), crème (samedi) et 2 autres. »
+export const JOURS_PERIME = 6;
+export function aMangerBientot(stock: StockLu[], jour: string): string {
+  const fin = plusJours(jour, JOURS_PERIME);
+  const bientot = stock.filter((p) => p && typeof p.nom === "string" && p.nom.trim() && typeof p.avant === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.avant) && p.avant >= jour && p.avant <= fin)
+    .sort((x, y) => x.avant!.localeCompare(y.avant!) || x.nom.localeCompare(y.nom));
+  if (!bientot.length) return "";
+  const quand = (j: string) => (j === jour ? "aujourd'hui" : j === plusJours(jour, 1) ? "demain" : new Date(`${j}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", timeZone: "UTC" }));
+  const montres = bientot.slice(0, 3).map((p) => `${p.nom.trim().toLowerCase().slice(0, 30)} (${quand(p.avant!)})`), reste = bientot.length - montres.length;
+  return `À manger cette semaine : ${montres.join(", ")}${reste ? ` et ${reste} autre${reste > 1 ? "s" : ""}` : ""}.`;
+}
+
+export function aEnvoyer(a: Abonne, tachesLues: TacheLue[], now: Date, papiers: PapierLu[] = [], repas: RepasLu[] = [], horaires: HorairesLus = { poses: [] }, stock: StockLu[] = []): Envoi[] {
   let ici: { jour: string; minutes: number };
   try { ici = chezLui(now, a.fuseau); } catch { ici = chezLui(now, "Europe/Zurich"); }
   const sonne = (heure: string) => due(heure, ici.minutes);
   const taches = sansDoublons(tachesLues, horaires);
-  const miennes = taches.filter((t) => !t.fait && (t.qui === a.place || t.qui === "nous"));
+  // Une tâche proposée à l'autre n'est pas encore à lui : pas de notification pour une question. Tant qu'il n'a pas
+  // répondu, les rappels restent chez celui ou celle qui l'a donnée.
+  const tenuePar = (t: TacheLue) => (t.qui !== "nous" && !t.evt && (t.propose === "moi" || t.propose === "elle") && t.propose !== t.qui ? t.propose : t.qui);
+  const miennes = taches.filter((t) => !t.fait && (t.qui === "nous" || tenuePar(t) === a.place));
   const envois: Envoi[] = [];
 
   if (a.aLHeure) {
@@ -148,10 +166,13 @@ export function aEnvoyer(a: Abonne, tachesLues: TacheLue[], now: Date, papiers: 
     // Les sept soirs qui viennent, à partir de demain. Les propositions d'Echo pas encore acceptées ne comptent pas.
     const fin = plusJours(jourRepas, 7);
     const prevus = new Set(repas.filter((r) => r && typeof r.jour === "string" && !r.propose && r.jour > jourRepas && r.jour <= fin).map((r) => r.jour)).size;
+    // Ce qui périme bientôt passe devant : c'est par là qu'on commence la semaine (Echo part du stock quand il propose).
+    const perime = aMangerBientot(stock, jourRepas);
     if (prevus < ASSEZ_DE_REPAS) envois.push({
       cle: `r|${a.id}|${jourRepas}`,
       titre: "On prévoit les repas ?",
-      texte: prevus ? (prevus > 1 ? `${prevus} soirs sont déjà prévus.` : "Un soir est déjà prévu.") + " Echo peut proposer le reste." : "Deux minutes pour la semaine qui vient. Echo peut proposer.",
+      texte: perime ? `${perime} Echo peut partir de là.`
+        : prevus ? (prevus > 1 ? `${prevus} soirs sont déjà prévus.` : "Un soir est déjà prévu.") + " Echo peut proposer le reste." : "Deux minutes pour la semaine qui vient. Echo peut proposer.",
       tag: "repas", ouvrir: "cuisine/semaine",
     });
   }

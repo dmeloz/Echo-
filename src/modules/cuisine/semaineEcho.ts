@@ -5,7 +5,7 @@ import { CODES, type Horaire } from "../../lib/horaires";
 import type { Noms, Personne } from "../../lib/types";
 import { entetesIA } from "../../sync/client";
 import { retirerCoursesDe } from "./actions";
-import { besoins, boites, cleDe, manquants, nettoyerBatch, nettoyerRepas, nouvelArticle, type Article, type Batch, type Besoin, type Recette, type Repas, type Travail } from "./donnees";
+import { besoins, boites, cleDe, dejaAuStock, lienRecette, manquants, nettoyerBatch, nettoyerRecetteLue, nettoyerRepas, nouvelArticle, phraseStock, type Article, type Batch, type Besoin, type Recette, type RecetteLue, type Repas, type Travail } from "./donnees";
 
 // La semaine proposée par Echo : la demande part vers la fonction « cuisine » du projet Supabase (Claude Haiku 5.5).
 // Echo propose, on change un plat ou on valide : rien ne va aux courses avant « Valider ».
@@ -53,7 +53,7 @@ export async function preparerDemande(aPrevoir: Besoin[], noms: Noms, semaine: s
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function appeler(corps: unknown): Promise<any> {
+async function appeler(corps: unknown, messages: Record<string, string> = MESSAGES): Promise<any> {
   if (!navigator.onLine) throw new ErreurSemaine("Pas de connexion internet. Echo a besoin du réseau.");
   const code = String((await db.reglages.get("codeEcho"))?.valeur ?? "").trim();
   let r: Response;
@@ -63,7 +63,7 @@ async function appeler(corps: unknown): Promise<any> {
     throw new ErreurSemaine("Pas de connexion avec Echo.");
   }
   const lu = await r.json().catch(() => null);
-  if (!r.ok || !lu) throw new ErreurSemaine(MESSAGES[lu?.erreur] ?? MESSAGES.service);
+  if (!r.ok || !lu) throw new ErreurSemaine(messages[lu?.erreur] ?? messages.service);
   return lu;
 }
 async function demander(corps: unknown): Promise<{ repas: Repas[]; reponse: string }> {
@@ -100,6 +100,8 @@ export async function versCourses(repas: Repas[]): Promise<Article[]> {
   return crees;
 }
 const dire = (n: number) => `${n} article${n > 1 ? "s" : ""} ajouté${n > 1 ? "s" : ""} aux courses`;
+// Ce que ces repas demandent et qu'on a déjà (le même stock que versCourses : pas ce qui est presque fini).
+const dejaLa = async (repas: Repas[]) => phraseStock(dejaAuStock(repas, (await db.cuisine_stock.toArray()).filter((p) => p.reste !== "peu")));
 
 // « Changer » : un autre plat pour ce jour, sans reproposer celui-ci ni ceux de la semaine.
 // Si le jour a changé pendant l'attente (écrit à la main, retiré), la réponse d'Echo est laissée de côté.
@@ -119,7 +121,7 @@ export async function changerRepas(b: Besoin, actuel: Repas, noms: Noms, semaine
   if (!ecrit || actuel.propose) return;
   // Un plat déjà validé qui change : ses courses suivent, et on le dit.
   const crees = await versCourses([nouveau]);
-  toast(crees.length ? `Plat changé. ${dire(crees.length)}.` : "Plat changé, courses mises à jour.", { duration: 6000, action: { label: "Annuler", onClick: () => db.transaction("rw", db.cuisine_repas, db.cuisine_courses, async () => {
+  toast(`${crees.length ? `Plat changé. ${dire(crees.length)}.` : "Plat changé, courses mises à jour."}${await dejaLa([nouveau])}`, { duration: 6000, action: { label: "Annuler", onClick: () => db.transaction("rw", db.cuisine_repas, db.cuisine_courses, async () => {
     await db.cuisine_repas.put(actuel);
     await db.cuisine_courses.bulkDelete(crees.map((a) => a.id));
     await db.cuisine_courses.bulkPut(anciens);
@@ -132,8 +134,8 @@ export async function validerSemaine(semaine: string[]) {
   if (!proposes.length) return;
   await db.cuisine_repas.bulkPut(proposes.map(({ propose: _p, ...r }) => r));
   const crees = await versCourses(proposes);
-  toast(crees.length ? `Semaine validée. ${dire(crees.length)}.` : "Semaine validée. Rien à acheter en plus.", {
-    duration: 6000,
+  toast(`${crees.length ? `Semaine validée. ${dire(crees.length)}.` : "Semaine validée. Rien à acheter en plus."}${await dejaLa(proposes)}`, {
+    duration: 8000,
     action: { label: "Annuler", onClick: () => db.transaction("rw", db.cuisine_repas, db.cuisine_courses, async () => {
       await db.cuisine_repas.bulkPut(proposes);
       await db.cuisine_courses.bulkDelete(crees.map((a) => a.id));
@@ -183,10 +185,34 @@ export async function prevoirRecette(x: Recette, now = new Date()) {
   await db.cuisine_repas.put(repas);
   const crees = await versCourses([repas]);
   const quand = new Date(jour + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long" });
-  toast(`${x.plat} prévu ${jour === today ? "ce soir" : quand}${crees.length ? `. ${dire(crees.length)}.` : ""}`, { duration: 6000, action: { label: "Annuler", onClick: () => db.transaction("rw", db.cuisine_repas, db.cuisine_courses, async () => {
+  toast(`${x.plat} prévu ${jour === today ? "ce soir" : quand}${crees.length ? `. ${dire(crees.length)}.` : "."}${await dejaLa([repas])}`, { duration: 6000, action: { label: "Annuler", onClick: () => db.transaction("rw", db.cuisine_repas, db.cuisine_courses, async () => {
     if ((await db.cuisine_repas.get(jour))?.plat === x.plat) await db.cuisine_repas.delete(jour);
     await db.cuisine_courses.bulkDelete(crees.map((a) => a.id));
   }) } });
+}
+
+/* ---------- Importer une recette (V2, CU1) ---------- */
+
+const MESSAGES_RECETTE: Record<string, string> = {
+  ...MESSAGES,
+  lien: "Ce lien ne va pas : il faut l'adresse d'une page web qui commence par https.",
+  page: "Je n'ai pas pu lire cette page. Copie le texte de la recette et colle-le ici, ou prends-la en photo.",
+  rien: "Je n'ai pas trouvé de recette là-dedans. Essaie avec le texte de la recette, ou une photo plus nette.",
+  porc: "Cette recette contient du porc : je ne l'ajoute pas au livre.",
+  image: "La photo n'a pas pu être lue. Reprends-la bien à plat, avec toute la recette.",
+  refus: "Echo n'a pas pu lire cette recette.",
+  requete: "Je n'ai pas pu lire cette recette. Réessaie avec le texte collé.",
+};
+// Un lien seul (un seul mot qui ressemble à une adresse) : le serveur va lire la page. Sinon c'est le texte de la recette.
+export const lienSeul = (brut: string) => (/^\S+$/.test(brut.trim()) && /^(https?:\/\/|www\.)/i.test(brut.trim()) ? lienRecette(brut) : "");
+// Echo lit la recette et la rend au propre. Rien n'est écrit : on la relit, puis « Ajouter au livre ».
+export async function importerRecette(source: { texte?: string; photo?: string }): Promise<RecetteLue> {
+  const brut = (source.texte ?? "").trim(), lien = source.photo ? "" : lienSeul(brut);
+  if (!source.photo && brut.length < 20 && !lien) throw new ErreurSemaine("Colle le lien d'une recette, ou son texte entier.");
+  const lu = await appeler({ mode: "recette", ...(source.photo ? { photo: source.photo } : lien ? { lien } : { texte: brut.slice(0, 12_000) }) }, MESSAGES_RECETTE);
+  const recette = nettoyerRecetteLue(lu, lien);
+  if (!recette) throw new ErreurSemaine(MESSAGES_RECETTE.rien);
+  return recette;
 }
 
 export { besoins };

@@ -4,9 +4,9 @@
 // une notification test, demandée par un membre connecté pour son propre téléphone (une par minute au plus).
 // Les secrets (echo_cron et les clés d'envoi) sont fabriqués et gardés par le serveur, dans le coffre de la base :
 // jamais dans l'app ni dans le dépôt.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
-import { aEnvoyer, messagePush, repasDu, SITE, type Abonne, type HorairesLus, type PapierLu, type RepasLu, type TacheLue } from "./quoi.ts";
+import { aEnvoyer, JOURS_PERIME, messagePush, repasDu, SITE, type Abonne, type HorairesLus, type PapierLu, type RepasLu, type StockLu, type TacheLue } from "./quoi.ts";
 
 interface Ligne { id: string; user_id: string; endpoint: string; p256dh: string; auth: string; fuseau: string; a_l_heure: boolean; matin: string | null; repas?: number | null; soir?: string | null; vu?: string | null }
 
@@ -100,6 +100,19 @@ Deno.serve(async (req) => {
       if (!page || page.length < 1000) break;
     }
   }
+  // Ce qui périme bientôt dans le stock de ces foyers (V2, CU4) : le rappel des repas le dit. Une erreur ici ne bloque rien.
+  const stock = new Map<string, StockLu[]>();
+  if (foyersRepas.length) {
+    const depuisS = new Date(now.getTime() - 86400_000).toISOString().slice(0, 10), jusquA = new Date(now.getTime() + (JOURS_PERIME + 1) * 86400_000).toISOString().slice(0, 10);
+    const { data: page, error: e } = await base.from("elements").select("foyer_id, data")
+      .eq("genre", "stock").eq("supprime", false).in("foyer_id", foyersRepas).gte("data->>avant", depuisS).lte("data->>avant", jusquA)
+      .order("foyer_id").order("cle").range(0, 499);
+    if (e) console.warn("[rappels] stock", e.message);
+    for (const x of page ?? []) {
+      const d = x.data as StockLu | null;
+      if (d && typeof d.nom === "string") stock.set(x.foyer_id, [...(stock.get(x.foyer_id) ?? []), { nom: d.nom, avant: d.avant }]);
+    }
+  }
 
   // Mes horaires d'hier à demain (tous fuseaux), lus par pages, et qui a des horaires fixes (Sarah, comme lib/fixes.ts) :
   // le travail déjà écrit dans iCloud n'est pas compté deux fois. Une erreur ici n'empêche pas les rappels.
@@ -125,7 +138,7 @@ Deno.serve(async (req) => {
     const m = parUser.get(l.user_id);
     if (!m) continue;
     const a: Abonne = { id: l.id, place: m.place, fuseau: l.fuseau, aLHeure: l.a_l_heure, matin: l.matin, repas: l.repas, soir: l.soir ?? null, vu: l.vu ?? null };
-    const envois = aEnvoyer(a, taches.get(m.foyer_id) ?? [], now, papiers.get(m.foyer_id) ?? [], repas.get(m.foyer_id) ?? [], horaires.get(m.foyer_id));
+    const envois = aEnvoyer(a, taches.get(m.foyer_id) ?? [], now, papiers.get(m.foyer_id) ?? [], repas.get(m.foyer_id) ?? [], horaires.get(m.foyer_id), stock.get(m.foyer_id) ?? []);
     if (!envois.length) continue;
     // Une clé déjà notée = déjà envoyé : seules les nouvelles reviennent.
     const { data: nouvelles } = await base.from("rappels_envoyes").upsert(envois.map((e) => ({ cle: e.cle })), { onConflict: "cle", ignoreDuplicates: true }).select("cle");
@@ -155,7 +168,7 @@ Deno.serve(async (req) => {
 // La notification test de Réglages → Notifications : seulement vers un abonnement de la personne connectée, une par minute.
 // Réponses : { ok } ; { erreur: "pas_inscrit" } (le serveur ne connaît pas ce téléphone : il se réinscrit) ;
 // { erreur: "coupe" } (le service d'Apple dit que l'abonnement n'existe plus) ; { erreur: "attends" } ; { erreur: "envoi" }.
-type Base = ReturnType<typeof createClient>;
+type Base = SupabaseClient;
 async function envoyerTest(req: Request, base: Base): Promise<Response> {
   const jeton = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   const { data: qui } = await base.auth.getUser(jeton);

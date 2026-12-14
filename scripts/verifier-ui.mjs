@@ -85,6 +85,8 @@ for (const f of fichiers(RACINE).filter((f) => /\.tsx?$/.test(f) && !/\.test\.ts
     if (/^\s*\/\//.test(l)) return;
     if (/[\p{L}}][\s\u00a0\u202f]?!(?=["'`<]|\s+\p{Lu})/u.test(l)) fautes.push(`${f}:${i + 1} point d'exclamation dans un texte (une phrase calme suffit)`);
     if (/>\s*(?:OK|Ok|Valider)\s*<|label:\s*"(?:OK|Ok|Valider)"/.test(l)) fautes.push(`${f}:${i + 1} bouton « OK » ou « Valider » : dire ce qu'il fait (un verbe et son objet)`);
+    // V2, VD3 : Echo remarque pour le foyer, il ne reproche rien à l'un des deux (« Le lait sera fini demain », pas « Tu as oublié le lait »).
+    if (/\b[Tt]u (?:as|avais) (?:encore )?oublié|\b[Tt]u aurais dû|\b[Tt]u n'as (?:pas|toujours pas|rien) (?:fait|payé|rangé|coché|sorti|pris)|\b[Tt]u devais\b/.test(l)) fautes.push(`${f}:${i + 1} reproche (« tu as oublié », « tu aurais dû ») : dire la chose, adressée au foyer`);
   });
 }
 

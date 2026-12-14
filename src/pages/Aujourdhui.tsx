@@ -6,7 +6,8 @@ import { auJour, heureFr, minutes } from "../lib/dates";
 import { DUREE_RESPIRE, vibrer } from "../lib/gestes";
 import { niveau } from "../lib/importance";
 import { autre, type Noms, type Personne, type Tache } from "../lib/types";
-import { changerNiveau, cocher, effacerExemples, ranger } from "../data/actions";
+import { changerNiveau, cocher, effacerExemples, prendre, ranger, rendre } from "../data/actions";
+import { enAttente, phraseProposition, propositionsPour } from "../lib/proposer";
 import { quandFait } from "../lib/messages";
 import { triJour } from "../lib/ordre";
 import { momentDe, phraseDuJour } from "../lib/moment";
@@ -19,6 +20,7 @@ import { CODES, ligneAccueil, prochainDebut } from "../lib/horaires";
 import { departTravail, phraseDepart, type DepartTravail } from "../lib/trajet";
 import type { Module } from "../modules/contrat";
 import { tachesDuJour } from "../lib/journee";
+import { changementHoraire } from "../lib/changementHoraire";
 import { sansDoublons } from "../lib/doublons";
 import { JourLibre } from "../components/JourLibre";
 import { PointDuSoir } from "../components/PointDuSoir";
@@ -36,9 +38,15 @@ type Filtre = "tout" | "moi" | "autre";
 
 export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvrir, onAller, onCreer }: Props) {
   // Le travail et les Repos d'iCloud ne sont pas montrés deux fois (lib/doublons) : Mes horaires passe devant.
-  const { taches, horaires } = sansDoublons(toutes, useHoraires());
+  const { taches: sansDoubles, horaires } = sansDoublons(toutes, useHoraires());
+  // Ce que l'autre me propose (V2, VD2) : une question en haut de l'accueil, pas encore une ligne de ma journée.
+  const propositions = propositionsPour(sansDoubles, proprio);
+  const taches = propositions.length ? sansDoubles.filter((t) => !enAttente(t, proprio)) : sansDoubles;
   const today = auJour(0, now);
   const demain = auJour(1, now);
+  const vusBruts = useReglage<unknown>("horairesChangesVus", []);
+  const vusChangements = Array.isArray(vusBruts) ? vusBruts.filter((x): x is string => typeof x === "string") : [];
+  const changement = changementHoraire(horaires, taches, noms, proprio, vusChangements, now);
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const { ouvertes, faites } = tachesDuJour(taches, now);
   const tri = triJour(now);
@@ -163,6 +171,22 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
       {ciel && <p className="ciel">{ciel}</p>}
       {parLautre.length > 0 && (
         <p className="autre-fait" key={`${parLautre[0].id}-${parLautre.length}`}>{noms[lautre]} a fait « {parLautre[0].titre} »{parLautre.length > 1 ? ` et ${parLautre.length - 1} autre${parLautre.length > 2 ? "s" : ""} chose${parLautre.length > 2 ? "s" : ""}` : ""}.</p>
+      )}
+      {/* Un horaire corrigé après coup, dit une fois avec ce qu'il touche (V2, AG2). « Vu » le range pour de bon sur ce téléphone. */}
+      {changement && (
+        <p className="autre-fait changement-horaire" key={changement.cle}>{changement.texte} <button type="button" className="bouton-texte" onClick={() => poserReglage("horairesChangesVus", [...vusChangements, changement.cle].slice(-40))}>Vu</button></p>
+      )}
+      {/* Une tâche donnée par l'autre arrive comme une question (V2, VD2) : on la prend, ou on la rend.
+          Une seule à la fois : la suivante vient après la réponse, pour que l'accueil reste calme. */}
+      {propositions.length > 0 && (
+        <section className="proposition" key={propositions[0].id} aria-label={`Ce que ${noms[lautre]} te propose`}>
+          <button type="button" className="proposition-texte" onClick={() => onOuvrir(propositions[0])}>{phraseProposition(propositions[0], noms, now)} Tu prends ?</button>
+          <span className="proposition-gestes">
+            {propositions.length > 1 && <small>et {propositions.length - 1} autre{propositions.length > 2 ? "s" : ""} ensuite</small>}
+            <button type="button" className="bouton second petit" onClick={() => prendre(propositions[0])}>Je prends</button>
+            <button type="button" className="bouton-texte" onClick={() => rendre(propositions[0], noms[lautre])}>Pas moi</button>
+          </span>
+        </section>
       )}
       {travail && codeDuJour && <p className={`travail-accueil code-${codeDuJour.toLowerCase()}`}>{travail}{pars ? `, ${pars}` : ""}</p>}
       <LigneDuTemps aHeure={aHeure} travail={codeDuJour} trajets={trajetsDuJour} nowMin={nowMin} onOuvrir={onOuvrir} />

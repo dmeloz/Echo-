@@ -19,6 +19,12 @@ describe("la barre de confirmation d'Echo (V2, EC1, EC2)", () => {
     expect(groupes(liste, [])).toEqual([]);
   });
 
+  it("lu sur une photo : une ligne par chose, dans l'ordre (V2, AS1)", () => {
+    expect(groupes(liste, [0, 1, 2, 3], true)).toEqual([{ ks: [0], gros: false }, { ks: [1], gros: true }, { ks: [2], gros: false }, { ks: [3], gros: true }]);
+    expect(nettoyerJournal({ id: "a", quand: 1, action: "Ajouté : Dentiste", source: "photo" })?.source).toBe("photo");
+    expect(nettoyerJournal({ id: "a", quand: 1, action: "Ajouté : Dentiste", source: "autre" })?.source).toBeUndefined();
+  });
+
   it("le bouton dit un verbe et son objet, jamais « Oui »", () => {
     expect(boutonDe(liste, [1])).toBe("Enregistrer 4.50 CHF");
     expect(boutonDe(liste, [0, 2])).toBe("Ajouter les 2");

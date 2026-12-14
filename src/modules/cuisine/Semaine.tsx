@@ -9,6 +9,7 @@ import type { ContexteModule } from "../contrat";
 import { vibrer } from "../../lib/gestes";
 import { noterRepas, poserRepas } from "./actions";
 import { besoins, cleDe, duree, type Besoin, type Repas } from "./donnees";
+import { aMangerBientot } from "../../../supabase/functions/rappels/quoi";
 import { ErreurSemaine, changerRepas, proposerSemaine, refuserProposition, repasDuBatch, validerSemaine, versTravail } from "./semaineEcho";
 
 const court = (j: string, o: Intl.DateTimeFormatOptions) => new Date(j + "T12:00:00").toLocaleDateString("fr-FR", o).replace(".", "");
@@ -27,6 +28,8 @@ export function Semaine({ now, noms, proprio, prochaine, setProchaine, onBatch }
   const horaires = useHoraires();
   const batch = useLiveQuery(() => db.cuisine_batch.get(debut), [debut]);
   const livre = useLiveQuery(() => db.cuisine_recettes.toArray(), [], []);
+  // Ce qui périme dans les six jours : dit en haut de la semaine tant qu'il reste des soirs à prévoir (V2, CU4).
+  const perime = useLiveQuery(async () => aMangerBientot(await db.cuisine_stock.toArray(), today), [today], "");
   // Le pouce est enfoncé seulement pour le repas qu'il a noté (le même plat, un autre jour, se note à nouveau).
   const avisDe = (r: Repas) => { const x = livre.find((l) => l.cle === cleDe(r.plat)); return x?.dernier === r.jour ? x.avis : undefined; };
   const [ouvert, setOuvert] = useState<string | null>(null);
@@ -92,6 +95,8 @@ export function Semaine({ now, noms, proprio, prochaine, setProchaine, onBatch }
           <b>Compléter avec Echo</b><span>{aPrevoir.length} jour{aPrevoir.length > 1 ? "s" : ""} sans repas</span>
         </button>
       )}
+
+      {perime && !prochaine && aPrevoir.length > 0 && <p className="aide-champ">{perime} Echo part de là quand il propose.</p>}
 
       {rienDuTout && !ecrit && pense !== "semaine" ? (
         <section key={jours[0]} className="g vide">

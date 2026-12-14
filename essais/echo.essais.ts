@@ -89,6 +89,22 @@ const CAS: Record<string, Cas> = {
       expect(brouillon(a[0])).toMatchObject({ jour: "2026-11-26", heure: "15:00", qui: "elle", evt: true });
     },
   },
+  "on ne sait pas pour qui : Echo demande avant d'ajouter (V2, VD2)": {
+    phrase: "il faudrait que l'un de nous deux appelle le garage cette semaine",
+    verifier: (r, a) => {
+      expect(a).toHaveLength(0);
+      expect(r.reponse).toMatch(/Sarah/);
+      expect(r.reponse).toMatch(/\?/);
+    },
+  },
+  "une tâche pour l'autre est une proposition (V2, VD2)": {
+    phrase: "ajoute sortir les poubelles ce soir pour Sarah",
+    verifier: (_r, a) => {
+      expect(a).toHaveLength(1);
+      expect(brouillon(a[0])).toMatchObject({ qui: "elle" });
+      expect(a[0].bouton).toBe("Proposer à Sarah");
+    },
+  },
   "une chose qui revient": {
     phrase: "rappelle-moi de sortir les poubelles chaque mardi",
     verifier: (_r, a) => {

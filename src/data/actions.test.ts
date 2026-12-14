@@ -6,7 +6,7 @@ vi.stubGlobal("navigator", {});
 
 import { auJour } from "../lib/dates";
 import type { Tache } from "../lib/types";
-import { DELAI_CORBEILLE, aDemain, ajouter, cocher, decocher, premierLancement, remettre, supprimer, viderVieilleCorbeille } from "./actions";
+import { DELAI_CORBEILLE, aDemain, ajouter, cocher, decocher, donnerA, modifier, prendre, premierLancement, remettre, rendre, supprimer, viderVieilleCorbeille } from "./actions";
 import { db } from "./db";
 
 const nouvelle = async (x: Partial<Tache> = {}) => {
@@ -83,5 +83,54 @@ describe("les données (vraie base, en mémoire)", () => {
     const t = await nouvelle();
     await cocher(t);
     expect((await db.taches.get(t.id))?.faitPar).toBe("elle");
+  });
+  // V2, VD2 : proposer plutôt qu'attribuer. Le téléphone est celui de « moi » (rien n'est choisi), l'autre est « elle ».
+  it("une tâche ajoutée pour l'autre part comme une question ; pour soi ou à deux, non", async () => {
+    expect((await nouvelle({ qui: "elle" })).propose).toBe("moi");
+    expect((await nouvelle({ qui: "moi" })).propose).toBeUndefined();
+    expect((await nouvelle({ qui: "nous" })).propose).toBeUndefined();
+    expect((await nouvelle({ qui: "elle", heure: "10:00", evt: true })).propose).toBeUndefined();
+  });
+
+  it("donner une tâche à l'autre la propose ; la reprendre retire la question", async () => {
+    const t = await nouvelle();
+    await donnerA(t, "elle", "Sarah");
+    expect(await db.taches.get(t.id)).toMatchObject({ qui: "elle", propose: "moi" });
+    await donnerA((await db.taches.get(t.id))!, "moi", "toi");
+    const apres = (await db.taches.get(t.id))!;
+    expect(apres.qui).toBe("moi");
+    expect(apres.propose).toBeUndefined();
+  });
+
+  it("celui ou celle qui reçoit répond : « Je prends » la garde, « Pas moi » la rend comme une question", async () => {
+    // Le téléphone de Sarah (« elle ») : Dany (« moi ») lui a proposé deux choses.
+    await db.reglages.put({ cle: "proprio", valeur: "elle" });
+    await db.taches.bulkAdd([
+      { id: "a", titre: "Poubelles", qui: "elle", propose: "moi", jour: auJour(), heure: "", niveau: null, repete: "", note: "", fait: null, faitLe: null, cree: 1 },
+      { id: "b", titre: "Garage", qui: "elle", propose: "moi", jour: auJour(), heure: "", niveau: null, repete: "", note: "", fait: null, faitLe: null, cree: 2 },
+    ]);
+    await prendre((await db.taches.get("a"))!);
+    const prise = (await db.taches.get("a"))!;
+    expect(prise.qui).toBe("elle");
+    expect(prise.propose).toBeUndefined();
+    await rendre((await db.taches.get("b"))!, "Dany");
+    expect(await db.taches.get("b")).toMatchObject({ qui: "moi", propose: "elle" });
+  });
+
+  it("la changer ou la faire, c'est répondre ; la tâche qui revient ne repose pas la question", async () => {
+    await db.reglages.put({ cle: "proprio", valeur: "elle" });
+    const base = { titre: "Poubelles", qui: "elle" as const, propose: "moi" as const, jour: auJour(), heure: "", niveau: null, note: "", fait: null, faitLe: null };
+    await db.taches.bulkAdd([{ ...base, id: "a", repete: "", cree: 1 }, { ...base, id: "b", repete: "semaine", cree: 2 }]);
+    await modifier("a", { titre: "Poubelles et verre", qui: "elle", jour: auJour(), heure: "", niveau: null, repete: "", note: "" });
+    expect((await db.taches.get("a"))!.propose).toBeUndefined();
+    await cocher((await db.taches.get("b"))!);
+    const toutes = await db.taches.toArray();
+    expect(toutes.filter((x) => x.titre === "Poubelles").map((x) => x.propose)).toEqual([undefined, undefined]);
+  });
+
+  it("celui qui l'a donnée la change sans répondre à la place de l'autre", async () => {
+    const t = await nouvelle({ qui: "elle" });
+    await modifier(t.id, { titre: "Test, avant midi", qui: "elle", jour: auJour(), heure: "", niveau: null, repete: "", note: "" });
+    expect((await db.taches.get(t.id))!.propose).toBe("moi");
   });
 });
