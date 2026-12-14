@@ -1,13 +1,15 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { ChevronLeft, ChevronRight, Phone, Plus, WashingMachine } from "pulsoicon-react";
 import { useEffect, useState, type ReactNode } from "react";
+import { toast } from "sonner";
+import { PhotoPourEcho } from "../../components/PhotoPourEcho";
 import { db } from "../../data/db";
 import { iso, libelleJour } from "../../lib/dates";
 import { vibrer } from "../../lib/gestes";
 import type { ContexteModule } from "../contrat";
 import { ajouterAppareil, ajouterContact, ajouterCorvees, ajouterReparation, changerAppareil, changerContact, changerReparation, etatReparation, memeNom, retirerAppareil, retirerContact, retirerReparation } from "./actions";
 import { LigneCorvee } from "./Corvee";
-import { ETATS_REPARATION, GARANTIES, aFaire, gestesPour, jourDu, lireContact, lireCorvee, texteGarantie, type Appareil, type Contact, type Corvee, type Reparation } from "./donnees";
+import { ETATS_REPARATION, GARANTIES, aFaire, gestesPour, jourDu, lienSur, lireContact, lireCorvee, texteGarantie, type Appareil, type Contact, type Corvee, type Reparation } from "./donnees";
 
 // L'entretien : ce qui est cassé en haut, ce qui s'entretient en dessous, puis les appareils et les contacts.
 
@@ -54,6 +56,12 @@ function DetailAppareil({ a, gestes, reparations, now, onFermer }: { a: Appareil
   return (
     <div className="stock-plus">
       <Champ nom="La pièce" valeur={a.piece} maxLength={30} placeholder="La pièce : « buanderie »" onChange={(piece) => changerAppareil(a.id, { piece })} />
+      <Champ nom="Le modèle" valeur={a.modele ?? ""} maxLength={60} placeholder="Le modèle, lu sur l'étiquette" onChange={(modele) => changerAppareil(a.id, { modele: modele || undefined })} />
+      <Champ nom="Le lien du mode d'emploi" valeur={a.notice ?? ""} type="url" maxLength={400} placeholder="Le lien du mode d'emploi (https://…)"
+        onChange={(v) => { const l = lienSur(v); if (v && !l) { toast("Ce lien n'est pas reconnu : colle l'adresse complète, qui commence par https://"); return; } changerAppareil(a.id, { notice: l || undefined }); }} />
+      {a.notice
+        ? <a className="bouton-texte gauche" href={a.notice} target="_blank" rel="noopener noreferrer">Ouvrir le mode d'emploi</a>
+        : a.modele && <a className="bouton-texte gauche" href={`https://duckduckgo.com/?q=${encodeURIComponent(`${a.modele} mode d'emploi pdf`)}`} target="_blank" rel="noopener noreferrer">Chercher le mode d'emploi de {a.modele}</a>}
       <label className="puce">Acheté le <input type="date" max="2099-12-31" value={a.achat ?? ""} onChange={(e) => changerAppareil(a.id, { achat: e.target.value || undefined })} /></label>
       <span className="lab">Garantie</span>
       <div className="stock-restes" role="group" aria-label={`La garantie de ${a.nom}`}>
@@ -102,6 +110,8 @@ function Carnet({ appareils, contacts, gestes, reparations, now, onQuitter }: { 
           ))}
         </ul>
         <Ajout id="ajout-appareil" nom="Ajouter un appareil" exemple="Ajouter : « lave-linge »" onAjout={(t) => ajouterAppareil(t).then((a) => a && setOuvert(a.id))} />
+        {/* V2, MA4 : la photo de l'étiquette (ou de la facture) part à Echo, qui propose l'appareil avec son modèle, son achat et sa garantie. */}
+        <PhotoPourEcho>Ajouter depuis la photo de l'étiquette</PhotoPourEcho>
       </section>
       <section className="g liste-stock corvees">
         <span className="lab">Contacts</span>
@@ -141,7 +151,7 @@ export function Entretien({ noms, proprio, now, corvees, choix }: ContexteModule
   if (carnet) return <Carnet appareils={appareils} contacts={contacts} gestes={corvees} reparations={reparations} now={now} onQuitter={() => setCarnet(false)} />;
 
   const cassees = reparations.filter((r) => r.etat < 3).sort((a, b) => a.cree - b.cree);
-  const tries = [...gestes].sort((a, b) => jourDu(a).localeCompare(jourDu(b)) || a.nom.localeCompare(b.nom));
+  const tries = [...gestes].sort((a, b) => jourDu(a, now).localeCompare(jourDu(b, now)) || a.nom.localeCompare(b.nom));
   const du = tries.find((c) => aFaire(c, now));
   const nomAppareil = (id?: string) => appareils.find((a) => a.id === id)?.nom ?? "";
   const carnetTexte = [appareils.length ? `${appareils.length} appareil${appareils.length > 1 ? "s" : ""}` : "", ...contacts.slice(0, 2).map((c) => c.role || c.nom)].filter(Boolean).join(", ");
@@ -171,7 +181,7 @@ export function Entretien({ noms, proprio, now, corvees, choix }: ContexteModule
       <section className="g liste-stock corvees">
         <span className="lab">À entretenir</span>
         <ul>
-          {tries.map((c) => <LigneCorvee key={c.id} c={c} sous={[nomAppareil(c.appareil), libelleJour(jourDu(c), now).toLowerCase()].filter(Boolean).join(", ")} ouvert={ouvert === c.id} onOuvrir={setOuvert} noms={noms} proprio={proprio} now={now} />)}
+          {tries.map((c) => <LigneCorvee key={c.id} c={c} sous={[nomAppareil(c.appareil), libelleJour(jourDu(c, now), now).toLowerCase()].filter(Boolean).join(", ")} ouvert={ouvert === c.id} onOuvrir={setOuvert} noms={noms} proprio={proprio} now={now} />)}
         </ul>
         <Ajout id="ajout-geste" nom="Ajouter un entretien" exemple="Ajouter : « détartrer la bouilloire tous les 2 mois »" onAjout={(t) => { const lu = lireCorvee(t, 90); if (lu) ajouterCorvees([{ ...lu, entretien: true }]); }} />
       </section>

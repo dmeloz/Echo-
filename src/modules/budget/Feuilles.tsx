@@ -239,6 +239,7 @@ export function FeuilleDepense({ categories, noms, proprio, depense, cat: catDep
   const [quoi, setQuoi] = useState(depense?.quoi ?? "");
   const [cat, setCat] = useState(depense?.cat ?? catDepart);
   const [qui, setQui] = useState<Payeur>(depense?.qui ?? "commun");
+  const [pour, setPour] = useState<Personne | undefined>(depense?.pour);
   const [jour, setJour] = useState(depense?.jour ?? aujourdhui);
   const [nouvelle, setNouvelle] = useState<string | null>(null);
   const c = ticket ? depense!.c : lireMontant(texte);
@@ -252,7 +253,7 @@ export function FeuilleDepense({ categories, noms, proprio, depense, cat: catDep
     if (!pret) return;
     const creee = nouvelle?.trim() ? await ajouterCategorie(nouvelle) : null;
     const x = { c: c!, quoi, cat: creee?.id ?? cat, qui, jour };
-    if (depense ? await modifierDepense(depense, x) : await ajouterDepense(x)) onFermer();
+    if (depense ? await modifierDepense(depense, { ...x, pour: pour ?? null }) : await ajouterDepense({ ...x, pour })) onFermer();
   };
   return (
     <Feuille titre={depense ? (ticket ? depense.quoi || "Ticket de caisse" : "Modifier la dépense") : "Nouvelle dépense"} onFermer={onFermer} onValider={valider}>
@@ -301,6 +302,13 @@ export function FeuilleDepense({ categories, noms, proprio, depense, cat: catDep
             <button key={id} type="button" className={`puce${id === "elle" ? " p-elle" : ""}`} aria-pressed={qui === id} onClick={() => { vibrer(4); setQui(id); }}>{n}</button>)}
         </div>
         {qui !== "commun" && <p className="aide-champ">Payé avec {qui === proprio ? "ton argent" : `l'argent de ${noms[qui]}`} : c'est noté dans Entre nous, pour que le compte commun le rende.</p>}
+      </div>
+      {/* Pour qui (V2, BU6) : à part de qui a payé. Le budget reste commun ; ça sert à filtrer le point du mois et la recherche. */}
+      <div className="champ"><span className="lab">Pour qui</span>
+        <div className="puces" role="group" aria-label="Pour qui">
+          {([[undefined, "Nous deux"], [proprio, noms[proprio]], [autre, noms[autre]]] as Array<[Personne | undefined, string]>).map(([id, n]) =>
+            <button key={id ?? "nous"} type="button" className={`puce${id === "elle" ? " p-elle" : ""}`} aria-pressed={pour === id} onClick={() => { vibrer(4); setPour(id); }}>{n}</button>)}
+        </div>
       </div>
       {depense && !ticket && <button type="button" className="bouton-texte danger gauche" onClick={() => { onFermer(); retirerDepense(depense); }}>Retirer cette dépense</button>}
       <Pied onFermer={onFermer} libelle={depense ? "Enregistrer" : "Ajouter"} pret={pret} />

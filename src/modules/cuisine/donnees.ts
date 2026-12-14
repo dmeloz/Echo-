@@ -40,7 +40,14 @@ export type Reste = "moitie" | "peu";
 export const RESTES: Array<{ id: Reste | "plein"; nom: string }> = [{ id: "plein", nom: "Plein" }, { id: "moitie", nom: "À moitié" }, { id: "peu", nom: "Presque fini" }];
 // repas : pour une boîte du batch, le jour où elle sera mangée.
 // nb : le nombre d'unités qu'il reste, quand le produit se compte (6 briques de crème). qte : la taille d'une unité (« 25 cl »).
-export interface Produit { id: string; nom: string; lieu: Lieu; avant?: string; reste?: Reste; nb?: number; qte?: string; repas?: string; cree: number }
+// suivi : « toujours à la maison » (V2, CU5), une courte liste qu'on suit en paquets ; fini, il reste dans la liste, vide (à racheter).
+export interface Produit { id: string; nom: string; lieu: Lieu; avant?: string; reste?: Reste; nb?: number; qte?: string; repas?: string; suivi?: true; vide?: true; cree: number }
+// Ce qu'on propose de suivre quand la liste est vide : des paquets du quotidien, pas des grammes.
+export const SUIVIS_PROPOSES: Array<{ nom: string; lieu: Lieu }> = [
+  { nom: "Café", lieu: "placard" }, { nom: "Lait", lieu: "frigo" }, { nom: "Œufs", lieu: "frigo" }, { nom: "Pâtes", lieu: "placard" },
+  { nom: "Riz", lieu: "placard" }, { nom: "Papier toilette", lieu: "maison" },
+];
+
 // « 6 x 25 cl » = 6 unités de 25 cl ; « 6 » = 6 unités ; « 500 g » = une quantité, pas un nombre. Une seule unité ne se compte pas.
 export function lireQuantite(texte: string): { nb?: number; qte?: string } {
   const t = texte.replace(/\s+/g, " ").trim().slice(0, 20);
@@ -341,7 +348,8 @@ export function nettoyerProduit(x: unknown): Produit | null {
   const reste = (["moitie", "peu"] as const).find((r) => r === o.reste);
   const n = nb(o.nb), qte = txt(o.qte, 20).trim(), repas = txt(o.repas, 10);
   return { id, nom, lieu: o.lieu as Lieu, ...(JOUR_ISO.test(avant) ? { avant } : {}), ...(reste ? { reste } : {}),
-    ...(n !== null && Number.isInteger(n) && n >= 1 && n <= 99 ? { nb: n } : {}), ...(qte ? { qte } : {}), ...(JOUR_ISO.test(repas) ? { repas } : {}), cree: nb(o.cree) ?? Date.now() };
+    ...(n !== null && Number.isInteger(n) && n >= 1 && n <= 99 ? { nb: n } : {}), ...(qte ? { qte } : {}), ...(JOUR_ISO.test(repas) ? { repas } : {}),
+    ...(o.suivi === true && !JOUR_ISO.test(repas) ? { suivi: true as const } : {}), ...(o.suivi === true && o.vide === true && !JOUR_ISO.test(repas) ? { vide: true as const } : {}), cree: nb(o.cree) ?? Date.now() };
 }
 export function nettoyerGouts(x: unknown): Gouts | null {
   const o = obj(x);
@@ -533,4 +541,69 @@ export function nettoyerRecette(x: unknown): Recette | null {
   const etapes = etapesRecette(o.etapes), p = nb(o.portions);
   return { cle, plat, ...(ingredients.length ? { ingredients } : {}), ...(lien ? { lien } : {}), ...(o.congele === true ? { congele: true } : {}),
     ...(etapes.length ? { etapes } : {}), ...(p !== null && Number.isInteger(p) && p >= 1 && p <= 12 ? { portions: p } : {}), avis: o.avis, fois: f !== null && f >= 1 ? Math.round(f) : 1, dernier: JOUR_ISO.test(dernier) ? dernier : "", ...(JOUR_ISO.test(precedent) ? { precedent } : {}), maj: nb(o.maj) ?? 0 };
+}
+
+/* ---------- Le mode Cuisiner (V2, CU6 et CU7) ---------- */
+
+// Une quantité pour d'autres portions : « 200 g » × 1,5 → « 300 g », « 1/2 l » → « 0,75 l », « 3 » → « 5 » (arrondi au demi
+// sous 10, à l'entier au-dessus). Sans nombre devant (« une pincée ») : telle quelle.
+const FRACTIONS: Record<string, number> = { "½": 0.5, "¼": 0.25, "¾": 0.75 };
+export function adapterQte(qte: string, ratio: number): string {
+  if (ratio === 1) return qte;
+  const m = /^\s*(\d+\s*\/\s*\d+|\d+(?:[.,]\d+)?|[½¼¾])/.exec(qte);
+  if (!m) return qte;
+  const brut = m[1].replace(/\s/g, "");
+  const n = FRACTIONS[brut] ?? (brut.includes("/") ? Number(brut.split("/")[0]) / Number(brut.split("/")[1]) : Number(brut.replace(",", ".")));
+  if (!Number.isFinite(n) || n <= 0) return qte;
+  const v = n * ratio, r = v < 10 ? Math.round(v * 2) / 2 : Math.round(v);
+  return (r === 0 ? "un peu" : String(r).replace(".", ",")) + qte.slice(m[0].length);
+}
+
+// Les durées d'une étape (« 10 min », « 1 h 30 », « 45 secondes », « 20 à 25 minutes » : la plus longue), en secondes.
+export interface Duree { texte: string; debut: number; secondes: number }
+export function dureesEtape(texte: string): Duree[] {
+  // L'unité doit finir le mot : « 2 haricots » ou « 2 minces tranches » ne sont pas des durées.
+  const re = /(\d{1,3})(?:\s*(?:à|-|–)\s*(\d{1,3}))?\s*(h(?:eures?)?|min(?:utes?)?\.?|s(?:ec(?:ondes?)?)?)(?![a-zà-ÿœæ])(?:\s*(\d{1,2})(?!\s*(?:min|s)))?/gi;
+  const res: Duree[] = [];
+  for (const m of texte.matchAll(re)) {
+    const n = Number(m[2] ?? m[1]), u = m[3].toLowerCase();
+    const s = u.startsWith("h") ? n * 3600 + Number(m[4] ?? 0) * 60 : u.startsWith("m") ? n * 60 : n;
+    if (s >= 10 && s <= 12 * 3600) res.push({ texte: m[0].trim(), debut: m.index ?? 0, secondes: s });
+  }
+  return res;
+}
+// « 10 min », « 1 h 30 », « 45 s » : le nom court d'un minuteur.
+export const nomDuree = (s: number) => (s >= 3600 ? `${Math.floor(s / 3600)} h${s % 3600 ? ` ${String(Math.round((s % 3600) / 60)).padStart(2, "0")}` : ""}` : s >= 60 ? `${Math.round(s / 60)} min` : `${s} s`);
+
+// Une étape coupée en morceaux : du texte, et les mots qui sont un ingrédient de la recette (touchés, ils montrent la quantité).
+export type Morceau = { texte: string; ingredient?: Lu };
+export function morceauxEtape(texte: string, ingredients: Lu[]): Morceau[] {
+  // Même longueur que le texte (les accents tombent, rien ne s'ajoute) : les positions trouvées valent dans le texte d'origine.
+  const simple = (s: string) => sansAccents(s);
+  const bas = simple(texte);
+  // Le nom entier d'abord, sinon son premier mot de plus de 3 lettres (« crème » pour « crème fraîche »), au pluriel près.
+  const cherches = ingredients.flatMap((i) => {
+    const n = simple(i.nom).trim(), mot = n.split(/\s+/).find((m) => m.length > 3);
+    return [n, ...(mot && mot !== n ? [mot] : [])].map((c) => ({ c, i }));
+  }).filter((x) => x.c.length > 2).sort((a, b) => b.c.length - a.c.length);
+  const pris: Array<{ de: number; a: number; i: Lu }> = [];
+  for (const { c, i } of cherches) {
+    if (pris.some((p) => p.i === i)) continue;
+    const re = new RegExp(`(^|[^a-z0-9])(${c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:s|x)?)(?=$|[^a-z0-9])`, "i");
+    const m = re.exec(bas);
+    if (!m) continue;
+    const de = m.index + m[1].length, a = de + m[2].length;
+    if (pris.some((p) => de < p.a && a > p.de)) continue;
+    pris.push({ de, a, i });
+  }
+  pris.sort((x, y) => x.de - y.de);
+  const res: Morceau[] = [];
+  let curseur = 0;
+  for (const p of pris) {
+    if (p.de > curseur) res.push({ texte: texte.slice(curseur, p.de) });
+    res.push({ texte: texte.slice(p.de, p.a), ingredient: p.i });
+    curseur = p.a;
+  }
+  if (curseur < texte.length) res.push({ texte: texte.slice(curseur) });
+  return res;
 }

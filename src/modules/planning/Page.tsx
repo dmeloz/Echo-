@@ -12,7 +12,7 @@ import { nomDe, poserReglage, useHoraires, useReglage, useTaches } from "../../d
 import { useModulesActifs } from "../registre";
 import type { ContexteModule } from "../contrat";
 import { charge, duJour, faitesDuJour, joursAVenir, proposerDeplacement, proposerRepos, trous, hm } from "./semaine";
-import { CODES, heuresDe, phraseDe, type Code } from "../../lib/horaires";
+import { CODES, heuresDe, phraseDe, type Code, type Horaire } from "../../lib/horaires";
 import { aHorairesFixes } from "../../lib/fixes";
 import { joursIcloud, sansDoublons } from "../../lib/doublons";
 import { VueMois } from "./Mois";
@@ -20,6 +20,7 @@ import { PageHoraires } from "../horaires/PageHoraires";
 import { ChoixCode } from "../horaires/Feuille";
 import { CalendarClock, Check, ChevronLeft, Plus } from "pulsoicon-react";
 import { vibrer } from "../../lib/gestes";
+import { REGLAGE_MOMENTS, momentsLibres, phraseMoments } from "../../lib/momentsLibres";
 
 type Vue = "jour" | "semaine" | "mois";
 const NOM_VUE: Record<Vue, string> = { jour: "Jour", semaine: "Semaine", mois: "Mois" };
@@ -167,7 +168,7 @@ export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: Conte
       {vue === "jour"
         ? <VueJour key={jourVu} taches={taches} jour={jourVu} today={today} now={now} noms={noms} ouvrir={ouvrir} travail={travail.get(jourVu)} travailIcloud={dIcloud.has(jourVu)} travailAutre={travailAutre.get(jourVu)} nomAutre={nomAutre} proprio={proprio} aller={aller} creer={creer}
             apercu={apercu} onApercuHeure={(h) => lu && setAjuste((a) => ({ ...a, heure: [lu.heure, h] }))} />
-        : <VueSemaine taches={taches} jours={jours} today={today} now={now} noms={noms} proprio={proprio} lautre={lautre} travail={travail} travailAutre={travailAutre} nomAutre={nomAutre} onJour={choisirJour} porte={porte} apercu={apercu} />}
+        : <VueSemaine taches={taches} jours={jours} today={today} now={now} noms={noms} proprio={proprio} lautre={lautre} travail={travail} travailAutre={travailAutre} nomAutre={nomAutre} onJour={choisirJour} porte={porte} apercu={apercu} horaires={horaires} />}
       </>}
     </>
   );
@@ -337,13 +338,16 @@ function VueJour({ taches, jour, today, now, noms, ouvrir, travail, travailIclou
   );
 }
 
-interface PropsSemaine { travail: Map<string, Code>; travailAutre: Map<string, Code>; nomAutre: string; taches: Tache[]; jours: string[]; today: string; now: Date; noms: ContexteModule["noms"]; proprio: Personne; lautre: Personne; onJour: (j: string) => void; porte: Porte; apercu?: Apercu | null }
+interface PropsSemaine { travail: Map<string, Code>; travailAutre: Map<string, Code>; nomAutre: string; taches: Tache[]; jours: string[]; today: string; now: Date; noms: ContexteModule["noms"]; proprio: Personne; lautre: Personne; onJour: (j: string) => void; porte: Porte; apercu?: Apercu | null; horaires: Horaire[] }
 
 // Garder le doigt sur une chose, puis la glisser sur un autre jour : elle y passe, avec Annuler (V2, AG6).
-function VueSemaine({ travail, travailAutre, nomAutre, taches, jours, today, now, noms, onJour, porte, apercu }: PropsSemaine) {
-
+function VueSemaine({ travail, travailAutre, nomAutre, taches, jours, today, now, noms, onJour, porte, apercu, horaires }: PropsSemaine) {
+  // Nos moments libres (V2, AG3) : quand vous êtes libres tous les deux cette semaine. Rien si un horaire manque.
+  const avecMoments = useReglage(REGLAGE_MOMENTS, true);
+  const libres = avecMoments ? phraseMoments(momentsLibres(horaires, taches, jours, now), now) : "";
   return (
     <>
+      {libres && <p className="moments-libres"><b>Libres tous les deux :</b> {libres}.</p>}
       <ul className="semaine-liste">
         {jours.map((j) => {
           const liste = duJour(taches, j, today);

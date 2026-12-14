@@ -93,6 +93,15 @@ describe("le batch du dimanche", () => {
     await annuler();
     expect((await db.cuisine_stock.toArray()).map((p) => [p.id, p.nb])).toEqual([["a", 6], ["b", undefined]]);
     expect(await db.cuisine_batch.count()).toBe(0);
+    // Un produit « toujours à la maison » fini pendant le batch reste dans la liste, vide, et part aux courses ; Annuler remet tout.
+    toast.mockClear();
+    await db.cuisine_stock.put({ id: "p", nom: "Pâtes", lieu: "placard", suivi: true, cree: 3 });
+    await finirBatch(semaine[0], aRanger, [{ id: "p", usage: "fini" }], 4000);
+    expect(await db.cuisine_stock.get("p")).toMatchObject({ suivi: true, vide: true });
+    expect((await db.cuisine_courses.toArray()).map((a) => a.nom)).toEqual(["Pâtes"]);
+    await annuler();
+    expect((await db.cuisine_stock.get("p"))!.vide).toBeUndefined();
+    expect(await db.cuisine_courses.count()).toBe(0);
   });
 
   it("une boîte sort du stock toute seule le surlendemain de son repas", async () => {

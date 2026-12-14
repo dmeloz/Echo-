@@ -59,7 +59,11 @@ export function repasDu(a: Abonne, now: Date): string | null {
 }
 
 // Un papier est rappelé le matin 7 jours avant, la veille, et le jour même. Les papiers sont à tout le foyer : chacun est prévenu.
+// Un contrat à renouveler ou à résilier est aussi rappelé six semaines avant (V2, MA4) : un préavis de résiliation dure souvent
+// un ou deux mois, sept jours avant, c'est trop tard.
 export const AVANT_PAPIER = [7, 1, 0];
+export const AVANT_CONTRAT = 42;
+export const joursDeRappel = (quoi: string) => (quoi === "renouveler" || quoi === "resilier" ? [AVANT_CONTRAT, ...AVANT_PAPIER] : AVANT_PAPIER);
 const QUOI_PAPIER: Record<string, string> = { payer: "à payer", renouveler: "à renouveler", resilier: "à résilier", repondre: "à répondre" };
 const ecartJours = (de: string, a: string) => Math.round((Date.parse(`${a}T12:00:00Z`) - Date.parse(`${de}T12:00:00Z`)) / 86_400_000);
 const francs = (c: number) => `${Math.floor(c / 100)}.${String(c % 100).padStart(2, "0")} CHF`;
@@ -144,8 +148,8 @@ export function aEnvoyer(a: Abonne, tachesLues: TacheLue[], now: Date, papiers: 
     for (const p of papiers) {
       if (!p || typeof p.titre !== "string" || typeof p.quoi !== "string" || !Object.hasOwn(QUOI_PAPIER, p.quoi) || p.fait || typeof p.echeance !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(p.echeance)) continue;
       const n = ecartJours(ici.jour, p.echeance);
-      if (!AVANT_PAPIER.includes(n)) continue;
-      const quand = n === 0 ? "aujourd'hui" : n === 1 ? "demain" : `dans ${n} jours`;
+      if (!joursDeRappel(p.quoi).includes(n)) continue;
+      const quand = n === 0 ? "aujourd'hui" : n === 1 ? "demain" : n === AVANT_CONTRAT ? "dans six semaines" : `dans ${n} jours`;
       envois.push({
         cle: `p|${a.id}|${p.id}|${p.echeance}|${n}`,
         titre: `${p.titre} : ${QUOI_PAPIER[p.quoi]} ${quand}`,

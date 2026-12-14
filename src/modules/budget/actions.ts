@@ -106,11 +106,11 @@ export async function arreterPoste(p: Poste, mois: string) {
 
 /* ---------- Les dépenses et les catégories ---------- */
 
-export interface NouvelleDepense { c: number; quoi: string; cat: string; qui: Payeur; jour?: string }
+export interface NouvelleDepense { c: number; quoi: string; cat: string; qui: Payeur; jour?: string; pour?: Personne }
 // sansBruit : pour Echo, qui montre lui-même ce qu'il a fait et sait l'annuler.
 export async function ajouterDepense(n: NouvelleDepense, now = new Date(), sansBruit = false): Promise<Depense | null> {
   if (!Number.isInteger(n.c) || n.c <= 0) return null;
-  const d: Depense = { id: nouvelId(), jour: n.jour ?? auJour(0, now), c: n.c, quoi: propre(n.quoi, 80), cat: n.cat || "divers", qui: n.qui, cree: Date.now() };
+  const d: Depense = { id: nouvelId(), jour: n.jour ?? auJour(0, now), c: n.c, quoi: propre(n.quoi, 80), cat: n.cat || "divers", qui: n.qui, cree: Date.now(), ...(n.pour ? { pour: n.pour } : {}) };
   await db.budget_depenses.add(d);
   if (!sansBruit) toast(`${d.quoi || "Dépense"} : ${chf(d.c)} CHF`, annuler(() => db.budget_depenses.delete(d.id)));
   return d;
@@ -122,9 +122,10 @@ export async function retirerDepense(d: Depense) {
 // Modifier une dépense déjà notée. Rien d'autre n'est gardé : tous les totaux (enveloppes, ce qui reste, Entre nous, le point du mois)
 // sont recalculés depuis cette ligne. Un ticket de Cuisine garde son montant et son jour (ils viennent du ticket) : on change sa catégorie
 // et qui l'a payé, sur sa ligne à lui. Changer qui a payé efface un remboursement noté (il concernait l'autre payeur).
-export type ChangementDepense = Partial<Pick<Depense, "c" | "quoi" | "cat" | "qui" | "jour">>;
+// pour : null = pour vous deux (on retire la personne).
+export type ChangementDepense = Partial<Pick<Depense, "c" | "quoi" | "cat" | "qui" | "jour">> & { pour?: Personne | null };
 // Deux états d'une dépense, comparés champ par champ (l'ordre des clés peut changer après une synchro).
-const CHAMPS_DEPENSE = ["jour", "c", "quoi", "cat", "qui", "rembourse"] as const;
+const CHAMPS_DEPENSE = ["jour", "c", "quoi", "cat", "qui", "rembourse", "pour"] as const;
 const memeDepense = (a: Depense | undefined, b: Depense) => !!a && CHAMPS_DEPENSE.every((k) => a[k] === b[k]);
 export async function modifierDepense(d: Depense, x: ChangementDepense): Promise<boolean> {
   const ticket = estTicket(d);
@@ -142,9 +143,10 @@ export async function modifierDepense(d: Depense, x: ChangementDepense): Promise
   const apres: Depense = {
     id: d.id, jour, c, quoi: ticket || x.quoi === undefined ? la.quoi : propre(x.quoi, 80), cat: x.cat || la.cat, qui, cree: la.cree,
     ...(garderRendu ? { rembourse: la.rembourse } : {}),
+    ...((x.pour === undefined ? la.pour : x.pour) ? { pour: (x.pour === undefined ? la.pour : x.pour)! } : {}),
   };
   if (memeDepense(avant, apres)) return true;
-  if (!avant && apres.qui === "commun" && apres.cat === d.cat) return true; // un ticket laissé tel quel n'a pas besoin de sa ligne
+  if (!avant && apres.qui === "commun" && apres.cat === d.cat && !apres.pour) return true; // un ticket laissé tel quel n'a pas besoin de sa ligne
   await db.budget_depenses.put(apres);
   // « Annuler » ne remet l'état d'avant que si la ligne n'a pas rechangé entre-temps.
   toast(`${apres.quoi || "Dépense"} : modifié`, annuler(async () => {
@@ -372,4 +374,73 @@ export const retirerAPayer = (id: string) => db.budget_apayer.delete(id);
 export async function retirerFacture(l: APayer) {
   await retirerAPayer(l.id);
   toast(`${l.titre} : retiré de la liste`, annuler(() => db.budget_apayer.put(l)));
+}
+
+// Le point du mois, fait à deux (V2, BU5) : « Vu pour moi ». Chacun le sien ; Annuler remet comme avant.
+export async function voirPoint(mois: string, qui: Personne, now = new Date()) {
+  const avant = await db.budget_points.get(mois);
+  if (avant?.[qui]) return;
+  await db.budget_points.put({ ...(avant ?? { mois }), [qui]: auJour(0, now) });
+  toast("Noté : vu pour toi", annuler(async () => {
+    const la = await db.budget_points.get(mois);
+    if (!la) return;
+    const reste = { ...la };
+    delete reste[qui];
+    await db.budget_points.put(reste);
+  }));
+}
+
+/* ---------- Le relevé de la banque (V2, BU7) ---------- */
+
+// Ce qu'on a gardé du relevé : les charges fixes et les factures payées (avec le jour du relevé), et les dépenses à ajouter.
+// Tout s'écrit d'un coup, avec un seul « Annuler » qui remet chaque ligne touchée comme avant (et seulement elle).
+export interface ChoixReleve {
+  compte: Compte;
+  charges: Array<{ posteId: string; mois: string; jour: string }>;
+  factures: Array<{ id: string; jour: string }>;
+  depenses: Array<{ c: number; quoi: string; cat: string; jour: string }>;
+}
+const combien = (n: number, un: string, plusieurs: string) => (n ? `${n} ${n > 1 ? plusieurs : un}` : "");
+export async function noterReleve(x: ChoixReleve, now = new Date()): Promise<number> {
+  const cochees: Array<{ posteId: string; mois: string; jour: string }> = [];
+  const payees: Array<{ id: string; jour: string; compte: boolean }> = [];
+  const ajoutees: Depense[] = [];
+  const today = auJour(0, now);
+  await db.transaction("rw", db.budget_postes, db.budget_apayer, db.budget_depenses, async () => {
+    for (const ch of x.charges) {
+      const p = await db.budget_postes.get(ch.posteId);
+      if (!p || p.payes?.[ch.mois] || ch.jour > today) continue;
+      await db.budget_postes.update(p.id, { payes: { ...(p.payes ?? {}), [ch.mois]: ch.jour } });
+      cochees.push(ch);
+    }
+    for (const f of x.factures) {
+      const l = await db.budget_apayer.get(f.id);
+      if (!l || l.paye || f.jour > today) continue;
+      // Le compte du relevé devient celui de la facture si elle n'en avait pas (le solde estimé en tient compte).
+      await db.budget_apayer.update(l.id, { paye: f.jour, ...(l.compte ? {} : { compte: x.compte }) });
+      payees.push({ id: l.id, jour: f.jour, compte: !l.compte });
+    }
+    for (const d of x.depenses) {
+      if (!Number.isInteger(d.c) || d.c <= 0 || d.jour > today) continue;
+      ajoutees.push({ id: nouvelId(), jour: d.jour, c: d.c, quoi: propre(d.quoi, 80), cat: d.cat || "divers", qui: "commun", cree: Date.now() });
+    }
+    await db.budget_depenses.bulkAdd(ajoutees);
+  });
+  const n = cochees.length + payees.length + ajoutees.length;
+  if (!n) return 0;
+  const dit = [combien(cochees.length, "charge payée", "charges payées"), combien(payees.length, "facture payée", "factures payées"), combien(ajoutees.length, "dépense ajoutée", "dépenses ajoutées")].filter(Boolean);
+  toast(`Relevé noté : ${dit.length > 1 ? `${dit.slice(0, -1).join(", ")} et ${dit[dit.length - 1]}` : dit[0]}`, { duration: 8000, ...annuler(() => db.transaction("rw", db.budget_postes, db.budget_apayer, db.budget_depenses, async () => {
+    for (const ch of cochees) {
+      const la = await db.budget_postes.get(ch.posteId);
+      if (la?.payes?.[ch.mois] !== ch.jour) continue; // décochée ou recochée entre-temps : on n'y touche pas
+      const { [ch.mois]: _coche, ...reste } = la.payes;
+      await db.budget_postes.update(ch.posteId, { payes: Object.keys(reste).length ? reste : undefined });
+    }
+    for (const f of payees) {
+      if ((await db.budget_apayer.get(f.id))?.paye !== f.jour) continue;
+      await db.budget_apayer.update(f.id, { paye: false, ...(f.compte ? { compte: undefined } : {}) });
+    }
+    await db.budget_depenses.bulkDelete(ajoutees.map((d) => d.id));
+  })) });
+  return n;
 }

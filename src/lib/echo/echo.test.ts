@@ -389,6 +389,17 @@ describe("la boucle d'Echo", () => {
     expect(r.note).toMatch(/14 jours/);
   });
 
+  it("voir_jours donne nos moments libres à deux, sauf si le réglage est éteint (V2, AG3)", async () => {
+    // Samedi 28 novembre 2026 : Sarah au repos (horaires fixes), Dany au repos aussi.
+    await db.horaires.put({ qui: "moi", jour: "2026-11-28", code: "R" });
+    const r = await OUTILS_BASE.voir_jours.lire!({ du: "2026-11-28", au: "2026-11-28" }, ctx) as { momentsLibresADeux?: string };
+    expect(r.momentsLibresADeux).toBe("samedi toute la journée");
+    await db.reglages.put({ cle: "momentsLibres", valeur: false });
+    expect(((await OUTILS_BASE.voir_jours.lire!({ du: "2026-11-28", au: "2026-11-28" }, ctx)) as { momentsLibresADeux?: string }).momentsLibresADeux).toBeUndefined();
+    await db.reglages.delete("momentsLibres");
+    await db.horaires.where("jour").equals("2026-11-28").delete();
+  });
+
   it("les horaires fixes de Sarah sont vus sans être posés", async () => {
     const r = await OUTILS_BASE.voir_jours.lire!({ du: "2026-11-26", au: "2026-11-26" }, ctx) as { jours: Array<{ travail: Record<string, string> }> };
     expect(r.jours[0].travail.Sarah).toMatch(/Travail/);

@@ -2,8 +2,8 @@ import Dexie, { type EntityTable } from "dexie";
 import type { Noms, Tache } from "../lib/types";
 import type { Horaire } from "../lib/horaires";
 import type { Article, Gouts, Habitude, Batch, Produit, Recette, Repas, Ticket, CodeConnu } from "../modules/cuisine/donnees";
-import type { APayer, Categorie, Depense, Poste, Solde } from "../modules/budget/donnees";
-import type { Appareil, Contact, Corvee, Fait, Papier, Reparation } from "../modules/maison/donnees";
+import type { APayer, Categorie, Depense, PointVu, Poste, Solde } from "../modules/budget/donnees";
+import type { Appareil, Contact, Corvee, Domaine, Fait, Papier, Reparation } from "../modules/maison/donnees";
 import type { LigneJournal } from "../lib/echo/journal";
 import type { Souvenir } from "../lib/echo/memoire";
 
@@ -42,6 +42,8 @@ export const db = new Dexie("echo") as Dexie & {
   budget_soldes: EntityTable<Solde, "id">;
   budget_apayer: EntityTable<APayer, "id">;
   maison_papiers: EntityTable<Papier, "id">;
+  maison_domaines: EntityTable<Domaine, "id">;
+  budget_points: EntityTable<PointVu, "mois">;
   // Le journal d'Echo : ce que l'assistant a fait, partagé au foyer.
   echo_journal: EntityTable<LigneJournal, "id">;
   echo_memoire: EntityTable<Souvenir, "id">;
@@ -61,6 +63,7 @@ db.version(12).stores({ maison_reparations: "id", maison_appareils: "id", maison
 
 db.version(13).stores({ maison_papiers: "id" }); // l'administration du foyer : les papiers et leurs échéances
 db.version(14).stores({ budget_postes: "id", budget_depenses: "id, jour", budget_categories: "id", budget_soldes: "id", budget_apayer: "id" }); // le budget partagé
+db.version(15).stores({ maison_domaines: "id", budget_points: "mois" }); // qui s'occupe de quoi (V2, MA3), le point du mois vu par chacun (V2, BU5)
 
 export const NOMS_DEFAUT: Noms = { moi: "Dany", elle: "Sarah" };
 

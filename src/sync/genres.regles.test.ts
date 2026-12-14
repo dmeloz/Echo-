@@ -12,7 +12,10 @@ describe("les données des modules", () => {
   });
   it("aucun genre du Budget n'est fusionné champ par champ : un montant daté ou une dépense n'a de sens qu'en entier", () => {
     for (const [genre, g] of Object.entries(GENRES))
-      if (g.table.name.startsWith("budget_")) expect(g.fusion ?? false, genre).toBe(false);
+      if (g.table.name.startsWith("budget_") && genre !== "budget_point") expect(g.fusion ?? false, genre).toBe(false);
+  });
+  it("exception voulue : le point du mois garde fusion (le « vu » de chacun, sans montant : deux « vu » posés en même temps restent tous les deux)", () => {
+    expect(GENRES.budget_point.fusion).toBe(true);
   });
   it("exception voulue : le papier de la Maison garde fusion, même avec un montant (chaque champ a un sens seul)", () => {
     expect(GENRES.papier.fusion).toBe(true);

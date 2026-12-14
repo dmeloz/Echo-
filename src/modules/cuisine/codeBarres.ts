@@ -32,7 +32,8 @@ export async function rangerScanne(t: CodeConnu, lieu: Lieu) {
   const aCode = codeValide(t.code);
   await db.transaction("rw", db.cuisine_stock, db.cuisine_codes, async () => {
     avant = (await db.cuisine_stock.toArray()).find((p) => !p.repas && p.lieu === lieu && cleDe(p.nom) === cleDe(nom));
-    if (avant) { id = avant.id; await db.cuisine_stock.update(id, { nb: Math.min(99, (avant.nb ?? 1) + 1), reste: undefined }); }
+    // Un produit suivi et fini (V2, CU5) revient à un, sans compteur.
+    if (avant) { id = avant.id; await db.cuisine_stock.update(id, { nb: avant.vide ? undefined : Math.min(99, (avant.nb ?? 1) + 1), reste: undefined, vide: undefined }); }
     else { id = nouvelId(); await db.cuisine_stock.add({ id, nom, lieu, ...(qte ? { qte } : {}), cree: Date.now() }); }
     if (aCode) { codeAvant = await db.cuisine_codes.get(t.code); await db.cuisine_codes.put({ code: t.code, nom, qte: qte ?? "" }); }
   });
@@ -40,7 +41,8 @@ export async function rangerScanne(t: CodeConnu, lieu: Lieu) {
   // Annuler retire l'unité que ce scan a ajoutée (pas celles scannées après), et rend au code le nom qu'il avait.
   toast(ancien ? `${nom} : un de plus au stock` : `${nom} : ajouté au stock`, { action: { label: "Annuler", onClick: () => db.transaction("rw", db.cuisine_stock, db.cuisine_codes, async () => {
     const p = await db.cuisine_stock.get(id);
-    if (p && (p.nb ?? 1) > 1) await db.cuisine_stock.update(id, { nb: p.nb! - 1 > 1 || ancien?.nb ? p.nb! - 1 : undefined });
+    if (p && ancien?.vide) await db.cuisine_stock.put(ancien);
+    else if (p && (p.nb ?? 1) > 1) await db.cuisine_stock.update(id, { nb: p.nb! - 1 > 1 || ancien?.nb ? p.nb! - 1 : undefined });
     else if (p && !ancien) await db.cuisine_stock.delete(id);
     if (aCode) { if (code) await db.cuisine_codes.put(code); else await db.cuisine_codes.delete(t.code); }
   }) } });

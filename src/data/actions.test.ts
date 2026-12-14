@@ -6,8 +6,9 @@ vi.stubGlobal("navigator", {});
 
 import { auJour } from "../lib/dates";
 import type { Tache } from "../lib/types";
-import { DELAI_CORBEILLE, aDemain, ajouter, cocher, decocher, donnerA, modifier, prendre, premierLancement, remettre, rendre, supprimer, viderVieilleCorbeille, vuRendue } from "./actions";
+import { DELAI_CORBEILLE, aDemain, ajouter, cocher, decocher, direMerci, donnerA, modifier, prendre, premierLancement, remettre, rendre, supprimer, viderVieilleCorbeille, vuRendue } from "./actions";
 import { db } from "./db";
+import { nettoyerTache } from "../lib/valider";
 
 const nouvelle = async (x: Partial<Tache> = {}) => {
   await ajouter({ titre: "Test", qui: "moi", jour: auJour(), heure: "", niveau: null, repete: "", note: "", ...x });
@@ -76,6 +77,20 @@ describe("les données (vraie base, en mémoire)", () => {
     expect(await db.corbeille.count()).toBe(1);
     await viderVieilleCorbeille(Date.now() + DELAI_CORBEILLE + 60_000);
     expect(await db.corbeille.count()).toBe(0);
+  });
+
+  it("merci (V2, VD5) : seulement pour ce que l'autre a fait, une fois, et décocher l'efface", async () => {
+    const t = await nouvelle();
+    await db.taches.update(t.id, { fait: 1, faitLe: auJour(), faitPar: "elle" });
+    const mienne = await nouvelle();
+    await db.taches.update(mienne.id, { fait: 1, faitLe: auJour(), faitPar: "moi" });
+    await direMerci([(await db.taches.get(t.id))!, (await db.taches.get(mienne.id))!], "Sarah");
+    expect((await db.taches.get(t.id))?.merci).toBe("moi");
+    expect((await db.taches.get(mienne.id))?.merci).toBeUndefined();
+    expect(nettoyerTache({ ...(await db.taches.get(t.id)), merci: "elle" })?.merci).toBeUndefined(); // pas de merci à soi-même
+    expect(nettoyerTache({ ...(await db.taches.get(t.id)), fait: null })?.merci).toBeUndefined();
+    await decocher(t.id);
+    expect((await db.taches.get(t.id))?.merci).toBeUndefined();
   });
 
   it("cocher note qui l'a fait", async () => {

@@ -17,6 +17,7 @@ export interface Tache {
   fait: number | null;
   faitLe: string | null;
   faitPar?: Personne; // qui l'a cochée (pour « Sarah a fait… »)
+  merci?: Personne; // V2 (VD5) : l'autre a dit merci pour cette chose faite (vu une fois sur l'accueil de qui l'a faite ; ni compteur ni historique)
   propose?: Personne; // donnée à l'autre par cette personne, qui n'a pas encore répondu (lib/proposer.ts)
   rendue?: boolean; // l'autre a répondu « Pas moi » : elle est revenue chez qui l'avait donnée, qui ne l'a pas encore vu
   ordre?: number; // rang choisi à la main, parmi les tâches de même importance

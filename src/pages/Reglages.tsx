@@ -27,6 +27,7 @@ import { MAX_SOUVENIR, MAX_SOUVENIRS } from "../../supabase/functions/_shared/ec
 import { INTERRUPTEUR } from "../lib/gestes";
 import { poserVerre, verreOpaque } from "../lib/verre";
 import { finirOuverture, lireOuverture } from "../lib/ouverture";
+import { REGLAGE_MOMENTS } from "../lib/momentsLibres";
 
 type Theme = "foyer" | "echo" | "notifications" | "agenda" | "modules" | "app";
 // Un module construit peut avoir sa propre sous-page : sa ligne arrive dans le sommaire, à son nom.
@@ -75,7 +76,7 @@ export function Reglages(props: { taches: Tache[]; noms: Noms; masques: string[]
       {theme === "foyer" && <SectionFoyer noms={noms} proprio={proprio} onRelier={onRelier} />}
       {theme === "echo" && <SectionEcho autre={noms[autre(proprio)]} />}
       {theme === "notifications" && <SectionNotifications noms={noms} proprio={proprio} />}
-      {theme === "agenda" && <><SectionTrajets /><SectionIcloud relie={relie} /></>}
+      {theme === "agenda" && <><SectionMomentsLibres autre={noms[autre(proprio)]} /><SectionTrajets /><SectionIcloud relie={relie} /></>}
       {theme === "modules" && <SectionModules masques={masques} />}
       {theme === "app" && <SectionApp taches={taches} onGuide={onGuide} toi={noms[proprio]} />}
     </div>
@@ -175,6 +176,7 @@ function Sommaire({ taches, noms, masques, proprio, onOuvrir }: { taches: Tache[
 export function SectionNotifications({ noms, proprio }: { noms: Noms; proprio: Personne }) {
   const resume = useReglage("resumeMatin", true);
   const pointSoir = useReglage("pointSoir", true);
+  const semaine = useReglage("semaineDimanche", true);
   const relie = !!useReglage<Foyer | null>("foyer", null);
   return (
     <>
@@ -187,6 +189,10 @@ export function SectionNotifications({ noms, proprio }: { noms: Noms; proprio: P
         <label className="module-ligne">
           <span><b>Le point du soir</b><small>Une carte le soir sur l'accueil : ce qui est fait, « Tout à demain » en un geste, et la dépense du jour. À l'heure du point du soir des rappels, 20 h 30 sinon.</small></span>
           <input type="checkbox" role="switch" {...INTERRUPTEUR} className="interrupteur" checked={pointSoir} onChange={() => poserReglage("pointSoir", !pointSoir)} />
+        </label>
+        <label className="module-ligne">
+          <span><b>La semaine à venir</b><small>Le dimanche, une ligne sur l'accueil propose de regarder la semaine qui vient à deux : le travail, vos moments libres, ce qui coince. « Passer » la range jusqu'au dimanche suivant.</small></span>
+          <input type="checkbox" role="switch" {...INTERRUPTEUR} className="interrupteur" checked={semaine} onChange={() => poserReglage("semaineDimanche", !semaine)} />
         </label>
       </section>
       <SectionRappels relie={relie} />
@@ -438,6 +444,19 @@ function SectionEcho({ autre: nomAutre }: { autre: string }) {
     <ManquesEcho />
     <NouveautesEcho />
   </>);
+}
+
+// Nos moments libres (V2, AG3) : une idée à essayer quelques semaines, qu'on éteint ici.
+function SectionMomentsLibres({ autre: nomAutre }: { autre: string }) {
+  const actif = useReglage(REGLAGE_MOMENTS, true);
+  return (
+    <section className="g reglages">
+      <label className="module-ligne">
+        <span><b>Nos moments libres</b><small>En vue Semaine, les matins, après-midi et soirs où {nomAutre} et toi êtes libres tous les deux, d'après vos horaires et vos rendez-vous. Echo évite d'y placer des choses à faire.</small></span>
+        <input type="checkbox" role="switch" {...INTERRUPTEUR} className="interrupteur" checked={actif} onChange={() => poserReglage(REGLAGE_MOMENTS, !actif)} />
+      </label>
+    </section>
+  );
 }
 
 // Les trois interrupteurs de l'assistant (aussi dans le parcours « Nouveau départ »).

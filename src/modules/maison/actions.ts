@@ -1,16 +1,16 @@
 import { toast } from "sonner";
 import { db } from "../../data/db";
 import { auJour, nouvelId, sansAccents } from "../../lib/dates";
-import type { Personne } from "../../lib/types";
+import { autre, type Personne } from "../../lib/types";
 import { depayerAuBudget, enFile, payerAuBudget, suivrePapier } from "./lienBudget";
-import { apresFait, devinerDossier, minutesDe, type Appareil, type Papier, type Contact, type Corvee, type EtatReparation, type Fait, type Modele, type QuiCorvee, type Reparation, type Taille } from "./donnees";
+import { MIN_MINI, apresFait, devinerDossier, minutesDe, type Appareil, type Papier, type Contact, type Corvee, type Domaine, type EtatReparation, type Fait, type Modele, type QuiCorvee, type Reparation, type Saison, type Taille } from "./donnees";
 
 // Les gestes du module Maison sur ses propres tables. Tout ce qui change montre « Annuler ».
 
 export const memeNom = (a: string, b: string) => sansAccents(a).trim() === sansAccents(b).trim();
 const annuler = (onClick: () => unknown) => ({ action: { label: "Annuler", onClick } });
 
-export interface NouvelleCorvee { nom: string; tous: number; piece?: string; taille?: Taille; qui?: QuiCorvee; entretien?: boolean; appareil?: string }
+export interface NouvelleCorvee { nom: string; tous: number; piece?: string; taille?: Taille; qui?: QuiCorvee; entretien?: boolean; appareil?: string; saison?: Saison; mini?: string }
 // Ajouter des corvées. Une corvée qui existe déjà (même nom) n'est pas doublée. Rend celles qui ont été ajoutées.
 export async function ajouterCorvees(nouvelles: NouvelleCorvee[], silencieux = false): Promise<Corvee[]> {
   const ajoutees: Corvee[] = [];
@@ -20,7 +20,7 @@ export async function ajouterCorvees(nouvelles: NouvelleCorvee[], silencieux = f
     for (const [i, n] of nouvelles.entries()) {
       const nom = n.nom.replace(/\s+/g, " ").trim().slice(0, 80);
       if (!nom || [...la, ...ajoutees].some((c) => memeNom(c.nom, nom))) continue;
-      ajoutees.push({ id: nouvelId() + i, nom, piece: n.piece ?? "", tous: Math.min(365, Math.max(1, Math.round(n.tous))), taille: n.taille ?? 2, qui: n.qui ?? "libre", fait: null, ...(n.entretien ? { entretien: true } : {}), ...(n.appareil ? { appareil: n.appareil } : {}), cree: cree + i });
+      ajoutees.push({ id: nouvelId() + i, nom, piece: n.piece ?? "", tous: Math.min(365, Math.max(1, Math.round(n.tous))), taille: n.taille ?? 2, qui: n.qui ?? "libre", fait: null, ...(n.entretien ? { entretien: true } : {}), ...(n.appareil ? { appareil: n.appareil } : {}), ...(n.saison ? { saison: n.saison } : {}), ...(n.mini ? { mini: n.mini } : {}), cree: cree + i });
     }
     await db.maison_corvees.bulkAdd(ajoutees);
   });
@@ -30,13 +30,26 @@ export async function ajouterCorvees(nouvelles: NouvelleCorvee[], silencieux = f
   return ajoutees;
 }
 export const ajouterModeles = (modeles: Modele[]) => ajouterCorvees(modeles, true);
+// Les packs de départ (V2, MA2) : les corvées choisies, et si on le veut les papiers de base. Un seul Annuler pour le tout.
+export async function ajouterPacks(modeles: Modele[], papiers: Array<{ titre: string; dossier: Papier["dossier"] }>) {
+  const corvees = await ajouterCorvees(modeles, true);
+  const ranges: Papier[] = [];
+  for (const p of papiers) { const r = await ajouterPapier({ titre: p.titre, dossier: p.dossier, note: "À compléter : la date, le montant ou la photo." }, true); if (r) ranges.push(r); }
+  const bouts = [corvees.length ? `${corvees.length} corvée${corvees.length > 1 ? "s" : ""}` : "", ranges.length ? `${ranges.length} papier${ranges.length > 1 ? "s" : ""}` : ""].filter(Boolean);
+  if (!bouts.length) { toast("C'est déjà dans la liste"); return; }
+  toast(`${bouts.join(" et ")} : ajouté${corvees.length + ranges.length > 1 ? "s" : ""}`, annuler(async () => {
+    await db.maison_corvees.bulkDelete(corvees.map((c) => c.id));
+    for (const p of ranges) await retirerPapierSansBruit(p);
+  }));
+}
 
 // C'est fait : la corvée repart pour un tour, et la ligne est gardée pour l'équilibre. Rend de quoi annuler.
-export async function faireCorvee(id: string, par: Personne, quand = Date.now()): Promise<(() => Promise<void>) | null> {
+// mini : faite en version mini (V2, MA1) : elle repart quand même pour un tour, et compte 5 minutes.
+export async function faireCorvee(id: string, par: Personne, quand = Date.now(), mini = false): Promise<(() => Promise<void>) | null> {
   return db.transaction("rw", db.maison_corvees, db.maison_faits, async () => {
     const avant = await db.maison_corvees.get(id);
     if (!avant) return null;
-    const fait: Fait = { id: nouvelId(), corvee: id, nom: avant.nom, par, quand, min: minutesDe(avant.taille) };
+    const fait: Fait = { id: nouvelId(), corvee: id, nom: avant.nom, par, quand, min: mini ? Math.min(MIN_MINI, minutesDe(avant.taille)) : minutesDe(avant.taille), ...(mini ? { mini: true as const } : {}) };
     await db.maison_corvees.put({ ...avant, fait: quand, par, report: undefined });
     await db.maison_faits.add(fait);
     return () => db.transaction("rw", db.maison_corvees, db.maison_faits, async () => {
@@ -47,6 +60,11 @@ export async function faireCorvee(id: string, par: Personne, quand = Date.now())
   });
 }
 export const cocherCorvee = (c: Corvee, par: Personne, prenom?: string) => cocherCorvees([c], par, prenom);
+// La version mini : « Rangement : fait en mini ». Elle garde l'habitude sans demander le grand ménage.
+export async function cocherMini(c: Corvee, par: Personne) {
+  const d = await faireCorvee(c.id, par, Date.now(), true);
+  if (d) toast(`${c.nom} : fait en mini`, annuler(d));
+}
 export async function cocherCorvees(cs: Corvee[], par: Personne, prenom?: string) {
   const defaire: Array<() => Promise<void>> = [];
   for (const c of cs) { const d = await faireCorvee(c.id, par); if (d) defaire.push(d); }
@@ -62,7 +80,7 @@ export async function reporterCorvee(c: Corvee, now = new Date()) {
 }
 
 // Choisir à la main qui s'en occupe efface la répartition de la semaine pour cette corvée.
-export const changerCorvee = (id: string, x: Partial<Pick<Corvee, "nom" | "piece" | "tous" | "taille" | "qui">>) => db.maison_corvees.update(id, "qui" in x ? { ...x, pris: undefined, prisJusqu: undefined } : x);
+export const changerCorvee = (id: string, x: Partial<Pick<Corvee, "nom" | "piece" | "tous" | "taille" | "qui" | "saison" | "mini">>) => db.maison_corvees.update(id, "qui" in x ? { ...x, pris: undefined, prisJusqu: undefined } : x);
 
 // Valider la répartition de la semaine : chaque corvée libre est prise par quelqu'un jusqu'au dernier jour (ou relâchée : qui = null).
 export async function poserRepartition(choix: Array<{ id: string; qui: Personne | null }>, jusqu: string, silencieux = false) {
@@ -73,6 +91,16 @@ export async function poserRepartition(choix: Array<{ id: string; qui: Personne 
   const defaire = () => db.transaction("rw", db.maison_corvees, async () => { for (const c of avant) await db.maison_corvees.update(c.id, { pris: c.pris, prisJusqu: c.prisJusqu }); });
   if (!silencieux) toast(choix.some((c) => c.qui) ? "La semaine est répartie" : "Tout est de nouveau libre", annuler(defaire));
   return defaire;
+}
+
+// « Échanger cette semaine » (V2, VD4) : ce que l'un a pris pour la semaine passe à l'autre, et l'inverse. Les corvées
+// données pour de bon à l'un (qui) ne bougent pas. Rend false s'il n'y a rien de réparti.
+export async function echangerSemaine(depuis: string): Promise<boolean> {
+  const prises = (await db.maison_corvees.toArray()).filter((c) => c.qui !== "moi" && c.qui !== "elle" && c.pris && c.prisJusqu && c.prisJusqu >= depuis);
+  if (!prises.length) return false;
+  await db.transaction("rw", db.maison_corvees, async () => { for (const c of prises) await db.maison_corvees.update(c.id, { pris: autre(c.pris!) }); });
+  toast("La semaine est échangée", annuler(() => db.transaction("rw", db.maison_corvees, async () => { for (const c of prises) await db.maison_corvees.update(c.id, { pris: c.pris }); })));
+  return true;
 }
 
 export async function retirerCorvee(c: Corvee) {
@@ -111,16 +139,18 @@ export async function retirerReparation(r: Reparation) {
 // Les réparations finies depuis plus d'un an ne servent plus à l'histoire d'un appareil.
 export const rangerReparations = (now = Date.now()) => db.maison_reparations.filter((r) => r.etat === 3 && (r.fini ?? r.cree) < now - 365 * 86_400_000).delete();
 
-export async function ajouterAppareil(nom: string): Promise<Appareil | null> {
+// plus : ce qu'on sait déjà (lu sur l'étiquette par Echo : la pièce, le modèle, l'achat, la garantie).
+export async function ajouterAppareil(nom: string, plus: Partial<Pick<Appareil, "piece" | "achat" | "garantie" | "modele" | "notice">> = {}, silencieux = false): Promise<Appareil | null> {
   const n = propre(nom, 60);
   if (!n) return null;
-  if ((await db.maison_appareils.toArray()).some((a) => memeNom(a.nom, n))) { toast("C'est déjà dans la liste"); return null; }
-  const a: Appareil = { id: nouvelId(), nom: n[0].toUpperCase() + n.slice(1), piece: "", garantie: 0, cree: Date.now() };
+  if ((await db.maison_appareils.toArray()).some((a) => memeNom(a.nom, n))) { if (!silencieux) toast("C'est déjà dans la liste"); return null; }
+  const a: Appareil = { id: nouvelId(), nom: n[0].toUpperCase() + n.slice(1), piece: propre(plus.piece ?? "", 30), garantie: plus.garantie ?? 0,
+    ...(plus.achat ? { achat: plus.achat } : {}), ...(plus.modele ? { modele: propre(plus.modele, 60) } : {}), ...(plus.notice ? { notice: plus.notice } : {}), cree: Date.now() };
   await db.maison_appareils.add(a);
-  toast(`${a.nom} : ajouté`, annuler(() => db.maison_appareils.delete(a.id)));
+  if (!silencieux) toast(`${a.nom} : ajouté`, annuler(() => db.maison_appareils.delete(a.id)));
   return a;
 }
-export const changerAppareil = (id: string, x: Partial<Pick<Appareil, "piece" | "achat" | "garantie">>) => db.maison_appareils.update(id, x);
+export const changerAppareil = (id: string, x: Partial<Pick<Appareil, "piece" | "achat" | "garantie" | "modele" | "notice">>) => db.maison_appareils.update(id, x);
 export async function retirerAppareil(a: Appareil) {
   await db.maison_appareils.delete(a.id);
   toast(`${a.nom} : retiré`, annuler(() => db.maison_appareils.put(a)));
@@ -203,3 +233,23 @@ export const retirerPapier = (p: Papier, oublier: (noms: string[]) => Promise<vo
   const finir = () => { if (annule || fini) return; fini = true; oublier(p.photos).catch(() => {}); };
   toast(`${p.titre} : retiré`, { ...annuler(() => { annule = true; return enFile(async () => { await db.maison_papiers.put(p); await suivrePapier(null, p); }); }), onAutoClose: finir, onDismiss: finir });
 });
+
+/* ---------- Qui s'occupe de quoi (V2, MA3) ---------- */
+
+// Ajouter un domaine : la personne qui l'écrit en est responsable d'office (on change d'un toucher). Pas de doublon.
+export async function ajouterDomaine(nom: string, qui: Domaine["qui"]): Promise<Domaine | null> {
+  const n = propre(nom, 40);
+  if (!n) return null;
+  if ((await db.maison_domaines.toArray()).some((d) => memeNom(d.nom, n))) { toast("C'est déjà dans la liste"); return null; }
+  const d: Domaine = { id: nouvelId(), nom: n[0].toUpperCase() + n.slice(1), qui, fait: "", cree: Date.now() };
+  await db.maison_domaines.add(d);
+  toast(`${d.nom} : ajouté`, annuler(() => db.maison_domaines.delete(d.id)));
+  return d;
+}
+// Changer le responsable retire l'aide si c'est la même personne.
+export const changerDomaine = (d: Domaine, x: Partial<Pick<Domaine, "qui" | "aide" | "fait">>) =>
+  db.maison_domaines.update(d.id, { ...x, ...("qui" in x && (x.qui === "nous" || x.qui === d.aide) ? { aide: undefined } : {}) });
+export async function retirerDomaine(d: Domaine) {
+  await db.maison_domaines.delete(d.id);
+  toast(`${d.nom} : retiré`, annuler(() => db.maison_domaines.put(d)));
+}

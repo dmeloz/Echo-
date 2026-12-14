@@ -111,14 +111,14 @@ async function entrer(foyerId: string, place: Personne, userId: string) {
   const memeFoyer = (await lireFoyer())?.id === foyerId;
   // Ce rangement n'est pas un changement à envoyer : vider puis réécrire une table (échange des places) ferait partir
   // des suppressions vers le foyer. Ce qui doit partir est noté juste après (partager), d'après ce que le téléphone contient vraiment.
-  await db.transaction("rw", [db.taches, db.horaires, db.photos, db.reglages, db.corbeille, db.cuisine_courses, db.cuisine_gouts, db.cuisine_tickets, db.maison_corvees, db.maison_faits, db.budget_postes, db.budget_depenses, db.budget_apayer], async (tx) => {
+  await db.transaction("rw", [db.taches, db.horaires, db.photos, db.reglages, db.corbeille, db.cuisine_courses, db.cuisine_gouts, db.cuisine_tickets, db.maison_corvees, db.maison_faits, db.maison_domaines, db.budget_postes, db.budget_depenses, db.budget_apayer, db.budget_points], async (tx) => {
     marquerDistante(tx);
     const ex = (await db.taches.filter((t) => !!t.ex).toArray()).map((t) => t.id);
     await db.taches.bulkDelete(ex);
     await db.photos.where("tacheId").anyOf(ex).delete();
     // Les tâches notées « pour moi » sur ce téléphone restent à la bonne personne.
     if (avant && avant !== place && !memeFoyer) {
-      const tache = <T extends Pick<Tache, "qui" | "faitPar" | "propose">>(t: T): T => ({ ...t, ...(t.qui === "nous" ? {} : { qui: inv(t.qui) }), ...(t.faitPar ? { faitPar: inv(t.faitPar) } : {}), ...(t.propose ? { propose: inv(t.propose) } : {}) });
+      const tache = <T extends Pick<Tache, "qui" | "faitPar" | "propose" | "merci">>(t: T): T => ({ ...t, ...(t.qui === "nous" ? {} : { qui: inv(t.qui) }), ...(t.faitPar ? { faitPar: inv(t.faitPar) } : {}), ...(t.propose ? { propose: inv(t.propose) } : {}), ...(t.merci ? { merci: inv(t.merci) } : {}) });
       const taches = await db.taches.toArray();
       await db.taches.bulkPut(taches.map(tache));
       const corbeille = await db.corbeille.toArray();
@@ -140,12 +140,18 @@ async function entrer(foyerId: string, place: Personne, userId: string) {
       await db.maison_corvees.bulkPut(corvees.map((c) => ({ ...c, qui: c.qui === "libre" ? c.qui : inv(c.qui), ...(c.par ? { par: inv(c.par) } : {}), ...(c.pris ? { pris: inv(c.pris) } : {}) })));
       const faits = await db.maison_faits.toArray();
       await db.maison_faits.bulkPut(faits.map((f) => ({ ...f, par: inv(f.par) })));
+      // Qui s'occupe de quoi : le responsable et son aide suivent la personne.
+      const domaines = await db.maison_domaines.toArray();
+      await db.maison_domaines.bulkPut(domaines.map((d) => ({ ...d, qui: d.qui === "nous" ? d.qui : inv(d.qui), ...(d.aide ? { aide: inv(d.aide) } : {}) })));
       // Budget : le salaire, les charges perso et le virement de chacun suivent la personne (les lignes de départ ont la place dans leur id).
       const postes = await db.budget_postes.toArray();
       await db.budget_postes.clear();
       await db.budget_postes.bulkPut(postes.map((p) => ({ ...p, id: p.id.replace(/-(moi|elle)$/, (_m, q: Personne) => "-" + inv(q)), ...(p.qui ? { qui: inv(p.qui) } : {}), ...(typeof p.partage === "number" ? { partage: 100 - p.partage } : {}), valeurs: p.valeurs.map((v) => ({ ...v, ...(v.par ? { par: inv(v.par) } : {}) })) })));
       const depenses = await db.budget_depenses.toArray();
-      await db.budget_depenses.bulkPut(depenses.map((d) => ({ ...d, qui: d.qui === "commun" ? d.qui : inv(d.qui) })));
+      await db.budget_depenses.bulkPut(depenses.map((d) => ({ ...d, qui: d.qui === "commun" ? d.qui : inv(d.qui), ...(d.pour ? { pour: inv(d.pour) } : {}) })));
+      // Le point du mois vu par chacun (V2, BU5) : le « vu » suit la personne.
+      const points = await db.budget_points.toArray();
+      await db.budget_points.bulkPut(points.map((p) => ({ mois: p.mois, ...(p.elle ? { moi: p.elle } : {}), ...(p.moi ? { elle: p.moi } : {}) })));
       const apayer = await db.budget_apayer.toArray();
       await db.budget_apayer.bulkPut(apayer.map((l) => (l.compte === "moi" || l.compte === "elle" ? { ...l, compte: inv(l.compte) } : l)));
     }
@@ -317,7 +323,7 @@ const CHAMPS: Record<string, string> = {
   qui: "pour qui", repete: "la répétition", etapes: "les étapes", fait: "la case", nom: "le nom", qte: "la quantité",
 };
 // Les champs qui vont avec un autre (cocher change aussi le jour et l'auteur) : on ne les nomme pas.
-const DISCRETS = new Set(["faitLe", "faitPar", "suite", "ical", "par", "propose", "rendue"]);
+const DISCRETS = new Set(["faitLe", "faitPar", "suite", "ical", "par", "propose", "rendue", "merci"]);
 function liste(mots: string[]) { return mots.length < 2 ? mots.join("") : mots.slice(0, -1).join(", ") + " et " + mots[mots.length - 1]; }
 export function phraseConflit(k: Conflit, prenom: string): string {
   const quoi = k.nom ? `« ${k.nom} »` : "une ligne";

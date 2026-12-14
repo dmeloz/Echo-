@@ -38,7 +38,7 @@ export async function preparerDemande(aPrevoir: Besoin[], noms: Noms, semaine: s
     gamellePour: mangeur ? noms[mangeur] : "",
     gouts: gouts.map((g) => ({ prenom: noms[g.qui], aime: g.aime, evite: g.evite, rechauffe: g.rechauffe })),
     // Ce qu'il y a à manger à la maison, le frigo d'abord (ce qui presse en tête) : Echo part de là.
-    stock: stock.filter((p) => p.lieu !== "maison" && p.reste !== "peu" && !p.repas)
+    stock: stock.filter((p) => p.lieu !== "maison" && p.reste !== "peu" && !p.vide && !p.repas)
       .sort((a, b) => ORDRE.indexOf(a.lieu) - ORDRE.indexOf(b.lieu) || (a.avant ?? "9").localeCompare(b.avant ?? "9"))
       .slice(0, 60).map((p) => ({ nom: p.nom.replace(/\s+/g, " ").trim(), avant: p.avant ?? "", lieu: p.lieu, moitie: p.reste === "moitie" })),
     aujourdhui: auJour(0, now),
@@ -107,7 +107,7 @@ export async function versCourses(repas: Repas[], choix?: ReadonlySet<string>, r
       }
     }
     const presents = new Set(liste.map((a) => cleDe(a.nom)));
-    const stock = choix ? [] : (await db.cuisine_stock.toArray()).filter((p) => p.reste !== "peu");
+    const stock = choix ? [] : (await db.cuisine_stock.toArray()).filter((p) => p.reste !== "peu" && !p.vide);
     crees = manquants(repas, stock).filter((m) => !presents.has(cleDe(m.nom)) && (!choix || choix.has(cleDe(m.nom))))
       .map((m, i) => ({ ...nouvelArticle(m, par, habitudes, i), pour: m.jours }));
     await db.cuisine_courses.bulkAdd(crees);
@@ -116,7 +116,7 @@ export async function versCourses(repas: Repas[], choix?: ReadonlySet<string>, r
 }
 const dire = (n: number) => `${n} article${n > 1 ? "s" : ""} ajouté${n > 1 ? "s" : ""} aux courses`;
 // Ce que ces repas demandent et qu'on a déjà (le même stock que versCourses : pas ce qui est presque fini).
-const dejaLa = async (repas: Repas[]) => phraseStock(dejaAuStock(repas, (await db.cuisine_stock.toArray()).filter((p) => p.reste !== "peu")));
+const dejaLa = async (repas: Repas[]) => phraseStock(dejaAuStock(repas, (await db.cuisine_stock.toArray()).filter((p) => p.reste !== "peu" && !p.vide)));
 
 // « Changer » : un autre plat pour ce jour, sans reproposer celui-ci ni ceux de la semaine.
 // Si le jour a changé pendant l'attente (écrit à la main, retiré), la réponse d'Echo est laissée de côté.

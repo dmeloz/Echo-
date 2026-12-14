@@ -94,7 +94,8 @@ describe("rejoindre à nouveau le foyer", () => {
     await db.maison_faits.put({ id: "f", corvee: "v", nom: "Vaisselle", par: "moi", quand: 5, min: 10 });
     await db.maison_papiers.put({ id: "p", titre: "Bail", dossier: "logement", emetteur: "", note: "", quoi: "", repete: "", photos: [], cree: 1 });
     await db.budget_depenses.put({ id: "x", jour: "2026-11-27", c: 1200, quoi: "Pain", cat: "courses", qui: "moi", cree: 1 });
-    await db.taches.put(tache("t", { qui: "moi", fait: 3, faitLe: auJour(), faitPar: "moi" }));
+    await db.taches.put(tache("t", { qui: "moi", fait: 3, faitLe: auJour(), faitPar: "moi", merci: "elle" }));
+    await db.maison_domaines.put({ id: "d", nom: "Voiture", qui: "moi", aide: "elle", fait: "", cree: 1 });
     await db.corbeille.put({ id: "k", tache: tache("k", { qui: "elle" }), par: "Dany", quand: 1 });
     etat.rpc.rejoindre_foyer = () => [{ foyer: "F", place: "elle" }];
 
@@ -105,7 +106,8 @@ describe("rejoindre à nouveau le foyer", () => {
     expect(await db.maison_corvees.get("l")).toMatchObject({ qui: "libre", par: "moi", pris: "elle", prisJusqu: "2026-12-06" });
     expect((await db.maison_faits.get("f"))?.par).toBe("elle");
     expect((await db.budget_depenses.get("x"))?.qui).toBe("elle");
-    expect(await db.taches.get("t")).toMatchObject({ qui: "elle", faitPar: "elle" });
+    expect(await db.taches.get("t")).toMatchObject({ qui: "elle", faitPar: "elle", merci: "moi" });
+    expect(await db.maison_domaines.get("d")).toMatchObject({ qui: "elle", aide: "moi" });
     expect((await db.corbeille.get("k"))?.tache.qui).toBe("moi");
     expect(await db.maison_papiers.get("p")).toBeTruthy(); // un papier n'est à personne : il ne change pas
     // Et c'est bien la version échangée qui est partie au foyer.

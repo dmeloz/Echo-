@@ -10,6 +10,7 @@ import { plusJours } from "../../lib/dates";
 import { alertesBudget, avecTickets, debutBudget, matinBudget, type Alerte, type Categorie } from "./donnees";
 import { OUTILS_BUDGET } from "./outilsEcho";
 import { TuileBudget } from "./Tuile";
+import { SemaineBudget } from "./AVenir";
 
 // Le budget partagé du foyer  : ce qui reste à chacun, les charges, les comptes.
 // Le module Maison lui passe les factures à payer par ajouterAPayer / estPaye (actions.ts).
@@ -37,6 +38,7 @@ export const budget: Module = {
   Page: lazy(() => import("./Page").then((m) => ({ default: m.PageBudget }))), // chargée à la première ouverture
   Tuile: TuileBudget,
   Journee: JourneeBudget,
+  Semaine: SemaineBudget,
   Carte: CarteBudget,
   outils: OUTILS_BUDGET,
   // Le résumé du matin : les charges à l'année et les factures qui tombent ce jour-là (celles des Papiers seulement si la Maison est masquée).

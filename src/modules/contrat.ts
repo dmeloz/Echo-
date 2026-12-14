@@ -35,6 +35,9 @@ export interface Module {
   // Sa carte du « Foyer en direct » sur l'accueil (components/CarteVivante) : ce qui compte maintenant, avec un geste sur place.
   // Quand elle existe, elle remplace sa ligne « Journee » sur l'accueil (la ligne reste dans la vue Jour de l'Agenda). Rien à dire : null.
   Carte?: ComponentType<ContexteModule>;
+  // Son bloc dans « La semaine à venir », le rituel facultatif du dimanche (V2, VD4) : ctx.jour = le lundi qui vient, sept jours.
+  // Court : un petit titre, une ou deux phrases, un geste au plus. Rien à dire : null.
+  Semaine?: ComponentType<ContexteModule>;
   // Ce que le module a à dire dans le résumé du matin : de courtes phrases, sans mise en forme. Le résumé en montre 2 au plus par module.
   // jour : la journée racontée (demain, pour le résumé du soir : demain vaut alors true). Rien à dire : une liste vide.
   matin?: (c: { jour: string; demain: boolean }) => Promise<string[]>;

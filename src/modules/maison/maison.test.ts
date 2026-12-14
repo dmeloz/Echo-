@@ -10,8 +10,10 @@ vi.stubGlobal("localStorage", { getItem: (k: string) => stock.get(k) ?? null, se
 import { db } from "../../data/db";
 import { lireFile } from "../../sync/file";
 import { appliquer } from "../../sync/moteur";
+import { ajouterDomaine, ajouterPacks, changerDomaine, cocherMini, echangerSemaine } from "./actions";
+import { MOTS_BESOIN, PACK_PAPIERS, PACK_SAISON, enPause, fraicheur, modeleDuPack, modelesDu, nettoyerDomaine, pieces, reprise, textePause } from "./donnees";
 import { ajouterAppareil, ajouterContact, ajouterCorvees, ajouterPapier, ajouterPhotosPapier, changerPapier, retirerPapierSansBruit, retirerPhotoPapier, ajouterReparation, papierFait, retirerPapier, cocherCorvee, etatReparation, faireCorvee, rangerFaits, rangerReparations, reporterCorvee, retirerCorvee } from "./actions";
-import { matinPapiers, papiersDu, aPayer, apresFait, bientot, devinerDossier, lireMontant, lirePapier, nettoyerPapier, quandPapier, texteMontant, type Papier, aFaire, besoin, deborde, ditFait, equilibre, gestesPour, jourDu, lireContact, lireCorvee, nettoyerAppareil, nettoyerContact, nettoyerCorvee, nettoyerFait, nettoyerReparation, nomRythme, parts, pour, pourMoi, texteGarantie, trouverCorvees, type Corvee } from "./donnees";
+import { matinPapiers, papiersDu, aPayer, apresFait, bientot, devinerDossier, lireMontant, lirePapier, nettoyerPapier, quandPapier, texteMontant, type Papier, aFaire, besoin, deborde, ditFait, equilibre, gestesPour, jourDu, lireContact, lireCorvee, nettoyerAppareil, nettoyerContact, nettoyerCorvee, nettoyerFait, nettoyerReparation, nomRythme, parts, pour, pourMoi, texteGarantie, trouverCorvees, type Corvee, expireBientot, lienSur, type Appareil } from "./donnees";
 import { maison } from "./index";
 import { OUTILS_MAISON } from "./outilsEcho";
 
@@ -23,7 +25,7 @@ const ctx = { noms: { moi: "Dany", elle: "Sarah" }, proprio: "moi" as const, now
 const annuler = () => (toast.mock.calls.at(-1)![1] as { action: { onClick: () => Promise<unknown> } }).action.onClick();
 
 beforeEach(async () => {
-  await Promise.all([db.maison_corvees.clear(), db.maison_faits.clear(), db.maison_reparations.clear(), db.maison_appareils.clear(), db.maison_contacts.clear(), db.maison_papiers.clear(), db.budget_apayer.clear(), db.photos.clear(), db.reglages.clear()]);
+  await Promise.all([db.maison_corvees.clear(), db.maison_faits.clear(), db.maison_domaines.clear(), db.maison_reparations.clear(), db.maison_appareils.clear(), db.maison_contacts.clear(), db.maison_papiers.clear(), db.budget_apayer.clear(), db.photos.clear(), db.reglages.clear()]);
   stock.clear(); toast.mockClear();
 });
 
@@ -159,8 +161,8 @@ describe("la barre d'Echo et les outils", () => {
     await db.maison_corvees.bulkAdd([corvee({ fait: midi("2026-11-19").getTime(), par: "elle" }), corvee({ id: "c2", nom: "Draps", tous: 14, fait: NOW.getTime() - J, par: "moi", qui: "elle" })]);
     const r = (await OUTILS_MAISON.voir_maison.lire!({}, ctx)) as { corvees: Array<Record<string, string>> };
     expect(r.corvees).toMatchObject([
-      { nom: "Passer l'aspirateur", etat: "à faire aujourd'hui", pour: "libre (celui qui la fait)", revient: "chaque semaine", derniereFois: "il y a 8 jours par Sarah" },
-      { nom: "Draps", etat: "peut attendre", pour: "Sarah" },
+      { nom: "Passer l'aspirateur", etat: "c'est le moment", pour: "libre (celui qui la fait)", revient: "chaque semaine", derniereFois: "il y a 8 jours par Sarah" },
+      { nom: "Draps", etat: "frais, peut attendre", pour: "Sarah" },
     ]);
   });
   it("corvee_faite : petite chose pour soi, demandée pour l'autre, et se défait", async () => {
@@ -504,5 +506,123 @@ describe("Maison : les papiers dans le résumé du matin", () => {
   it("le soir, parle de demain et ne gronde pas pour ce qui reste", () => {
     const l = [p({}), p({ id: "b", titre: "Swisscom" }), p({ id: "c", titre: "Serafe", echeance: "2026-11-27" })];
     expect(matinPapiers(l, "2026-11-28", true)).toEqual(["2 papiers à régler demain : Loyer, Swisscom.", expect.stringContaining("Serafe : à payer, pas encore fait")]);
+  });
+});
+
+describe("V2 : la fraîcheur, les packs, qui s'occupe de quoi", () => {
+  it("une corvée de saison est en pause hors saison, fraîche, et dit quand elle reprend", () => {
+    const balcon = corvee({ nom: "Balcon", saison: "ete", tous: 30, fait: midi("2026-09-01").getTime() });
+    expect(enPause(balcon, NOW)).toBe(true);
+    expect([besoin(balcon, NOW), fraicheur(balcon, NOW), deborde(balcon, NOW), aFaire(balcon, NOW)]).toEqual([1, 1, false, false]);
+    expect(reprise(balcon, NOW)).toBe("2027-04-01");
+    expect(textePause(balcon, NOW)).toBe("en pause jusqu'en avril");
+    expect(jourDu(balcon, NOW)).toBe("2027-04-01");
+    // En saison, l'intervalle repart du jour où elle a été faite.
+    expect(enPause(balcon, midi("2027-05-01"))).toBe(false);
+    expect(aFaire(balcon, midi("2027-05-01"))).toBe(true);
+    // Le premier jour de la saison, elle est à faire, sans arriver « en retard » de la saison d'avant.
+    expect(jourDu(balcon, midi("2027-04-01"))).toBe("2027-04-01");
+    expect(deborde(balcon, midi("2027-04-01"))).toBe(false);
+    expect(jourDu(balcon, midi("2027-05-01"))).toBe("2027-04-01");
+    // L'hiver passe d'une année à l'autre : la saison a ouvert le 1er octobre.
+    expect(jourDu(corvee({ saison: "hiver", tous: 30, fait: midi("2026-03-01").getTime() }), midi("2027-01-10"))).toBe("2026-10-01");
+    const radiateurs = corvee({ saison: "hiver" });
+    expect(enPause(radiateurs, NOW)).toBe(false);
+  });
+  it("la fraîcheur se vide sans passer sous zéro, et chaque pièce prend sa corvée la moins fraîche", () => {
+    const a = corvee({ fait: midi("2026-11-27").getTime() }), b = corvee({ id: "c2", fait: midi("2026-11-01").getTime() }), c = corvee({ id: "c3", piece: "", fait: midi("2026-11-24").getTime() });
+    expect(fraicheur(a, NOW)).toBe(1);
+    expect(fraicheur(b, NOW)).toBe(0);
+    expect(fraicheur(c, NOW)).toBeCloseTo(4 / 7);
+    const ps = pieces([a, b, c], NOW);
+    expect(ps.map((x) => [x.piece, x.besoin])).toEqual([["Salon", 3], ["Partout", 1]]);
+    expect(MOTS_BESOIN[ps[0].besoin]).toBe("c'est le moment");
+  });
+  it("la version mini compte comme faite, pour 5 minutes, et se défait", async () => {
+    const c = corvee({ taille: 3, mini: "5 minutes de rangement" });
+    await db.maison_corvees.add(c);
+    await cocherMini(c, "moi");
+    expect((await db.maison_corvees.get("c1"))!.fait).toBeGreaterThan(0);
+    expect(await db.maison_faits.toArray()).toMatchObject([{ par: "moi", min: 5, mini: true }]);
+    await annuler();
+    expect((await db.maison_corvees.get("c1"))!.fait).toBeNull();
+    expect(await db.maison_faits.count()).toBe(0);
+    expect(nettoyerCorvee({ ...c, saison: "printemps", mini: "  vite  " })).toMatchObject({ mini: "vite" });
+    expect(nettoyerCorvee({ ...c, saison: "printemps" })!.saison).toBeUndefined();
+    expect(nettoyerFait({ id: "f", par: "moi", quand: 1, min: 5, mini: true })!.mini).toBe(true);
+  });
+  it("les packs : trois niveaux, sans doublon, avec saisons et papiers, et un seul Annuler", async () => {
+    expect(modelesDu("tranquille").length).toBeLessThan(modelesDu("standard").length);
+    expect(modelesDu("standard").length).toBeLessThan(modelesDu("soigne").length);
+    expect(modelesDu("soigne").find((m) => m.nom === "Passer l'aspirateur")!.tous).toBe(3);
+    expect(modeleDuPack("Faire le lit", "tranquille")!.tous).toBe(1); // pas dans ce niveau : le rythme le plus proche
+    await db.maison_corvees.add(corvee({ nom: "Vaisselle" }));
+    await ajouterPacks([...modelesDu("tranquille"), ...PACK_SAISON], PACK_PAPIERS.slice(0, 2));
+    const toutes = await db.maison_corvees.toArray();
+    expect(toutes.filter((c) => c.nom === "Vaisselle")).toHaveLength(1);
+    expect(toutes.find((c) => c.nom === "Purger les radiateurs")).toMatchObject({ saison: "hiver", tous: 365 });
+    expect(toutes.find((c) => c.nom === "Tester le détecteur de fumée")).toMatchObject({ entretien: true });
+    expect(toutes.find((c) => c.nom === "Nettoyer la salle de bain")!.mini).toBe("Lavabo et miroir, 5 minutes");
+    expect((await db.maison_papiers.toArray()).map((p) => p.titre).sort()).toEqual(["Caisse maladie", "Déclaration d'impôts"]);
+    await annuler();
+    expect(await db.maison_corvees.count()).toBe(1);
+    expect(await db.maison_papiers.count()).toBe(0);
+  });
+  it("qui s'occupe de quoi : un responsable, une aide qui n'est pas lui, rien en double", async () => {
+    const d = (await ajouterDomaine("voiture", "moi"))!;
+    expect(d).toMatchObject({ nom: "Voiture", qui: "moi", fait: "" });
+    expect(await ajouterDomaine("Voiture ", "elle")).toBeNull();
+    await changerDomaine(d, { aide: "elle" });
+    expect((await db.maison_domaines.get(d.id))!.aide).toBe("elle");
+    await changerDomaine((await db.maison_domaines.get(d.id))!, { qui: "elle" });
+    const apres = (await db.maison_domaines.get(d.id))!;
+    expect([apres.qui, apres.aide]).toEqual(["elle", undefined]);
+    expect(nettoyerDomaine({ id: "x", nom: "Plantes", qui: "elle", aide: "elle", fait: "arrosées" })).toEqual({ id: "x", nom: "Plantes", qui: "elle", fait: "arrosées", cree: expect.any(Number) });
+    expect(nettoyerDomaine({ id: "x", nom: "Plantes", qui: "lui" })!.qui).toBe("nous");
+    const r = (await OUTILS_MAISON.voir_maison.lire!({}, ctx)) as { quiSOccupeDeQuoi: unknown };
+    expect(r.quiSOccupeDeQuoi).toEqual([{ domaine: "Voiture", responsable: "Sarah" }]);
+  });
+
+  it("appareils : le modèle et le lien du mode d'emploi (https seulement) ; ce qui expire dans 90 jours", () => {
+    expect(lienSur(" https://exemple.ch/notice.pdf ")).toBe("https://exemple.ch/notice.pdf");
+    expect([lienSur("http://exemple.ch"), lienSur("javascript:alert(1)"), lienSur("notice")]).toEqual(["", "", ""]);
+    expect(nettoyerAppareil({ id: "a", nom: "Four", modele: " V-Zug ", notice: "javascript:x", garantie: 24, cree: 1 })).toEqual({ id: "a", nom: "Four", piece: "", garantie: 24, modele: "V-Zug", cree: 1 });
+    const pap = (x: Partial<Papier>): Papier => ({ id: "p", titre: "Assurance", dossier: "assurances", emetteur: "", note: "", quoi: "resilier", echeance: "2027-01-15", repete: "", photos: [], cree: 1, ...x });
+    const app = (x: Partial<Appareil>): Appareil => ({ id: "a", nom: "Lave-linge", piece: "", achat: "2025-01-10", garantie: 24, cree: 1, ...x });
+    const e = expireBientot([pap({}), pap({ id: "q", quoi: "payer" }), pap({ id: "r", echeance: "2027-06-01" }), pap({ id: "s", fait: "2026-11-20" })], [app({}), app({ id: "b", garantie: 0 }), app({ id: "c", achat: "2020-01-01" })], NOW);
+    expect(e.map((x) => x.cle)).toEqual(["garantie:a", "papier:p"]);
+    expect(e.map((x) => x.texte)).toEqual(["Lave-linge : la garantie finit le 10 janvier", "Assurance : à résilier le 15 janvier"]);
+  });
+  it("Echo ajoute un appareil lu sur une étiquette, sans doublon, et se défait", async () => {
+    await db.maison_appareils.clear();
+    const a = await OUTILS_MAISON.ajouter_appareil.preparer!({ nom: "lave-linge", piece: "Salle de bain", modele: "Bosch WAN28K40", achat: "2026-10-03", garantieMois: 24, notice: "http://pas-sur" }, ctx);
+    if (typeof a === "string") throw new Error(a);
+    expect(a.details).toEqual(["Bosch WAN28K40", "Salle de bain", "Sous garantie jusqu'au 3 octobre 2028"]);
+    const defaire = await a.faire();
+    expect(await db.maison_appareils.toArray()).toEqual([expect.objectContaining({ nom: "Lave-linge", modele: "Bosch WAN28K40", achat: "2026-10-03", garantie: 24 })]);
+    expect((await db.maison_appareils.toArray())[0].notice).toBeUndefined();
+    expect(await OUTILS_MAISON.ajouter_appareil.preparer!({ nom: "Lave-linge", piece: "", modele: "", achat: "", garantieMois: 0, notice: "" }, ctx)).toMatch(/déjà/);
+    await defaire!();
+    expect(await db.maison_appareils.count()).toBe(0);
+    // Une date d'achat dans le futur est laissée de côté.
+    const b = await OUTILS_MAISON.ajouter_appareil.preparer!({ nom: "Frigo", piece: "", modele: "", achat: "2027-05-01", garantieMois: 24, notice: "" }, ctx);
+    if (typeof b === "string") throw new Error(b);
+    expect(b.details).toEqual(["garantie 24 mois, date d'achat à compléter"]);
+  });
+  it("échanger cette semaine (V2, VD4) : ce qui est pris passe à l'autre, pas ce qui est donné pour de bon, et se défait", async () => {
+    await db.maison_corvees.clear();
+    const base = { piece: "", tous: 7, taille: 2 as const, fait: null, cree: 1 };
+    await db.maison_corvees.bulkPut([
+      { ...base, id: "a", nom: "Aspirateur", qui: "libre", pris: "moi", prisJusqu: "2026-12-05" },
+      { ...base, id: "b", nom: "Linge", qui: "libre", pris: "elle", prisJusqu: "2026-12-05" },
+      { ...base, id: "c", nom: "Poubelles", qui: "moi" },
+      { ...base, id: "d", nom: "Vitres", qui: "libre", pris: "moi", prisJusqu: "2026-11-20" }, // une ancienne semaine
+    ]);
+    expect(await echangerSemaine("2026-11-30")).toBe(true);
+    const apres = await db.maison_corvees.toArray();
+    expect(apres.map((c) => [c.id, c.qui, c.pris])).toEqual([["a", "libre", "elle"], ["b", "libre", "moi"], ["c", "moi", undefined], ["d", "libre", "moi"]]);
+    await annuler();
+    expect((await db.maison_corvees.get("a"))?.pris).toBe("moi");
+    expect(await echangerSemaine("2026-12-07")).toBe(false);
   });
 });

@@ -7,6 +7,7 @@ import { ReglagesCuisine } from "./ReglagesCuisine";
 import { TuileCuisine } from "./Tuile";
 import { JourneeCuisine } from "./Journee";
 import { OUTILS_CUISINE } from "./outilsEcho";
+import { SemaineCuisine } from "./AVenir";
 
 export const cuisine: Module = {
   id: "cuisine",
@@ -17,6 +18,7 @@ export const cuisine: Module = {
   Page: lazy(() => import("./Page").then((m) => ({ default: m.PageCuisine }))), // chargée à la première ouverture
   Tuile: TuileCuisine,
   Journee: JourneeCuisine,
+  Semaine: SemaineCuisine,
   Carte: CarteCuisine,
   Reglages: ReglagesCuisine,
   outils: OUTILS_CUISINE,

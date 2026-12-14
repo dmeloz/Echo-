@@ -7,32 +7,59 @@ import { libelleJour } from "../../lib/dates";
 import { vibrer } from "../../lib/gestes";
 import { autre, type Personne } from "../../lib/types";
 import type { ContexteModule } from "../contrat";
-import { ajouterCorvees, ajouterModeles, rangerFaits, rangerReparations } from "./actions";
+import { ajouterCorvees, ajouterPacks, rangerFaits, rangerReparations } from "./actions";
 import { LigneCorvee } from "./Corvee";
+import { Domaines } from "./Domaines";
 import { Entretien } from "./Entretien";
 import { Papiers } from "./Papiers";
 import { Repartir } from "./Repartir";
-import { DEPART, aFaire, depuis, equilibre, jourDu, lireCorvee, minutesDe, parts, pour, pourMoi, type Corvee, type Modele } from "./donnees";
+import { MOTS_BESOIN, NIVEAUX, PACK_PAPIERS, PACK_SAISON, PIECES_PACK, TOUT_LE_PACK, modeleDuPack, modelesDu, type Niveau, aFaire, depuis, enPause, equilibre, jourDu, lireCorvee, minutesDe, parts, pieces, pour, pourMoi, textePause, type Corvee, type Modele } from "./donnees";
 
-// Le premier jour : on touche ce qui existe chez soi, au lieu d'écrire une liste.
-function Depart({ onFini }: { onFini: () => void }) {
-  const [choisis, setChoisis] = useState<string[]>(() => DEPART.flatMap((g) => g.modeles.filter((m) => m.choisi).map((m) => m.nom)));
+// Le premier jour (et « Ajouter depuis les packs ») : un niveau, puis on touche ce qui existe chez soi (V2, MA2).
+// Ce qui est déjà dans la liste n'est pas doublé. Les deux packs en plus sont à part : rien n'est ajouté sans qu'on les touche.
+function Depart({ existantes, onFini }: { existantes: string[]; onFini: () => void }) {
+  const [niveau, setNiveau] = useState<Niveau>("standard");
+  const pour = (n: Niveau) => modelesDu(n).map((m) => m.nom).filter((nom) => !existantes.includes(nom));
+  const [choisis, setChoisis] = useState<string[]>(() => pour("standard"));
+  const [saison, setSaison] = useState(false);
+  const [papiers, setPapiers] = useState(false);
   const basculer = (nom: string) => setChoisis((c) => (c.includes(nom) ? c.filter((x) => x !== nom) : [...c, nom]));
-  const n = choisis.length;
-  const commencer = () => ajouterModeles(DEPART.flatMap((g) => g.modeles).filter((m: Modele) => choisis.includes(m.nom))).then(onFini);
+  const n = choisis.length + (saison ? PACK_SAISON.length : 0);
+  const commencer = () => {
+    const modeles = choisis.map((nom) => modeleDuPack(nom, niveau)).filter((m): m is Modele => !!m);
+    return ajouterPacks([...modeles, ...(saison ? PACK_SAISON : [])], papiers ? PACK_PAPIERS : []).then(onFini);
+  };
   return (
     <div className="reglage-page maison-depart">
       <h2 className="reglage-titre">Chez vous, qu'est-ce qui revient ?</h2>
-      <p className="phrase">Touche ce que vous faites déjà. Echo propose un rythme, tu le changes quand tu veux.</p>
-      {DEPART.map((g) => (
-        <div className="champ" key={g.titre}>
-          <span className="lab">{g.titre}</span>
-          <div className="rangee">{g.modeles.map((m) => <button key={m.nom} type="button" className="puce" aria-pressed={choisis.includes(m.nom)} onClick={() => { vibrer(); basculer(m.nom); }}>{m.nom}</button>)}</div>
+      <p className="phrase">Choisis un rythme, puis touche ce que vous faites déjà. Tout se change ensuite.</p>
+      <div className="niveaux" role="radiogroup" aria-label="Le rythme de la maison">
+        {NIVEAUX.map((x) => (
+          <button key={x.id} type="button" role="radio" aria-checked={niveau === x.id} className="niveau" onClick={() => { vibrer(); setNiveau(x.id); setChoisis(pour(x.id)); }}>
+            <b>{x.nom}</b><span>{x.phrase}</span>
+          </button>
+        ))}
+      </div>
+      {PIECES_PACK.map((piece) => {
+        const ici = TOUT_LE_PACK.filter((m) => m.piece === piece && !existantes.includes(m.nom));
+        if (!ici.length) return null;
+        return (
+          <div className="champ" key={piece || "partout"}>
+            <span className="lab">{piece || "Partout"}</span>
+            <div className="rangee">{ici.map((m) => <button key={m.nom} type="button" className="puce" aria-pressed={choisis.includes(m.nom)} onClick={() => { vibrer(); basculer(m.nom); }}>{m.nom}</button>)}</div>
+          </div>
+        );
+      })}
+      <div className="champ">
+        <span className="lab">En plus, si vous voulez</span>
+        <div className="rangee">
+          <button type="button" className="puce" aria-pressed={saison} onClick={() => { vibrer(); setSaison(!saison); }}>Saisons : radiateurs, balcon, détecteur de fumée</button>
+          <button type="button" className="puce" aria-pressed={papiers} onClick={() => { vibrer(); setPapiers(!papiers); }}>Papiers : impôts, assurances, bail, pièces d'identité</button>
         </div>
-      ))}
+      </div>
       <div className="rangee gouts-pied">
         <button type="button" className="bouton-texte" onClick={onFini}>Plus tard</button>
-        <button type="button" className="bouton" disabled={!n} onClick={commencer}>{n > 1 ? `Commencer avec ${n} corvées` : n ? "Commencer avec 1 corvée" : "Choisis une corvée"}</button>
+        <button type="button" className="bouton" disabled={!n && !papiers} onClick={commencer}>{n > 1 ? `Ajouter ${n} corvées` : n ? "Ajouter 1 corvée" : papiers ? "Ajouter les papiers" : "Choisis une corvée"}</button>
       </div>
     </div>
   );
@@ -70,15 +97,15 @@ export function PageMaison(ctx: ContexteModule) {
   );
   if (partie === "entretien") return <Entretien {...ctx} corvees={toutes} choix={choix} />;
   if (partie === "papiers") return <Papiers {...ctx} choix={choix} />;
-  if (choisir || (!corvees.length && !departVu)) return <Depart onFini={() => { poserReglage("maisonDepartVu", true); setChoisir(false); }} />;
+  if (choisir || (!corvees.length && !departVu)) return <Depart existantes={toutes.map((c) => c.nom)} onFini={() => { poserReglage("maisonDepartVu", true); setChoisir(false); }} />;
 
   if (repartirOuvert) return <Repartir corvees={corvees} noms={noms} proprio={proprio} now={now} onQuitter={fermerRepartir} />;
   const e = equilibre(faits, now.getTime());
   const l_autre = autre(proprio);
-  const dues = corvees.filter((c) => aFaire(c, now)).sort((a, b) => jourDu(a).localeCompare(jourDu(b)) || a.nom.localeCompare(b.nom));
+  const dues = corvees.filter((c) => aFaire(c, now)).sort((a, b) => jourDu(a, now).localeCompare(jourDu(b, now)) || a.nom.localeCompare(b.nom));
   // « À faire » : ce qui est libre et ce qui est à moi. À part : ce qui est donné à l'autre.
   const miennes = dues.filter((c) => pourMoi(c, proprio, now)), siennes = dues.filter((c) => pour(c, now) === l_autre);
-  const autres = corvees.filter((c) => !aFaire(c, now)).sort((a, b) => jourDu(a).localeCompare(jourDu(b)) || a.nom.localeCompare(b.nom));
+  const autres = corvees.filter((c) => !aFaire(c, now)).sort((a, b) => jourDu(a, now).localeCompare(jourDu(b, now)) || a.nom.localeCompare(b.nom));
   const min = miennes.reduce((s, c) => s + minutesDe(c.taille), 0);
   const p = parts(e);
 
@@ -87,6 +114,10 @@ export function PageMaison(ctx: ContexteModule) {
   const qui = (p?: Personne) => (p ? (p === proprio ? "toi" : noms[p]) : "");
   const sousDue = (c: Corvee) => [pour(c, now) === proprio ? "pour toi" : c.piece, [depuis(c, now), c.fait && c.par ? `par ${qui(c.par)}` : ""].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   const ajouter = () => { const lu = lireCorvee(texte); if (!lu) return; ajouterCorvees([lu]); setTexte(""); };
+  // Plus tard : le jour où elle revient, ou « en pause jusqu'en avril » hors de sa saison.
+  const plusTard = (c: Corvee) => (enPause(c, now) ? textePause(c, now) : libelleJour(jourDu(c, now), now).toLowerCase());
+  // La fraîcheur pièce par pièce (V2, MA1) : une barre qui se vide doucement, jamais un compteur de retard.
+  const parPiece = pieces(corvees, now);
 
   return (
     <>
@@ -104,16 +135,30 @@ export function PageMaison(ctx: ContexteModule) {
           {siennes.length > 0 && ` ${noms[l_autre]} en a ${siennes.length}.`}
         </p>
       )}
-      {miennes.length > 0 && <section className="g liste-stock corvees"><span className="lab">À faire</span><ul>{miennes.map((c) => ligne(c, sousDue(c)))}</ul></section>}
+      {parPiece.length > 1 && (
+        <section className="g fraicheur" aria-labelledby="lab-fraicheur">
+          <span className="lab" id="lab-fraicheur">Pièce par pièce</span>
+          <ul>
+            {parPiece.map((x) => (
+              <li key={x.piece} className={`b${x.besoin}`}>
+                <span>{x.piece}</span>
+                <span className="fraicheur-barre" aria-hidden="true"><i style={{ transform: `scaleX(${Math.max(0.04, x.f)})` }} /></span>
+                <small>{MOTS_BESOIN[x.besoin]}</small>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {miennes.length > 0 && <section className="g liste-stock corvees"><span className="lab">C'est le moment</span><ul>{miennes.map((c) => ligne(c, sousDue(c)))}</ul></section>}
       {siennes.length > 0 && <section className="g liste-stock corvees"><span className="lab">Pour {noms[l_autre]}</span><ul>{siennes.map((c) => ligne(c, sousDue(c)))}</ul></section>}
       {autres.length > 0 && (
         <section className="g liste-stock corvees">
           <button type="button" className="stock-ligne corvees-autres" aria-expanded={voirAutres} onClick={() => setVoirAutres(!voirAutres)}>
             <span className="tuile-icone" aria-hidden="true"><Check size={18} strokeWidth={2} animated={false} /></span>
-            <b>{autres.length > 1 ? `${autres.length} autres peuvent attendre` : "1 autre peut attendre"}<small>{autres.slice(0, 2).map((c) => `${c.nom} ${libelleJour(jourDu(c), now).toLowerCase()}`).join(", ")}{autres.length > 2 ? "…" : ""}</small></b>
+            <b>{autres.length > 1 ? `${autres.length} autres peuvent attendre` : "1 autre peut attendre"}<small>{autres.slice(0, 2).map((c) => `${c.nom} ${plusTard(c)}`).join(", ")}{autres.length > 2 ? "…" : ""}</small></b>
             <ChevronRight size={18} strokeWidth={2} animated={false} />
           </button>
-          {voirAutres && <ul>{autres.map((c) => ligne(c, libelleJour(jourDu(c), now).toLowerCase()))}</ul>}
+          {voirAutres && <ul>{autres.map((c) => ligne(c, plusTard(c)))}</ul>}
         </section>
       )}
       {corvees.length > 0 && (
@@ -123,11 +168,13 @@ export function PageMaison(ctx: ContexteModule) {
           {texte.trim() && <button type="submit" className="rond-champ plein" aria-label="Ajouter la corvée"><Plus size={20} strokeWidth={2.4} /></button>}
         </form>
       )}
-      {corvees.some((c) => c.qui !== "moi" && c.qui !== "elle") && (
+      {corvees.length > 0 && (
         <div className="rangee repartir-pied">
-          <button type="button" className="bouton second" onClick={() => { vibrer(); setRepartir(true); }}>Répartir la semaine</button>
+          {corvees.some((c) => c.qui !== "moi" && c.qui !== "elle") && <button type="button" className="bouton second" onClick={() => { vibrer(); setRepartir(true); }}>Répartir la semaine</button>}
+          <button type="button" className="bouton-texte" onClick={() => setChoisir(true)}>Ajouter depuis les packs</button>
         </div>
       )}
+      {corvees.length > 0 && <Domaines noms={noms} proprio={proprio} />}
       {montrerEquilibre && e.moi + e.elle > 0 && (
         <div className="equilibre" role="img" aria-label={`Ces 4 dernières semaines : ${noms[proprio]} ${p[proprio]} %, ${noms[l_autre]} ${p[l_autre]} %`}>
           <div><span><b>{noms[proprio]}</b> {p[proprio]} %</span><span>sur 4 semaines</span><span>{p[l_autre]} % <b>{noms[l_autre]}</b></span></div>
