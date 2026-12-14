@@ -10,9 +10,11 @@ import { DELAI_CORBEILLE, aDemain, ajouter, cocher, decocher, direMerci, donnerA
 import { db } from "./db";
 import { nettoyerTache } from "../lib/valider";
 
+// La tâche qui vient d'être ajoutée : les id sont tirés au hasard, la dernière de la table n'est pas forcément la nouvelle.
 const nouvelle = async (x: Partial<Tache> = {}) => {
+  const avant = new Set(await db.taches.toCollection().primaryKeys());
   await ajouter({ titre: "Test", qui: "moi", jour: auJour(), heure: "", niveau: null, repete: "", note: "", ...x });
-  return (await db.taches.toArray()).at(-1)!;
+  return (await db.taches.toArray()).find((t) => !avant.has(t.id))!;
 };
 
 beforeEach(async () => { await db.taches.clear(); await db.photos.clear(); await db.reglages.clear(); await db.corbeille.clear(); });
