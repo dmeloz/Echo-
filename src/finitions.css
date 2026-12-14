@@ -62,8 +62,8 @@
 :root:has(.gouts) .halo-capsule { opacity: 0; transition-duration: .08s; }
 
 /* 5. Feuille d'une tâche : « Ajouter » et « Enregistrer » restent en bas de la feuille, sans défiler jusqu'au bout. */
-.feuille-defile:has(form > .actions) { padding-bottom: 0; scroll-padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); }
-.feuille form > .actions { position: sticky; bottom: 0; z-index: 2; margin: 0 -18px; padding: 12px 18px calc(env(safe-area-inset-bottom, 0px) + 14px);
+.feuille-defile:has(form > .actions) { padding-bottom: 0; scroll-padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 76px); }
+.feuille form > .actions { position: sticky; bottom: 0; z-index: 2; margin: 0 -18px; padding: 12px 18px max(14px, calc(env(safe-area-inset-bottom, 0px) + 6px));
   background: linear-gradient(to top, rgb(250 252 253) calc(100% - 12px), rgb(250 252 253 / 0)); }
 
 /* 6. Lecture : rien sous 13 px, et des fins de paragraphe sans mot seul (Safari 26). */
@@ -116,7 +116,7 @@ html[data-sens="droite"] .arrivee > .agenda-barre, html[data-sens="gauche"] .arr
 /* Ce qui se touche sans être un <button> (lien, pastille, carte) revient lui aussi en ressort. */
 :where(a.ligne-journee, .dossier, .barre-echo.lien, .photo-echo, span.puce, label.puce) { transition: scale var(--ressort-duree) var(--ressort); }
 :where(a.ligne-journee, .dossier, .barre-echo.lien, .photo-echo, span.puce, label.puce):active { transition-duration: var(--m-presse); transition-timing-function: var(--douce); }
-.stock-ligne, .art-nom, .deja-tete, .res { border-radius: 10px; transition: background .2s var(--douce), box-shadow .2s var(--douce); }
+.stock-ligne, .art-nom, .deja-tete, .res { border-radius: var(--r2); transition: background .2s var(--douce), box-shadow .2s var(--douce); }
 .stock-ligne:active, .art-nom:active, .deja-tete:active, .res:active { background: rgb(18 40 58 / .05); box-shadow: 0 0 0 6px rgb(18 40 58 / .05); transition-duration: .05s; }
 
 /* 10. Le haut de la page : ce qui défile s'efface en arrivant sous l'heure, au lieu d'être coupé net (comme autour de la capsule). */

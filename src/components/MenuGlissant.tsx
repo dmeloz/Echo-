@@ -3,6 +3,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Settings } from "pulsoicon-react";
 import { RESSORTS, frottement, raideur } from "../lib/ressorts";
+import { garderLaPlace } from "../lib/ancre";
 
 // Le menu glissant : la page vit devant, le menu derrière, en coulisses.
 // Ouvrir le menu = pousser la page vers la gauche ; elle recule, pivote et devient une carte.
@@ -33,17 +34,17 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
   const r = {
     coulisses: useRef<HTMLDivElement>(null), menu: useRef<HTMLElement>(null), liste: useRef<HTMLUListElement>(null),
     point: useRef<HTMLSpanElement>(null), scene: useRef<HTMLDivElement>(null), defile: useRef<HTMLDivElement>(null),
-    bascule: useRef<HTMLButtonElement>(null), lumiere: useRef<HTMLDivElement>(null),
+    bascule: useRef<HTMLButtonElement>(null), lumiere: useRef<HTMLDivElement>(null), capsule: useRef<HTMLDivElement>(null),
   };
   // Les fonctions appelées par les gestes lisent toujours les dernières valeurs.
   const derniers = useRef({ active, onChoisir, onApercu, onOuvert });
   derniers.current = { active, onChoisir, onApercu, onOuvert };
-  const api = useRef<{ marquer: (anime: boolean) => void } | null>(null);
+  const api = useRef<{ marquer: (anime: boolean) => void; petite?: (oui: boolean) => void } | null>(null);
 
   useEffect(() => {
     const racine = document.documentElement;
     const scene = r.scene.current!, coulisses = r.coulisses.current!, menu = r.menu.current!, liste = r.liste.current!;
-    const point = r.point.current!, bascule = r.bascule.current!, defile = r.defile.current!, lumiere = r.lumiere.current!;
+    const point = r.point.current!, bascule = r.bascule.current!, defile = r.defile.current!, lumiere = r.lumiere.current!, capsule = r.capsule.current!;
     const reduit = matchMedia("(prefers-reduced-motion: reduce)");
     const vibrer = (ms = 8) => { try { vibrerPartout(ms); } catch { /* rien */ } };
     const estOuvert = () => racine.classList.contains("menu-ouvert");
@@ -58,7 +59,6 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
       point.style.transform = `translateY(${a.parentElement!.offsetTop + a.offsetHeight / 2}px)`;
       if (!anime) { void point.offsetWidth; point.style.transition = ""; }
     }
-    api.current = { marquer };
 
     let p = 0, v = 0, cible = 0, rafId = 0, tPrec = 0, rafRendu = 0;
     const largeur = () => innerWidth;
@@ -73,7 +73,8 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
       morceaux().forEach((el, i) => {
         const t = Math.min(1, Math.max(0, (q - i * 0.045) / 0.62));
         const e = 1 - (1 - t) ** 3;
-        el.style.transform = `translate3d(${(1 - e) * -S * (48 + i * 10)}px, 0, 0)`;
+        // V2 (PL2) : chaque morceau arrive du côté de la capsule, monte un peu et grandit depuis son coin bas droit (transform-origin en CSS).
+        el.style.transform = `translate3d(${(1 - e) * -S * (48 + i * 10)}px, ${(1 - e) * (12 + i * 2)}px, 0) scale(${0.94 + 0.06 * e})`;
         el.style.opacity = String(e);
       });
     }
@@ -93,6 +94,7 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
     }
     let auClavier = false;
     function ouvrir(vitesse?: number) {
+      petite(false);
       if (!estOuvert()) {
         (document.activeElement as HTMLElement | null)?.blur?.();
         racine.classList.add("menu-ouvert");
@@ -115,12 +117,31 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
       }
       animer(0, vitesse);
     }
+
     const choisir = (id: string) => { vibrer(); derniers.current.onApercu(null); derniers.current.onChoisir(id); setTimeout(() => fermer(), 120); };
 
     const off: Array<() => void> = [];
     const on = <K extends keyof WindowEventMap>(cibleEv: EventTarget, type: K | string, f: (e: never) => void, opts?: AddEventListenerOptions) => {
       cibleEv.addEventListener(type, f as EventListener, opts); off.push(() => cibleEv.removeEventListener(type, f as EventListener, opts));
     };
+
+    // V2 (PL3) : en descendant une longue page, la capsule se réduit à l'étoile ; elle revient dès qu'on remonte un peu,
+    // près du haut de la page, à l'ouverture du menu et au changement de page. Avec « Réduire les animations », elle ne bouge pas.
+    const hauts = new WeakMap<EventTarget, number>();
+    let cumul = 0;
+    function petite(oui: boolean) { if (!oui) cumul = 0; racine.classList.toggle("capsule-petite", oui); }
+    on(defile, "scroll", (e: Event) => {
+      const el = e.target as HTMLElement, y = el.scrollTop, avant = hauts.get(el) ?? y;
+      hauts.set(el, y);
+      const d = y - avant;
+      if (!d) return; // une bande qui défile de côté
+      if (reduit.matches || estOuvert() || !capsule.querySelector(".zone-echo") || y < 120) { petite(false); return; }
+      cumul = Math.sign(d) === Math.sign(cumul) ? cumul + d : d;
+      if (cumul > 48 && !capsule.contains(document.activeElement)) racine.classList.add("capsule-petite");
+      else if (cumul < -24) petite(false);
+    }, { capture: true, passive: true });
+    api.current = { marquer, petite };
+    off.push(garderLaPlace(defile));
 
     on(bascule, "pointerdown", () => { auClavier = false; });
     on(bascule, "keydown", () => { auClavier = true; });
@@ -285,11 +306,12 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
 
     menu.inert = true;
     rendu(); marquer(false);
-    return () => { off.forEach((f) => f()); cancelAnimationFrame(rafId); racine.classList.remove("menu-ouvert"); };
+    return () => { off.forEach((f) => f()); cancelAnimationFrame(rafId); racine.classList.remove("menu-ouvert", "capsule-petite"); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => { api.current?.marquer(true); }, [active, entrees]);
+  useEffect(() => { api.current?.petite?.(false); }, [active]);
 
   return (
     <>
@@ -327,7 +349,7 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
       {/* Le givre autour de la capsule : ce qui défile dessous s'efface au lieu de passer sous les boutons. */}
       <div className="halo-capsule" aria-hidden="true" />
       {/* La capsule du pouce : le menu en haut, Echo en bas, un seul objet en verre. */}
-      <div className="capsule">
+      <div className="capsule" ref={r.capsule}>
         <button className="bascule" ref={r.bascule} aria-label="Ouvrir le menu" aria-expanded="false">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path className="b1" d="M5 9h14" /><path className="b2" d="M5 15h14" /></svg>
         </button>
