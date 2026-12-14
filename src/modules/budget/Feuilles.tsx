@@ -2,6 +2,7 @@ import { Plus } from "pulsoicon-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Drawer } from "vaul";
 import { focusFeuille } from "../../lib/focusFeuille";
+import { useSensFeuille } from "../../lib/largeur";
 import { auJour, plusJours } from "../../lib/dates";
 import { vibrer } from "../../lib/gestes";
 import type { Noms, Personne } from "../../lib/types";
@@ -14,8 +15,9 @@ import {
 // Les feuilles du Budget (elles montent du bas, comme la feuille d'une tâche).
 
 function Feuille({ titre, onFermer, onValider, children }: { titre: string; onFermer: () => void; onValider?: () => void; children: ReactNode }) {
+  const sens = useSensFeuille();
   return (
-    <Drawer.Root open onOpenChange={(o) => { if (!o) onFermer(); }} repositionInputs>
+    <Drawer.Root open onOpenChange={(o) => { if (!o) onFermer(); }} repositionInputs direction={sens}>
       <Drawer.Portal>
         <Drawer.Overlay className="feuille-fond" />
         <Drawer.Content className="feuille" aria-describedby={undefined} {...focusFeuille}>

@@ -122,7 +122,7 @@ function ajouterTache(e: Record<string, unknown>, ctx: ContexteEcho): Action | s
     brouillon: b,
     faire: async () => {
       const id = nouvelId();
-      await db.taches.add({ id, ...b, propose, fait: null, faitLe: null, cree: Date.now() });
+      await db.taches.add({ id, ...b, propose, par: ctx.proprio, fait: null, faitLe: null, cree: Date.now() });
       return () => db.taches.delete(id);
     },
   };

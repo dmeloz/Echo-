@@ -10,6 +10,9 @@ import { vibrer } from "../../lib/gestes";
 import { autre, type Noms, type Personne } from "../../lib/types";
 import type { ContexteModule } from "../contrat";
 import { PhotoPourEcho } from "../../components/PhotoPourEcho";
+import { PastilleEtat } from "../../components/Etat";
+import { Pastilles } from "../../components/Pastille";
+import { etatEcheance, etatEnveloppe, joursEntre } from "../../lib/etat";
 import { changerCompteAPayer, changerValeur, choisirFin, cocherCharge, commencer, payer, rembourser, retirerFacture, voirPoint } from "./actions";
 import { ScanFacture } from "./ScanFacture";
 import { Releve } from "./Releve";
@@ -62,12 +65,16 @@ const nomEnveloppe = (e: Enveloppe, cats: Map<string, string>) => (e.sansBudget 
 // où l'on devrait en être aujourd'hui pour finir pile au budget (le mois va du 25 au 24).
 function CarteEnveloppe({ e, nom, enCours, restants, rythme, vite, onOuvrir }: { e: Enveloppe; nom: string; enCours: boolean; restants: number; rythme?: number; vite?: number | null; onOuvrir?: () => void }) {
   const pj = enCours ? parJour(e, restants) : null;
+  const etat = e.sansBudget ? "va" : etatEnveloppe(e.depense, e.budget);
+  // V2 (BU8) : au-delà du prévu, la barre continue en rayures après le repère du budget (la barre entière = ce qui est dépensé).
+  const dedans = e.reste < 0 ? part(e.budget, e.depense) : part(e.depense, e.budget);
   const corps = (
     <>
-      <div className="budget-tete"><b>{nom}</b><span className={!e.sansBudget && e.reste < 0 ? "depasse" : ""}>{e.sansBudget ? <>dépensé <b>{chf(e.depense)}</b></> : e.reste < 0 ? `dépassé de ${chf(-e.reste)}` : <>reste <b>{chf(e.reste)}</b></>}</span></div>
-      {/* La barre redit le texte (dépensé sur budget) : VoiceOver lit le texte, pas la barre. Dépassée : rayée en plus d'être rouge. */}
-      {!e.sansBudget && <div className="barre" aria-hidden="true"><i style={{ width: `${part(e.depense, e.budget)}%` }} className={e.reste < 0 ? "depasse" : ""} />
-        {enCours && rythme !== undefined && rythme > 0 && rythme < 1 && <span className="repere-rythme" style={{ left: `${rythme * 100}%` }} />}</div>}
+      <div className="budget-tete"><b>{nom}</b>{etat !== "va" && <PastilleEtat e={etat} />}<span className={!e.sansBudget && e.reste < 0 ? "depasse" : ""}>{e.sansBudget ? <>dépensé <b>{chf(e.depense)}</b></> : e.reste < 0 ? `${chf(-e.reste)} de plus que prévu` : <>reste <b>{chf(e.reste)}</b></>}</span></div>
+      {/* La barre redit le texte (dépensé sur budget) : VoiceOver lit le texte, pas la barre. */}
+      {!e.sansBudget && <div className="barre" aria-hidden="true"><i style={{ width: `${dedans}%` }} />
+        {e.reste < 0 && <><i className="au-dela" style={{ width: `${100 - dedans}%` }} /><span className="repere-budget" style={{ left: `${dedans}%` }} /></>}
+        {enCours && e.reste >= 0 && rythme !== undefined && rythme > 0 && rythme < 1 && <span className="repere-rythme" style={{ left: `${rythme * 100}%` }} />}</div>}
       {/* Echo prévient avant le dépassement : la fin de mois prévue, si le rythme continue. */}
       {vite != null && <small className="budget-rythme">À ce rythme, environ {chf(vite)} à la fin du mois</small>}
       <small>{e.sansBudget ? "Pas de budget pour cette catégorie" : `${chf(e.depense)} sur ${chf(e.budget)}${pj !== null ? `, environ ${chf(pj)} par jour pendant ${restants} jours` : ""}`}</small>
@@ -131,8 +138,9 @@ function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, ap
             <li key={l.id} className={facture === l.id ? "ouvert" : ""}><div className="corvee">
               <button type="button" className="coche" aria-label={`${l.titre} : c'est payé`} onClick={() => { vibrer(12); payer(l); }} />
               <button type="button" className="stock-ligne" aria-expanded={facture === l.id} onClick={() => setFacture(facture === l.id ? null : l.id)}>
-                <b>{l.titre}<small>{[l.emetteur, `pour le ${jourLong(l.echeance)}`, l.compte ? NOM_COMPTE[l.compte] ?? (l.compte === proprio ? "par toi" : `par ${noms[l.compte as Personne]}`) : ""].filter(Boolean).join(", ")}</small></b>
-                <span className={`compte${l.echeance < today ? " attend" : ""}`}>{chf(l.c)}</span>
+                <b>{l.titre}<small>{[l.emetteur, `pour le ${jourLong(l.echeance)}`, l.compte ? NOM_COMPTE[l.compte] ?? (l.compte === proprio ? "par toi" : `par ${noms[l.compte as Personne]}`) : ""].filter(Boolean).join(", ")}</small>
+                  {etatEcheance(joursEntre(today, l.echeance)) !== "va" && <PastilleEtat e={etatEcheance(joursEntre(today, l.echeance))} />}</b>
+                <span className="compte">{chf(l.c)}</span>
               </button>
             </div>
             {facture === l.id && (
@@ -154,7 +162,7 @@ function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, ap
         <section className="g budget-mois-reste">
           <span className="lab">Il reste ce mois</span>
           <Chf c={resteM.reste} grand />
-          <small>{resteM.reste < 0 ? "Le budget du quotidien est dépassé" : "Pour les courses, le plaisir et le reste du quotidien"}, jusqu'au {jourLong(resteM.au)}{resteM.parJour !== null ? ` : environ ${chf(resteM.parJour)} par jour` : ""}.</small>
+          <small>{resteM.reste < 0 ? `Le quotidien a coûté ${chf(-resteM.reste)} de plus que prévu` : "Pour les courses, le plaisir et le reste du quotidien"}, jusqu'au {jourLong(resteM.au)}{resteM.parJour !== null ? ` : environ ${chf(resteM.parJour)} par jour` : ""}.</small>
           {resteM.fin !== null && resteM.reste >= 0 && <small>{resteM.fin >= 0 ? `À ce rythme, il restera ${chf(resteM.fin)} à la fin du mois.` : `À ce rythme, il manquera ${chf(-resteM.fin)} à la fin du mois.`}</small>}
         </section>
       )}
@@ -174,7 +182,7 @@ function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, ap
           <p className="aide-champ">Que faire de ce qui reste dans les enveloppes ? Vous choisissez pour chacune.</p>
           <ul>{aChoisir.map((x) => (
             <li key={x.cat}><div className="budget-fin-ligne">
-              <b>{nomEnveloppe({ cat: x.cat, nom: x.nom, budget: 1, depense: 0, reste: 0 }, cats)}<small>{x.reste > 0 ? `reste ${chf(x.reste)}` : `dépassé de ${chf(-x.reste)}`}</small></b>
+              <b>{nomEnveloppe({ cat: x.cat, nom: x.nom, budget: 1, depense: 0, reste: 0 }, cats)}<small>{x.reste > 0 ? `reste ${chf(x.reste)}` : `${chf(-x.reste)} de plus que prévu`}</small></b>
               <div className="puces" role="group" aria-label={`Le reste de ${x.nom}`}>
                 <button type="button" className="puce" onClick={() => { vibrer(6); choisirFin(x.poste, fini, "epargne", x.reste, proprio); }}>{x.reste > 0 ? "À l'épargne" : "Pris sur l'épargne"}</button>
                 <button type="button" className="puce" onClick={() => { vibrer(6); choisirFin(x.poste, fini, "report", x.reste, proprio); }}>{x.reste > 0 ? "Au mois suivant" : "Repris ce mois"}</button>
@@ -191,7 +199,7 @@ function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, ap
       <div className="budget-duo">
         {([proprio, l_autre] as const).map((q) => (
           <button key={q} type="button" className={`g budget-reste ${q}`} onClick={() => onChacun(q)}>
-            <span className="lab">{q === proprio ? "Il te reste" : `Il reste à ${noms[q]}`}</span>
+            <span className="lab budget-qui"><Pastilles qui={q} noms={noms} deco />{q === proprio ? "Il te reste" : `Il reste à ${noms[q]}`}</span>
             {/* Sans salaire noté, « 0 » se lirait comme un vrai chiffre : la carte dit ce qui manque. */}
             {b.revenu[q] > 0 ? <>
               <Chf c={b.reste[q]} grand />
@@ -405,7 +413,7 @@ function PointDuMois({ postes, mois, noms, proprio, depenses, categories, apayer
         <section className="g liste-stock budget-liste"><span className="lab">Les enveloppes</span>
           <ul>{p.enveloppes.map((e) => (
             <li key={e.cat}><button type="button" className="stock-ligne" onClick={() => onCategorie(e.cat)}><b>{nomEnveloppe(e, cats)}<small>{e.sansBudget ? "pas de budget" : `${chf(e.depense)} sur ${chf(e.budget)}`}</small></b>
-              <span className={`compte${!e.sansBudget && e.reste < 0 ? " attend" : ""}`}>{e.sansBudget ? chf(e.depense) : e.reste < 0 ? `dépassé de ${chf(-e.reste)}` : `reste ${chf(e.reste)}`}</span></button></li>
+              <span className="compte">{e.sansBudget ? chf(e.depense) : e.reste < 0 ? `${chf(-e.reste)} de plus que prévu` : `reste ${chf(e.reste)}`}</span></button></li>
           ))}</ul>
         </section>
       )}
@@ -573,7 +581,7 @@ function Charges({ postes, b, mois, noms, proprio, ouvrir, onChacun, onNouveau, 
       <div className="budget-duo">
         {([proprio, autre(proprio)] as const).map((q) => (
           <button key={q} type="button" className={`g budget-reste ${q}`} onClick={() => onChacun(q)}>
-            <span className="lab">{q === proprio ? "Toi" : noms[q]}</span>
+            <span className="lab budget-qui"><Pastilles qui={q} noms={noms} deco />{q === proprio ? "Toi" : noms[q]}</span>
             <Chf c={b.perso[q]} />
             <small>de charges perso, voir le détail</small>
           </button>
@@ -596,7 +604,7 @@ function Chacun({ postes, b, mois, noms, proprio, ouvrir, qui, onRetour, onNouve
     <>
       <button type="button" className="retour-agenda" onClick={onRetour}><ChevronLeft size={18} strokeWidth={2} animated={false} /> Budget</button>
       <section className={`g budget-reste ${qui} fixe`}>
-        <span className="lab">{qui === proprio ? "Il te reste" : `Il reste à ${noms[qui]}`}</span>
+        <span className="lab budget-qui"><Pastilles qui={qui} noms={noms} deco />{qui === proprio ? "Il te reste" : `Il reste à ${noms[qui]}`}</span>
         <Chf c={b.reste[qui]} grand />
         <small>salaire − charges perso − virement au commun</small>
       </section>

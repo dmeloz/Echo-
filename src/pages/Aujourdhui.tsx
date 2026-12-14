@@ -159,9 +159,9 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
     const apresDerniere = () => { const sans = liste.filter((x) => x.id !== t.id); const d = montres.filter((x) => x.id !== t.id).at(-1); return d ? sans[sans.indexOf(d) + 1]?.id ?? null : null; };
     ranger(liste, t.id, avantId === "haut" ? premiere.id : avantId ?? apresDerniere(), now);
   };
-  const ligne = (t: Tache) => <LigneTache key={t.id} t={t} n={niveau(t, now)} noms={noms} onCocher={cocher} onOuvrir={onOuvrir} onNiveau={changerNiveau} aPhoto={avecPhoto.has(t.id)} onRanger={t.fait ? undefined : poserLigne} />;
+  const ligne = (t: Tache) => <LigneTache key={t.id} t={t} n={niveau(t, now)} noms={noms} proprio={proprio} onCocher={cocher} onOuvrir={onOuvrir} onNiveau={changerNiveau} aPhoto={avecPhoto.has(t.id)} onRanger={t.fait ? undefined : poserLigne} />;
   // Une ligne du panier du soir : elle se coche et s'ouvre, mais ne se range pas parmi celles de la journée.
-  const ligneSoir = (t: Tache) => <LigneTache key={t.id} t={t} n={niveau(t, now)} noms={noms} onCocher={cocher} onOuvrir={onOuvrir} onNiveau={changerNiveau} aPhoto={avecPhoto.has(t.id)} />;
+  const ligneSoir = (t: Tache) => <LigneTache key={t.id} t={t} n={niveau(t, now)} noms={noms} proprio={proprio} onCocher={cocher} onOuvrir={onOuvrir} onNiveau={changerNiveau} aPhoto={avecPhoto.has(t.id)} />;
   const listeSoir = panier.length > 0 && <ul className="taches">{panier.map(ligneSoir)}</ul>;
   // Ce que l'autre a coché aujourd'hui, dit en une phrase ; rien encore aujourd'hui : ce qu'il a fait hier (V2, VD5).
   const hier = plusJours(today, -1);

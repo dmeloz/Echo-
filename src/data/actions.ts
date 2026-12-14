@@ -44,7 +44,8 @@ const lireProprio = async () => ((await db.reglages.get("proprio"))?.valeur as P
 const avecProposition = <T extends Brouillon>(d: T, proprio: Personne, avant?: Pick<Tache, "qui" | "propose">) => ({ ...d, propose: proposePar(d.qui, proprio, d.evt, avant), rendue: undefined });
 
 export async function ajouter(d: Brouillon, photos: Blob[] = []) {
-  const t: Tache = { id: nouvelId(), ...avecProposition(d, await lireProprio()), fait: null, faitLe: null, cree: Date.now() };
+  const proprio = await lireProprio();
+  const t: Tache = { id: nouvelId(), ...avecProposition(d, proprio), par: proprio, fait: null, faitLe: null, cree: Date.now() };
   await db.transaction("rw", db.taches, db.photos, async () => {
     await db.taches.add(t);
     await db.photos.bulkAdd(photos.map((blob, i) => ({ id: nouvelId() + i, tacheId: t.id, blob, cree: Date.now() + i })));
@@ -57,7 +58,7 @@ export async function ajouter(d: Brouillon, photos: Blob[] = []) {
 export async function ajouterTout(ds: Brouillon[]) {
   if (ds.length === 1) return ajouter(ds[0]);
   const proprio = await lireProprio();
-  const ts: Tache[] = ds.map((d, i) => ({ id: nouvelId() + i, ...avecProposition(d, proprio), fait: null, faitLe: null, cree: Date.now() + i }));
+  const ts: Tache[] = ds.map((d, i) => ({ id: nouvelId() + i, ...avecProposition(d, proprio), par: proprio, fait: null, faitLe: null, cree: Date.now() + i }));
   await db.taches.bulkAdd(ts);
   toast(`${ts.length} ajoutés`, { action: { label: "Annuler", onClick: () => db.transaction("rw", db.taches, db.photos, async () => {
     await db.taches.bulkDelete(ts.map((t) => t.id));

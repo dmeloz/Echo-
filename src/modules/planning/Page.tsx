@@ -1,3 +1,4 @@
+import { Pastilles } from "../../components/Pastille";
 import { Sparkles } from "pulsoicon-react";
 import { PhotoPourEcho } from "../../components/PhotoPourEcho";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -25,6 +26,8 @@ import { REGLAGE_MOMENTS, momentsLibres, phraseMoments } from "../../lib/moments
 type Vue = "jour" | "semaine" | "mois";
 const NOM_VUE: Record<Vue, string> = { jour: "Jour", semaine: "Semaine", mois: "Mois" };
 const VUES: Vue[] = ["jour", "semaine", "mois"];
+type FiltreQui = "tout" | "moi" | "autre" | "nous";
+const FILTRES_QUI: FiltreQui[] = ["tout", "moi", "autre", "nous"];
 const court = (jour: string) => new Date(jour + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "");
 const numero = (jour: string) => new Date(jour + "T12:00:00").getDate();
 const classeQui = (t: Tache) => (t.qui === "nous" ? "nous" : t.qui);
@@ -62,6 +65,11 @@ export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: Conte
   const autreEnPastille = aHorairesFixes(noms, proprio) && travailAutre.size > 0;
   const pastilles = autreEnPastille ? travailAutre : travail;
   const choisirJour = (j: string) => { setJour(j); poserReglage("planningVue", "jour"); };
+  // V2 (AG7) : regarder seulement ce qui est à soi, à l'autre ou à deux. « Moi » et « Sarah » gardent ce qui se fait à deux.
+  const choixQui = useReglage<string>("agendaQui", "tout");
+  const filtreQui: FiltreQui = FILTRES_QUI.includes(choixQui as FiltreQui) ? choixQui as FiltreQui : "tout";
+  const visibles = filtreQui === "tout" ? taches
+    : taches.filter((t) => filtreQui === "nous" ? t.qui === "nous" : t.qui === "nous" || t.qui === (filtreQui === "moi" ? proprio : lautre));
 
   // V2 (AG5) : « resto jeudi 20 h » tapé ici pose un bloc pâle à sa place dans la vue ; on peut le glisser avant d'enregistrer.
   // ajuste : ce qui a été changé au doigt, tant que la phrase dit toujours la même chose (de → vers).
@@ -133,9 +141,16 @@ export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: Conte
         </div>
         <button type="button" className="rond-horaires" aria-label="Mes horaires" onClick={() => setSousPage(true)}><CalendarClock size={19} strokeWidth={1.8} /></button>
       </div>
+      {/* V2 (AG7) : de qui on regarde les choses, avec la même goutte de verre que les vues. */}
+      <div className="vues vues-qui" role="group" aria-label="Montrer les choses de" style={{ "--i": FILTRES_QUI.indexOf(filtreQui), "--n": FILTRES_QUI.length } as React.CSSProperties}>
+        <span className="vues-goutte" aria-hidden="true" />
+        {FILTRES_QUI.map((f) => (
+          <button key={f} type="button" aria-pressed={filtreQui === f} onClick={() => { vibrer(4); poserReglage("agendaQui", f); }}>{f === "tout" ? "Tout" : f === "moi" ? "Moi" : f === "autre" ? nomAutre : "Nous"}</button>
+        ))}
+      </div>
 
       {fantome}
-      {vue === "mois" ? <VueMois taches={taches} travail={pastilles} de={autreEnPastille ? nomAutre : undefined} today={today} onJour={choisirJour} porte={porte} /> : <>
+      {vue === "mois" ? <VueMois taches={visibles} travail={pastilles} de={autreEnPastille ? nomAutre : undefined} today={today} onJour={choisirJour} porte={porte} /> : <>
 
       {/* Ajouter en une phrase (V2, AG5) : l'aperçu se pose dans la vue pendant qu'on écrit. */}
       <form className="g phrase-agenda" autoComplete="off" onSubmit={(e) => { e.preventDefault(); void enregistrerPhrase(); }}>
@@ -149,7 +164,7 @@ export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: Conte
 
       <div className="bande-jours" role="group" aria-label="Choisir le jour">
         {bande.map((j) => {
-          const liste = duJour(taches, j, today);
+          const liste = duJour(visibles, j, today);
           const nm = charge(liste, "moi"), ne = charge(liste, "elle");
           const p = pastilles.get(j);
           return (
@@ -166,9 +181,9 @@ export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: Conte
       <IdeeEcho taches={taches} travail={travail} proprio={proprio} lautre={lautre} noms={noms} now={now} refusees={refusees} onRefuser={(id) => setRefusees((r) => [...r, id])} />
 
       {vue === "jour"
-        ? <VueJour key={jourVu} taches={taches} jour={jourVu} today={today} now={now} noms={noms} ouvrir={ouvrir} travail={travail.get(jourVu)} travailIcloud={dIcloud.has(jourVu)} travailAutre={travailAutre.get(jourVu)} nomAutre={nomAutre} proprio={proprio} aller={aller} creer={creer}
+        ? <VueJour key={jourVu} taches={visibles} jour={jourVu} today={today} now={now} noms={noms} ouvrir={ouvrir} travail={travail.get(jourVu)} travailIcloud={dIcloud.has(jourVu)} travailAutre={travailAutre.get(jourVu)} nomAutre={nomAutre} proprio={proprio} aller={aller} creer={creer}
             apercu={apercu} onApercuHeure={(h) => lu && setAjuste((a) => ({ ...a, heure: [lu.heure, h] }))} />
-        : <VueSemaine taches={taches} jours={jours} today={today} now={now} noms={noms} proprio={proprio} lautre={lautre} travail={travail} travailAutre={travailAutre} nomAutre={nomAutre} onJour={choisirJour} porte={porte} apercu={apercu} horaires={horaires} />}
+        : <VueSemaine taches={visibles} jours={jours} today={today} now={now} noms={noms} proprio={proprio} lautre={lautre} travail={travail} travailAutre={travailAutre} nomAutre={nomAutre} onJour={choisirJour} porte={porte} apercu={apercu} horaires={horaires} />}
       </>}
     </>
   );
@@ -288,6 +303,7 @@ function VueJour({ taches, jour, today, now, noms, ouvrir, travail, travailIclou
   const ligne = (t: Tache) => (
     <li key={t.id}>
       <button className={`bloc-p ${classeQui(t)}${t.fait ? " fait" : ""}${t.evt ? " evt" : ""}`} onClick={() => ouvrir(t)}>
+        <span className="bloc-qui"><Pastilles qui={t.qui} noms={noms} deco /></span>
         <b>{t.titre}</b>
         <small>{[t.evt ? (t.heure ? (t.fin ? `Jusqu'à ${heureFr(t.fin)}` : "") : "Toute la journée") : "", t.jour < today ? (t.jour === auJour(-1, now) ? "D'hier" : "En retard") : "", t.qui === "nous" ? "À deux" : `Pour ${nomDe(noms, t.qui)}`, !t.fait && t.propose ? "proposé" : "", t.etapes?.length ? `${t.etapes.filter((e) => e.fait).length}/${t.etapes.length} étapes` : ""].filter(Boolean).join(", ").replace(/, (\p{Lu})/gu, (_, c: string) => `, ${c.toLowerCase()}`)}</small>
       </button>
@@ -367,7 +383,7 @@ function VueSemaine({ travail, travailAutre, nomAutre, taches, jours, today, now
                         {(["moi", "elle"] as Personne[]).filter((p) => charge(liste, p) > 0).map((p) => <i key={p} className={p}>{charge(liste, p)} pour {nomDe(noms, p)}</i>)}
                       </span>
                       <span className="jr-puces">
-                        {montres.map((t) => <span key={t.id} className={`jr-puce ${classeQui(t)}`} {...(mobile(t) ? porte(t.id, t.titre, j) : {})}>{t.heure && t.jour === j ? heureFr(t.heure) + " " : ""}{t.titre}</span>)}
+                        {montres.map((t) => <span key={t.id} className={`jr-puce ${classeQui(t)}`} {...(mobile(t) ? porte(t.id, t.titre, j) : {})}><Pastilles qui={t.qui} noms={noms} label={t.qui === "nous" ? "À deux" : `Pour ${nomDe(noms, t.qui)}`} /><span className="jr-texte">{t.heure && t.jour === j ? heureFr(t.heure) + " " : ""}{t.titre}</span></span>)}
                         {liste.length > montres.length && <span className="jr-puce plus">+ {liste.length - montres.length}</span>}
                       </span>
                     </>

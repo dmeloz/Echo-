@@ -4,9 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Drawer } from "vaul";
 import { focusFeuille } from "../lib/focusFeuille";
+import { useSensFeuille } from "../lib/largeur";
 import { trembler } from "../lib/gestes";
 import { comprendre, type Compris, type Lecture } from "../lib/comprendre";
-import { auJour, nouvelId } from "../lib/dates";
+import { auJour, iso, libelleJour, nouvelId } from "../lib/dates";
+import { Pastilles } from "./Pastille";
 import { reduirePhoto } from "../lib/photos";
 import { db, type Photo } from "../data/db";
 
@@ -18,7 +20,20 @@ import { ajouter, modifier, supprimer, type Brouillon } from "../data/actions";
 interface Props { ouverte: boolean; tache: Tache | null; pre: Compris | null; noms: Noms; proprio: Personne; onFermer: () => void }
 
 // La feuille du bas pour ajouter ou modifier une tâche (Vaul : on peut la tirer vers le bas pour la fermer).
+// Qui y a pensé, qui l'a faite (V2, LI5) : la pastille et une phrase au passé neutre. Rien n'est compté ni comparé.
+function QuiAFait({ t, noms, proprio }: { t: Tache; noms: Noms; proprio: Personne }) {
+  const today = auJour();
+  const quand = (jour: string) => (jour === today ? "aujourd'hui" : libelleJour(jour).toLowerCase());
+  const nom = (p: Personne) => (p === proprio ? "toi" : noms[p]);
+  const lignes: Array<[Personne, string]> = [];
+  if (t.par) lignes.push([t.par, `Ajouté par ${nom(t.par)}, ${quand(iso(new Date(t.cree)))}`]);
+  if (t.fait && t.faitPar) lignes.push([t.faitPar, `Fait par ${nom(t.faitPar)}, ${quand(t.faitLe ?? today)}`]);
+  if (!lignes.length) return null;
+  return <ul className="qui-a-fait">{lignes.map(([p, texte]) => <li key={texte}><Pastilles qui={p} noms={noms} deco />{texte}</li>)}</ul>;
+}
+
 export function FeuilleTache({ ouverte, tache, pre, noms, proprio, onFermer }: Props) {
+  const sens = useSensFeuille();
   const vide: Brouillon = { titre: "", jour: auJour(), heure: "", qui: proprio, niveau: null, repete: "", note: "" };
   const [b, setB] = useState<Brouillon>(vide);
   const [sur, setSur] = useState(false);
@@ -82,7 +97,7 @@ export function FeuilleTache({ ouverte, tache, pre, noms, proprio, onFermer }: P
   );
 
   return (
-    <Drawer.Root open={ouverte} onOpenChange={(o) => { if (!o) onFermer(); }} repositionInputs>
+    <Drawer.Root open={ouverte} onOpenChange={(o) => { if (!o) onFermer(); }} repositionInputs direction={sens}>
       <Drawer.Portal>
         <Drawer.Overlay className="feuille-fond" />
         <Drawer.Content className="feuille" aria-describedby={undefined} {...focusFeuille}>
@@ -109,6 +124,7 @@ export function FeuilleTache({ ouverte, tache, pre, noms, proprio, onFermer }: P
             }}>
               <Drawer.Title asChild><h2>{b.evt ? (tache ? "Modifier l'événement" : "Nouvel événement") : (tache ? "Modifier la tâche" : "Nouvelle tâche")}</h2></Drawer.Title>
               {tache?.ical?.serie && <p className="aide-champ">Cet événement se répète dans iCloud : change-le dans l'app Calendrier, il suivra ici.</p>}
+              {tache && <QuiAFait t={tache} noms={noms} proprio={proprio} />}
               <div className="champ"><label htmlFor="f-titre">Quoi</label>
                 <input className="saisie" id="f-titre" required maxLength={140} enterKeyHint="done" value={b.titre} onChange={(e) => ecrireTitre(e.target.value)} autoFocus={!tache && !pre} />
                 {/* Ce que la feuille a lu dans le titre, mot pour mot : le toucher le laisse dans le texte (V2, AU4). */}

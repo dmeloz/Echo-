@@ -2,9 +2,9 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { Plus } from "pulsoicon-react";
 import { useState } from "react";
 import { db } from "../../data/db";
-import { initialeDe } from "../../data/hooks";
+import { Pastilles } from "../../components/Pastille";
 import { vibrer } from "../../lib/gestes";
-import { autre, type Personne } from "../../lib/types";
+import { autre } from "../../lib/types";
 import type { ContexteModule } from "../contrat";
 import { ajouterDomaine, changerDomaine, memeNom, retirerDomaine } from "./actions";
 import { DOMAINES_PROPOSES, type Domaine } from "./donnees";
@@ -13,12 +13,6 @@ import { DOMAINES_PROPOSES, type Domaine } from "./donnees";
 // Pas de points, pas de compte : seulement qui porte quoi, et ce que « fait » veut dire.
 
 type Ctx = Pick<ContexteModule, "noms" | "proprio">;
-
-// L'initiale de la personne (ou les deux, à deux) : la même pastille partout dans l'app.
-export function Pastilles({ qui, noms }: { qui: Personne | "nous" } & Pick<Ctx, "noms">) {
-  if (qui === "nous") return <span className="avs" role="img" aria-label="À deux"><i className="av moi" aria-hidden="true">{initialeDe(noms, "moi")}</i><i className="av elle" aria-hidden="true">{initialeDe(noms, "elle")}</i></span>;
-  return <i className={`av ${qui}`} role="img" aria-label={noms[qui]}>{initialeDe(noms, qui)}</i>;
-}
 
 function FaitVeutDire({ d }: { d: Domaine }) {
   const [texte, setTexte] = useState(d.fait);

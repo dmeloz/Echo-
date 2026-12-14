@@ -12,9 +12,12 @@ const fautes = [];
 const fichiers = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? fichiers(p) : [p]; });
 
 // Toutes les feuilles de style, et aussi le raccourci « font: 700 11px/1 … » (la taille est le premier nombre en px).
+// Une taille qui suit le texte de l'iPhone s'écrit « calc(13 * var(--px)) » (V2, PL5) : son nombre compte pareil.
+const TAILLE = String.raw`(?:([\d.]+)px|calc\(\s*([\d.]+)\s*\*\s*var\(--px\)\s*\))`;
 for (const f of fichiers(RACINE).filter((f) => f.endsWith(".css"))) {
   readFileSync(f, "utf8").split("\n").forEach((l, i) => {
-    const tailles = [...l.matchAll(/font-size:\s*([\d.]+)px/g), ...l.matchAll(/font:\s*[^;{}]*?\b([\d.]+)px/g)].map((m) => Number(m[1]));
+    const tailles = [...l.matchAll(new RegExp(String.raw`font-size:\s*` + TAILLE, "g")), ...l.matchAll(new RegExp(String.raw`font:\s*[^;{}]*?` + TAILLE, "g")), ...l.matchAll(new RegExp(String.raw`--t-[a-z]+:\s*` + TAILLE, "g"))]
+      .map((m) => Number(m[1] ?? m[2]));
     for (const t of tailles) if (t < 13 && !l.includes("exception")) fautes.push(`${f}:${i + 1} texte de ${t} px (minimum 13 px)`);
   });
 }

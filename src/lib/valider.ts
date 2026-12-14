@@ -39,6 +39,7 @@ export function nettoyerTache(x: unknown, today = auJour()): Tache | null {
     suite: typeof o.suite === "string" ? o.suite.slice(0, 40) : null,
     cree: typeof o.cree === "number" && Number.isFinite(o.cree) ? o.cree : Date.now(),
     ...(fait && (o.faitPar === "moi" || o.faitPar === "elle") ? { faitPar: o.faitPar } : {}),
+    ...(o.par === "moi" || o.par === "elle" ? { par: o.par } : {}),
     // Un merci : seulement de l'autre, sur une chose faite.
     ...(fait && (o.faitPar === "moi" || o.faitPar === "elle") && (o.merci === "moi" || o.merci === "elle") && o.merci !== o.faitPar ? { merci: o.merci } : {}),
     // Une question en attente (lib/proposer.ts) : donnée par l'un à l'autre. Elle reste sur une tâche cochée, pour revenir si on la décoche.

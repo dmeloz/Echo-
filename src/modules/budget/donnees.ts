@@ -665,7 +665,7 @@ export function alertesBudget(postes: Poste[], depenses: Depense[], categories: 
       const depassees = envs.filter((e) => e.reste < 0);
       const total = somme(duMois(ds, fini));
       const choix = finsAChoisir(postes, ds, mois, categories).length ? " Le reste des enveloppes attend votre choix dans Budget." : "";
-      alertes.push({ cle: `point:${fini}`, texte: `${nomMois(fini)} est fini : ${chf(total)} dépensés, ${!envs.length ? "le point est dans Budget" : !depassees.length ? "toutes les enveloppes ont tenu" : depassees.map((e) => `${e.nom} dépassé de ${chf(-e.reste)}`).join(", ")}.${choix}` });
+      alertes.push({ cle: `point:${fini}`, texte: `${nomMois(fini)} est fini : ${chf(total)} dépensés, ${!envs.length ? "le point est dans Budget" : !depassees.length ? "toutes les enveloppes ont tenu" : depassees.map((e) => `${e.nom} : ${chf(-e.reste)} de plus que prévu`).join(", ")}.${choix}` });
     }
     for (const c of enveloppesTropPetites(postes, ds, mois, categories).slice(0, 1)) {
       alertes.push({ cle: `conseil:${mois}:${c.cat}`, texte: `${c.nom} dépassé 3 mois de suite (${chf(c.moyenne)} de plus en moyenne) : passer son budget à ${chf(c.propose)} ? C'est dans Budget, en touchant l'enveloppe.` });
@@ -675,7 +675,7 @@ export function alertesBudget(postes: Poste[], depenses: Depense[], categories: 
   for (const e of enveloppes(postes, ds, mois, categories)) {
     if (e.sansBudget || e.budget <= 0) continue;
     const part = e.depense / e.budget, vite = tropVite(e, mois, jour);
-    if (part > 1) alertes.push({ cle: `100:${mois}:${e.cat}`, texte: `${e.nom} : budget dépassé de ${chf(-e.reste)}, avec encore ${restants} jours dans le mois.` });
+    if (part > 1) alertes.push({ cle: `100:${mois}:${e.cat}`, texte: `${e.nom} : ${chf(-e.reste)} de plus que prévu ce mois-ci, avec encore ${restants} jours.` });
     else if (part >= 0.8) alertes.push({ cle: `80:${mois}:${e.cat}`, texte: `${e.nom} : ${Math.floor(part * 100)} % du budget est parti, il reste ${chf(e.reste)} pour ${restants} jours.` });
     else if (vite !== null) alertes.push({ cle: `vite:${mois}:${e.cat}`, texte: `${e.nom} : à ce rythme, environ ${chf(vite)} à la fin du mois, pour un budget de ${chf(e.budget)}.` });
   }
@@ -826,7 +826,7 @@ export function questionsDuPoint(p: Point, cats: Map<string, string>, moisAvant:
   const nom = (cat: string) => cats.get(cat) ?? cat;
   const depassee = p.enveloppes.filter((e) => !e.sansBudget && e.reste < 0).sort((a, b) => a.reste - b.reste)[0];
   const hausse = p.avant !== null && p.fini ? p.cats.filter((c) => c.c - c.avant >= 5000).sort((a, b) => (b.c - b.avant) - (a.c - a.avant))[0] : undefined;
-  const un = depassee ? `${nom(depassee.cat)} a dépassé de ${chf(-depassee.reste)}. On ajuste l'enveloppe, ou on fait plus attention le mois prochain ?`
+  const un = depassee ? `${nom(depassee.cat)} : ${chf(-depassee.reste)} de plus que prévu. On ajuste l'enveloppe, ou on fait plus attention le mois prochain ?`
     : hausse ? `${nom(hausse.cat)} : ${chf(hausse.c - hausse.avant)} de plus qu'en ${moisAvant}. C'était prévu, ou ça vaut la peine d'en parler ?`
       : "Toutes les enveloppes tiennent. Ce qui reste, on le met de côté, ou on se fait plaisir ?";
   const deux = aVenir ? `Le mois prochain, il y a ${aVenir}. C'est prêt ?` : "Une envie ou un achat à prévoir pour le mois prochain ?";

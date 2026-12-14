@@ -37,7 +37,7 @@
 /* 2. Un seul bouton retour dans toute l'app : une pastille de verre, en haut à gauche de la sous-page. */
 .retour, .retour-agenda { position: relative; align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; margin: 0; min-height: 40px; padding: 0 14px 0 8px;
   border: 1px solid rgb(255 255 255 / .9); border-radius: 999px; background: rgb(255 255 255 / .72); box-shadow: 0 4px 14px var(--ombre);
-  font: 700 14.5px/1 var(--police); color: var(--accent-texte); cursor: pointer; transition: scale var(--ressort-duree) var(--ressort); }
+  font: 700 calc(14.5 * var(--px))/1 var(--police); color: var(--accent-texte); cursor: pointer; transition: scale var(--ressort-duree) var(--ressort); }
 .retour::after, .retour-agenda::after { content: ""; position: absolute; inset: -4px; }
 .retour:active, .retour-agenda:active { scale: var(--presse-fort); transition-duration: var(--m-presse); }
 
@@ -200,7 +200,7 @@ html[data-sens="droite"] .arrivee > .agenda-barre, html[data-sens="gauche"] .arr
 [data-porte] { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .cible-porte { outline: 2px solid var(--bleu); outline-offset: -2px; background: color-mix(in srgb, var(--bleu-pale) 70%, transparent) !important; }
 .porte-fantome { position: fixed; z-index: 30; left: 0; top: 0; pointer-events: none; }
-.porte-fantome span { display: block; translate: -50% calc(-100% - 18px); max-width: 60vw; padding: 8px 14px; border-radius: 999px; background: var(--bleu); color: #fff; font-weight: 700; font-size: 15px;
+.porte-fantome span { display: block; translate: -50% calc(-100% - 18px); max-width: 60vw; padding: 8px 14px; border-radius: 999px; background: var(--bleu); color: #fff; font-weight: 700; font-size: calc(15 * var(--px));
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 12px 28px rgb(20 60 100 / .28); animation: porte-prise var(--m-presse, .12s) var(--douce) both; }
 @keyframes porte-prise { from { scale: .9; opacity: .6; } }
 @media (prefers-reduced-motion: reduce) { .porte-fantome span { animation: none; } }
@@ -226,8 +226,8 @@ html[data-sens="droite"] .arrivee > .agenda-barre, html[data-sens="gauche"] .arr
 /* UN4 : les courses en une seule liste ; le nom du rayon est un titre, pas une carte. CU9 : un rayon reçoit un article porté au doigt. */
 .liste-courses { border-radius: var(--r4); padding: 6px 18px 8px; }
 .rayon-groupe { scroll-margin-top: 12px; border-radius: var(--r2); margin: 0 -8px; padding: 0 8px; transition: background var(--m-etat); }
-.rayon-titre { display: flex; align-items: baseline; justify-content: space-between; gap: var(--e4); margin: 0; padding: 14px 0 6px; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
-.rayon-titre span { flex: none; font-size: 14px; font-weight: 500; color: var(--discret); font-variant-numeric: tabular-nums; }
+.rayon-titre { display: flex; align-items: baseline; justify-content: space-between; gap: var(--e4); margin: 0; padding: 14px 0 6px; font-size: calc(17 * var(--px)); font-weight: 700; letter-spacing: -.01em; }
+.rayon-titre span { flex: none; font-size: calc(14 * var(--px)); font-weight: 500; color: var(--discret); font-variant-numeric: tabular-nums; }
 .rayon-groupe + .rayon-groupe { border-top: 1px solid var(--trait); }
 .rayon-groupe .art:first-child { border-top: 0; }
 .puces.centre { justify-content: center; }
@@ -239,3 +239,61 @@ html[data-sens="droite"] .arrivee > .agenda-barre, html[data-sens="gauche"] .arr
 /* BU9 : le repère « au rythme prévu » sur la barre d'une enveloppe (la part du mois passée, du 25 au 24). */
 .budget-enveloppe .barre { position: relative; overflow: visible; }
 .repere-rythme { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 999px; background: var(--encre); opacity: .45; }
+
+/* ===== V2, interface lot 3 ===== */
+/* PL4 : la bande du haut. Page en haut, rien dessous : pas de bande. Dès que la page descend, une bande givrée plus haute
+   apparaît sous l'heure (l'« effet de bord » d'iOS), en suivant le défilement : rien ne tourne au repos (Safari 26).
+   Sans ce moteur, ou avec « Réduire les animations », la bande fine d'avant reste posée (règle 10). */
+@supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
+  @media (prefers-reduced-motion: no-preference) {
+    .scene { timeline-scope: --page; }
+    .defile { scroll-timeline: --page block; }
+    .scene::before { height: calc(env(safe-area-inset-top, 0px) + 44px); animation: bande-haut linear both; animation-timeline: --page; animation-range: 0 32px; }
+  }
+}
+@keyframes bande-haut { from { opacity: 0; } to { opacity: 1; } }
+
+/* PL5 et IP1 : chaque carte se règle sur sa propre largeur, en « em » pour suivre aussi la taille du texte.
+   Les grilles gardent deux colonnes sur iPhone, en prennent plus sur iPad, et passent sur une seule quand le texte est très grand. */
+/* Les trois rythmes de la Maison : tous sur une ligne, ou tous l'un sous l'autre (jamais deux plus un). */
+.niveau { flex: 1 1 calc((19em - 100%) * 999); min-width: 0; }
+/* Une tâche : à grande taille, l'heure passe sous le titre au lieu d'à côté. */
+.taches > .tache { container-type: inline-size; }
+@container (max-width: 20em) {
+  .tache .glisse { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; }
+  .tache .glisse > .coche { grid-row: 1 / span 2; }
+  .tache .glisse > .corps { grid-column: 2; grid-row: 1; }
+  .tache .glisse > .heure { grid-column: 2; grid-row: 2; justify-self: start; }
+  .tache .glisse > .pour { grid-column: 3; grid-row: 1 / span 2; }
+}
+
+/* IP2 : sur grand écran (iPad en paysage, grande fenêtre), le menu devient une barre fixe à gauche et la page vit à côté, sans bouger.
+   La capsule garde l'étoile Echo ; son bouton de menu n'a plus rien à ouvrir. Le détail d'un élément s'ouvre dans un panneau à droite.
+   La même limite que GRAND_ECRAN (src/lib/largeur.ts). Pas de barre d'onglets en bas. */
+@media (min-width: 900px) {
+  :root { --laterale: calc(272px + env(safe-area-inset-left, 0px)); }
+  .coulisses { right: auto; width: var(--laterale); }
+  .menu { left: 0; right: auto; width: 100%; align-items: stretch; text-align: left;
+    padding: calc(env(safe-area-inset-top, 0px) + 28px) 16px calc(env(safe-area-inset-bottom, 0px) + 24px) max(20px, calc(env(safe-area-inset-left, 0px) + 12px)); }
+  .menu > * { will-change: auto; }
+  .qui { flex-direction: row; }
+  .liste { align-items: stretch; margin: 0 0 auto; padding: 28px 0; }
+  .ligne { flex-direction: row; align-items: center; justify-content: space-between; min-height: 44px; padding: 6px 10px 6px 22px; font-size: calc(22 * var(--px)); transform-origin: 0 50%; }
+  .ligne .pastille { transform: none; }
+  .point { right: auto; left: 4px; }
+  .pied { flex-direction: row; }
+  .lumiere { display: none; }
+  .scene { left: var(--laterale); }
+  .ombrage, .capsule .bascule, .capsule .sep { display: none; }
+  .barre-bas, .bandeau-maj { left: calc(var(--laterale) + 14px); }
+  .cadre { max-width: 720px; }
+
+  .feuille[data-vaul-drawer-direction="right"] { top: 8px; bottom: 8px; left: auto; right: max(8px, env(safe-area-inset-right, 0px)); margin-bottom: 0;
+    width: min(460px, 44vw); max-height: none; border-radius: var(--r4) var(--r-ecran) var(--r-ecran) var(--r4); box-shadow: -10px 0 40px rgb(20 60 100 / .18); }
+  .feuille[data-vaul-drawer-direction="right"] .feuille-defile { flex: 1; min-height: 0; }
+  .feuille[data-vaul-drawer-direction="right"] .poignee { display: none; }
+}
+/* PL5 : quand le titre et les boutons du haut ne tiennent plus sur une ligne (grand texte), les boutons passent dessous au lieu de le couvrir. */
+.entete { flex-wrap: wrap; row-gap: var(--e3); }
+/* Le titre ne descend jamais sous son mot le plus long : c'est ce qui décide du passage à la ligne. La date, elle, peut se replier. */
+.entete > div:first-child { flex: 1 1 0; min-width: min-content; }

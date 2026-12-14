@@ -2,7 +2,7 @@ import { useDrag } from "@use-gesture/react";
 import { Check, Image, ListChecks, Repeat, StickyNote } from "pulsoicon-react";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { auJour, heureFr } from "../lib/dates";
-import { REPETES, type Niveau, type Noms, type Tache } from "../lib/types";
+import { REPETES, type Niveau, type Noms, type Personne, type Tache } from "../lib/types";
 import { initialeDe, nomDe } from "../data/hooks";
 import { DUREE_RESPIRE, vibrer } from "../lib/gestes";
 
@@ -16,6 +16,7 @@ interface Props {
   onOuvrir: (t: Tache) => void;
   onNiveau: (t: Tache, sens: 1 | -1) => void;
   aPhoto?: boolean;
+  proprio?: Personne; // pour dire « fait par Sarah » sur une chose cochée par l'autre (V2, LI5)
   // Changer l'ordre : rester appuyé, puis monter ou descendre. avantId = la ligne devant laquelle on la pose (null : tout en bas, "haut" : au-dessus de la liste).
   onRanger?: (t: Tache, avantId: string | null) => void;
 }
@@ -24,7 +25,7 @@ const APPUI = 450; // le même appui long que l'étoile Echo
 
 // Une tâche : toucher le rond = fait ; toucher le texte = modifier ;
 // glisser → = plus important ; glisser ← = plus tard ; rester appuyé puis bouger = changer l'ordre.
-export function LigneTache({ t, n, noms, onCocher, onOuvrir, onNiveau, aPhoto, onRanger }: Props) {
+export function LigneTache({ t, n, noms, onCocher, onOuvrir, onNiveau, aPhoto, onRanger, proprio }: Props) {
   const [dx, setDx] = useState(0);
   const [lache, setLache] = useState(true);
   // Une couche graphique à part seulement pendant le glisser et le retour en place (pas une par ligne au repos).
@@ -109,6 +110,8 @@ export function LigneTache({ t, n, noms, onCocher, onOuvrir, onNiveau, aPhoto, o
   const retard = t.jour < today && !t.fait;
   // Donnée à l'autre, qui n'a pas encore répondu (lib/proposer.ts) : le même mot sur les deux téléphones.
   const attend = !t.fait && !!t.propose;
+  // Qui l'a faite, au passé neutre, seulement quand c'est l'autre : jamais de total ni de comparaison (V2, LI5).
+  const parAutre = t.fait && t.faitPar && proprio && t.faitPar !== proprio ? t.faitPar : null;
   const sens = dx > 4 ? "vers-haut" : dx < -4 ? "vers-bas" : "";
 
   return (
@@ -131,10 +134,11 @@ export function LigneTache({ t, n, noms, onCocher, onOuvrir, onNiveau, aPhoto, o
         </button>
         <button className="corps" onClick={() => { if (!vientDeGlisser.current) onOuvrir(t); }}>
           <span className="titre">{t.titre}</span>
-          {(retard || attend || t.repete || t.note || !!t.etapes?.length || aPhoto) && (
+          {(retard || attend || parAutre || t.repete || t.note || !!t.etapes?.length || aPhoto) && (
             <span className="meta">
               {retard && <span className="retard">{t.jour === auJour(-1) ? "d'hier" : "en retard"}</span>}
               {attend && <span className="ic-meta">proposé</span>}
+              {parAutre && <span className="ic-meta">fait par {noms[parAutre]}</span>}
               {t.repete && <span className="ic-meta" title={REPETES[t.repete]}><Repeat size={13} strokeWidth={2.2} animated={false} /></span>}
               {!!t.etapes?.length && <span className="ic-meta etapes-meta" title="étapes"><ListChecks size={13} strokeWidth={2.2} animated={false} />{t.etapes.filter((e) => e.fait).length}/{t.etapes.length}</span>}
               {t.note && <span className="ic-meta" title="note"><StickyNote size={13} strokeWidth={2.2} animated={false} /></span>}

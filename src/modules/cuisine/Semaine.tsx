@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, CookingPot, Snowflake, Sparkles, ThumbsDown,
 import { useState } from "react";
 import { Drawer } from "vaul";
 import { focusFeuille } from "../../lib/focusFeuille";
+import { useSensFeuille } from "../../lib/largeur";
 import { toast } from "sonner";
 import { db } from "../../data/db";
 import { useHoraires } from "../../data/hooks";
@@ -176,6 +177,7 @@ export function Semaine({ now, noms, proprio, prochaine, setProchaine, onBatch }
 // La feuille « À acheter » (V2, CU10) : tous les ingrédients des repas gardés, une fois chacun. Tout est coché d'avance,
 // sauf ce qui est au stock ou déjà dans la liste (dit en clair). Un seul bouton dit combien d'articles partent aux courses.
 function FeuilleAchats({ repas, onFermer, onValider }: { repas: Repas[]; onFermer: () => void; onValider: (choix: ReadonlySet<string>) => void }) {
+  const sens = useSensFeuille();
   const liste = useLiveQuery(async () => aAcheter(repas, (await db.cuisine_stock.toArray()).filter((p) => !p.vide), await db.cuisine_courses.toArray()), [repas]);
   const [decoches, setDecoches] = useState<ReadonlySet<string> | null>(null);
   const depart = (l: AAcheter[]) => new Set(l.filter((a) => a.enStock || a.dansListe).map((a) => a.cle));
@@ -183,7 +185,7 @@ function FeuilleAchats({ repas, onFermer, onValider }: { repas: Repas[]; onFerme
   const choisis = (liste ?? []).filter((a) => !sans.has(a.cle) && !a.dansListe);
   const basculer = (cle: string) => { vibrer(4); const n = new Set(sans); if (n.has(cle)) n.delete(cle); else n.add(cle); setDecoches(n); };
   return (
-    <Drawer.Root open onOpenChange={(o) => { if (!o) onFermer(); }}>
+    <Drawer.Root open onOpenChange={(o) => { if (!o) onFermer(); }} direction={sens}>
       <Drawer.Portal>
         <Drawer.Overlay className="feuille-fond" />
         <Drawer.Content className="feuille" aria-describedby={undefined} {...focusFeuille}>

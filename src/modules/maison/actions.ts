@@ -45,11 +45,11 @@ export async function ajouterPacks(modeles: Modele[], papiers: Array<{ titre: st
 
 // C'est fait : la corvée repart pour un tour, et la ligne est gardée pour l'équilibre. Rend de quoi annuler.
 // mini : faite en version mini (V2, MA1) : elle repart quand même pour un tour, et compte 5 minutes.
-export async function faireCorvee(id: string, par: Personne, quand = Date.now(), mini = false): Promise<(() => Promise<void>) | null> {
+export async function faireCorvee(id: string, par: Personne, quand = Date.now(), mini = false, deux = false): Promise<(() => Promise<void>) | null> {
   return db.transaction("rw", db.maison_corvees, db.maison_faits, async () => {
     const avant = await db.maison_corvees.get(id);
     if (!avant) return null;
-    const fait: Fait = { id: nouvelId(), corvee: id, nom: avant.nom, par, quand, min: mini ? Math.min(MIN_MINI, minutesDe(avant.taille)) : minutesDe(avant.taille), ...(mini ? { mini: true as const } : {}) };
+    const fait: Fait = { id: nouvelId(), corvee: id, nom: avant.nom, par, quand, min: mini ? Math.min(MIN_MINI, minutesDe(avant.taille)) : minutesDe(avant.taille), ...(mini ? { mini: true as const } : {}), ...(deux ? { deux: true as const } : {}) };
     await db.maison_corvees.put({ ...avant, fait: quand, par, report: undefined });
     await db.maison_faits.add(fait);
     return () => db.transaction("rw", db.maison_corvees, db.maison_faits, async () => {
@@ -69,7 +69,14 @@ export async function cocherCorvees(cs: Corvee[], par: Personne, prenom?: string
   const defaire: Array<() => Promise<void>> = [];
   for (const c of cs) { const d = await faireCorvee(c.id, par); if (d) defaire.push(d); }
   if (!defaire.length) return;
-  toast(`${cs.map((c) => c.nom).join(", ")} : fait${prenom ? ` par ${prenom}` : ""}`, annuler(async () => { for (const d of defaire.reverse()) await d(); }));
+  // Cochée par soi-même : un second choix, « À deux », la compte pour les deux (V2, MA5).
+  const aDeux = !prenom && cs.length === 1 && defaire.length === 1 ? { cancel: { label: "À deux", onClick: async () => { await defaire[0](); await cocherADeux(cs[0], par); } } } : {};
+  toast(`${cs.map((c) => c.nom).join(", ")} : fait${prenom ? ` par ${prenom}` : ""}`, { ...annuler(async () => { for (const d of defaire.reverse()) await d(); }), ...aDeux });
+}
+// « Fait à deux » (V2, MA5) : la corvée compte pour chacun dans l'équilibre. Annuler la remet comme avant.
+export async function cocherADeux(c: Corvee, par: Personne) {
+  const d = await faireCorvee(c.id, par, Date.now(), false, true);
+  if (d) toast(`${c.nom} : fait à deux`, annuler(d));
 }
 
 // Pas cette fois : la corvée revient plus tard (un quart de son rythme, au moins demain), sans compter pour personne.

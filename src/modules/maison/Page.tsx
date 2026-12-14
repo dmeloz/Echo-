@@ -13,7 +13,8 @@ import { Domaines } from "./Domaines";
 import { Entretien } from "./Entretien";
 import { Papiers } from "./Papiers";
 import { Repartir } from "./Repartir";
-import { MOTS_BESOIN, NIVEAUX, PACK_PAPIERS, PACK_SAISON, PIECES_PACK, TOUT_LE_PACK, modeleDuPack, modelesDu, type Niveau, aFaire, depuis, enPause, equilibre, jourDu, lireCorvee, minutesDe, parts, pieces, pour, pourMoi, textePause, type Corvee, type Modele } from "./donnees";
+import { Pastilles } from "../../components/Pastille";
+import { MOTS_BESOIN, NIVEAUX, PACK_PAPIERS, PACK_SAISON, PIECES_PACK, TOUT_LE_PACK, modeleDuPack, modelesDu, type Niveau, aFaire, depuis, enPause, autourDe, equilibre, jourDu, lireCorvee, minutesDe, parts, pieces, pour, pourMoi, textePause, type Corvee, type Equilibre as Parts, type Modele } from "./donnees";
 
 // Le premier jour (et « Ajouter depuis les packs ») : un niveau, puis on touche ce qui existe chez soi (V2, MA2).
 // Ce qui est déjà dans la liste n'est pas doublé. Les deux packs en plus sont à part : rien n'est ajouté sans qu'on les touche.
@@ -75,6 +76,7 @@ export function PageMaison(ctx: ContexteModule) {
   const faits = useLiveQuery(() => db.maison_faits.toArray(), [], []);
   const departVu = useReglage("maisonDepartVu", false);
   const montrerEquilibre = useReglage("maisonEquilibre", true);
+  const objectif = useReglage<number>("maisonObjectif", 50);
   const [choisir, setChoisir] = useState(false);
   const [ouvert, setOuvert] = useState<string | null>(null);
   const [voirAutres, setVoirAutres] = useState(false);
@@ -175,12 +177,31 @@ export function PageMaison(ctx: ContexteModule) {
         </div>
       )}
       {corvees.length > 0 && <Domaines noms={noms} proprio={proprio} />}
-      {montrerEquilibre && e.moi + e.elle > 0 && (
-        <div className="equilibre" role="img" aria-label={`Ces 4 dernières semaines : ${noms[proprio]} ${p[proprio]} %, ${noms[l_autre]} ${p[l_autre]} %`}>
-          <div><span><b>{noms[proprio]}</b> {p[proprio]} %</span><span>sur 4 semaines</span><span>{p[l_autre]} % <b>{noms[l_autre]}</b></span></div>
-          <div className="equilibre-barre"><i style={{ flexGrow: Math.max(4, p[proprio]) }} /><i style={{ flexGrow: Math.max(4, p[l_autre]) }} /></div>
-        </div>
-      )}
+      {montrerEquilibre && e.moi + e.elle > 0 && <Equilibre e={e} p={p} objectif={objectif} noms={noms} proprio={proprio} />}
     </>
+  );
+}
+
+// L'équilibre autour de ce que vous avez convenu (V2, MA6) : une seule barre, le repère au milieu = votre objectif,
+// le point = où vous en êtes sur 4 semaines. Une phrase neutre ; les minutes de chacun seulement à un toucher.
+function Equilibre({ e, p, objectif, noms, proprio }: { e: Parts; p: Parts; objectif: number; noms: ContexteModule["noms"]; proprio: Personne }) {
+  const [detail, setDetail] = useState(false);
+  const l_autre = autre(proprio);
+  const { ecart, equilibre: tient } = autourDe(e, objectif, proprio);
+  const vise = proprio === "moi" ? objectif : 100 - objectif;
+  const heures = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} h${min % 60 ? ` ${String(min % 60).padStart(2, "0")}` : ""}` : `${min} min`);
+  // Le point part du milieu : vers la personne qui en a fait plus que convenu. Jamais collé au bord.
+  const pos = Math.max(6, Math.min(94, 50 - ecart));
+  const phrase = tient ? "Ces 4 semaines, c'est équilibré, comme convenu." : `Ces 4 semaines, ça penche vers ${ecart > 0 ? "toi" : noms[l_autre]}.`;
+  return (
+    <button type="button" className="equilibre" aria-expanded={detail} onClick={() => setDetail((d) => !d)}>
+      <span className="equilibre-phrase">{phrase}</span>
+      <span className="equilibre-ligne" aria-hidden="true">
+        <Pastilles qui={proprio} noms={noms} deco />
+        <span className="equilibre-barre"><span className="equilibre-repere" /><i style={{ left: `${pos}%` }} className={tient ? "" : "penche"} /></span>
+        <Pastilles qui={l_autre} noms={noms} deco />
+      </span>
+      {detail && <small>Objectif : {vise} % pour toi, {100 - vise} % pour {noms[l_autre]}. Fait : {heures(e[proprio])} pour toi, {heures(e[l_autre])} pour {noms[l_autre]} ({p[proprio]} % et {p[l_autre]} %). Les corvées faites à deux comptent pour chacun.</small>}
+    </button>
   );
 }

@@ -118,7 +118,7 @@ async function entrer(foyerId: string, place: Personne, userId: string) {
     await db.photos.where("tacheId").anyOf(ex).delete();
     // Les tâches notées « pour moi » sur ce téléphone restent à la bonne personne.
     if (avant && avant !== place && !memeFoyer) {
-      const tache = <T extends Pick<Tache, "qui" | "faitPar" | "propose" | "merci">>(t: T): T => ({ ...t, ...(t.qui === "nous" ? {} : { qui: inv(t.qui) }), ...(t.faitPar ? { faitPar: inv(t.faitPar) } : {}), ...(t.propose ? { propose: inv(t.propose) } : {}), ...(t.merci ? { merci: inv(t.merci) } : {}) });
+      const tache = <T extends Pick<Tache, "qui" | "faitPar" | "par" | "propose" | "merci">>(t: T): T => ({ ...t, ...(t.qui === "nous" ? {} : { qui: inv(t.qui) }), ...(t.faitPar ? { faitPar: inv(t.faitPar) } : {}), ...(t.par ? { par: inv(t.par) } : {}), ...(t.propose ? { propose: inv(t.propose) } : {}), ...(t.merci ? { merci: inv(t.merci) } : {}) });
       const taches = await db.taches.toArray();
       await db.taches.bulkPut(taches.map(tache));
       const corbeille = await db.corbeille.toArray();

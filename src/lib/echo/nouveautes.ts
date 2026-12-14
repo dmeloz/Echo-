@@ -4,6 +4,14 @@ export interface Nouveaute { jour: string; titre: string; points: string[] }
 
 export const NOUVEAUTES: Nouveaute[] = [
   {
+    jour: "2026-12-14", titre: "Couleurs, vie à deux et iPad",
+    points: [
+      "Le turquoise est seulement la couleur de Sarah ; ce qui avance est gris foncé. Partout, un état se dit pareil : « Bientôt », « C'est le moment » ou « Dépassé ». Le Budget n'a plus de rouge : une enveloppe trop dépensée dit « X de plus que prévu ».",
+      "Vie à deux : l'Agenda montre l'initiale de chacun et filtre « Moi · Sarah · Nous ». Le détail d'une tâche dit qui l'a ajoutée et qui l'a faite. Maison : une corvée peut se cocher « Fait à deux », et l'équilibre se compare à ce que vous avez convenu (Réglages → Maison).",
+      "Le texte suit la taille choisie dans l'iPhone (Réglages → Luminosité et affichage → Taille du texte). En haut, une bande givrée apparaît quand la page descend. Sur iPad en paysage, le menu est une barre à gauche et le détail s'ouvre à droite.",
+    ],
+  },
+  {
     jour: "2026-12-14", titre: "La maison et la vie à deux",
     points: [
       "Le dimanche, l'accueil propose « La semaine à venir » : le travail de chacun, vos moments libres à deux, ce qui coince, les repas et les factures. Un « Merci » répond à ce que l'autre a fait. L'Agenda dit aussi quand vous êtes libres tous les deux.",
