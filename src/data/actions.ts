@@ -252,6 +252,17 @@ export async function basculerEtape(id: string, etapeId: string) {
   });
 }
 
+// Porter toute une journée vers un autre jour (vue Mois, V2 AG6), avec un seul « Annuler ».
+export async function deplacerTout(liste: Tache[], jour: string) {
+  const ts = liste.filter((t) => t.jour !== jour);
+  if (ts.length <= 1) { if (ts[0]) await deplacer(ts[0], jour); return; }
+  const avant = ts.map((t) => [t.id, t.jour] as const);
+  await db.transaction("rw", db.taches, () => Promise.all(ts.map((t) => db.taches.update(t.id, { jour }))));
+  toast(`${ts.length} choses déplacées à ${libelleJour(jour).toLowerCase()}`, {
+    action: { label: "Annuler", onClick: () => db.transaction("rw", db.taches, () => Promise.all(avant.map(([id, j]) => db.taches.update(id, { jour: j })))) },
+  });
+}
+
 // Changer le jour d'une tâche (planning), avec « Annuler ».
 export async function deplacer(t: Tache, jour: string) {
   const avant = t.jour;

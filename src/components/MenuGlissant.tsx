@@ -254,6 +254,8 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
     }, { passive: true });
     on(window, "touchmove", (e: TouchEvent) => {
       if (!g) return;
+      // Une chose portée au doigt dans l'Agenda (V2, AG6) : ce geste n'est ni le menu ni le retour.
+      if (racine.classList.contains("porte")) { if (g.retour) lacherRetour(false); g = null; return; }
       const t = e.touches[0];
       if (g.retour) { g.retour = [t.clientX - g.x0, t.clientY - g.y0]; if (e.cancelable) e.preventDefault(); suivreRetour(g.retour[0], g.retour[1]); return; }
       if (!g.axe) {

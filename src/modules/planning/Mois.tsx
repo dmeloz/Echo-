@@ -3,13 +3,15 @@ import { useState } from "react";
 import { plusJours } from "../../lib/dates";
 import type { Tache } from "../../lib/types";
 import { CODES, decalageLundi, joursDuMois, moisDe, moisVoisin, type Code } from "../../lib/horaires";
+import type { usePorter } from "./porter";
 
 const NOMS_JOURS = ["L", "M", "M", "J", "V", "S", "D"];
 const nomMois = (mois: string) => new Date(mois + "-01T12:00:00").toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
 
 // Le mois en grille : ton code de travail et un point par chose prévue. Toucher un jour l'ouvre en vue Jour.
+// Garder le doigt sur un jour, puis le glisser sur un autre : ce qui y était prévu y passe, avec Annuler (V2, AG6).
 // de : le prénom de l'autre quand les codes montrés sont les siens (Sarah voit ceux de Dany).
-export function VueMois({ taches, travail, de, today, onJour }: { taches: Tache[]; travail: Map<string, Code>; de?: string; today: string; onJour: (j: string) => void }) {
+export function VueMois({ taches, travail, de, today, onJour, porte }: { taches: Tache[]; travail: Map<string, Code>; de?: string; today: string; onJour: (j: string) => void; porte: ReturnType<typeof usePorter>["porte"] }) {
   const [mois, setMois] = useState(() => moisDe(today));
   const duMois = joursDuMois(mois);
   // La dernière semaine ne s'arrête pas au 30 ou au 31 : elle continue avec les premiers jours du mois suivant, en plus clair.
@@ -32,8 +34,10 @@ export function VueMois({ taches, travail, de, today, onJour }: { taches: Tache[
         {jours.map((j) => {
           const liste = parJour.get(j) ?? [];
           const code = travail.get(j);
+          const mobiles = liste.filter((t) => !t.ical?.serie);
           return (
-            <button key={j} type="button" className={`mg-jour${j === today ? " auj" : ""}${j < today ? " passe" : ""}${j.startsWith(mois) ? "" : " suivant"}`} onClick={() => onJour(j)}
+            <button key={j} type="button" className={`mg-jour${j === today ? " auj" : ""}${j < today ? " passe" : ""}${j.startsWith(mois) ? "" : " suivant"}`} onClick={() => onJour(j)} data-jour={j}
+              {...(mobiles.length ? porte("jour:" + j, mobiles.length === 1 ? mobiles[0].titre : `${mobiles.length} choses du ${Number(j.slice(8))}`, j) : {})}
               aria-label={`${new Date(j + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}${code ? ", " + (de ? de + " : " : "") + CODES[code].libelle : ""} : ${liste.length ? liste.map((t) => t.titre).join(", ") : "rien de prévu"}`}>
               <b>{Number(j.slice(8))}</b>
               {code && CODES[code].court && <em className={`code-mini code-${code.toLowerCase()}`}>{CODES[code].court}</em>}

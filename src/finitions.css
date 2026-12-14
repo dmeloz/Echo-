@@ -189,3 +189,19 @@ html[data-sens="droite"] .arrivee > .agenda-barre, html[data-sens="gauche"] .arr
 
 /* 16. La feuille prend le focus à l'ouverture (src/lib/focusFeuille.ts) : c'est un cadre, pas une commande, pas de contour. */
 .feuille:focus-visible { outline: none; }
+
+/* ===== V2, interface lot 2 « Moins de gestes » : l'Agenda ===== */
+/* AG5 : ajouter en une phrase ; ce qui est lu s'écrit en dessous, le bloc pâle se pose dans la vue. */
+.phrase-agenda { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e3); padding: 6px 6px 6px var(--e5); margin-bottom: var(--e5); }
+.phrase-agenda .saisie { flex: 1; min-width: 0; border: 0; background: none; padding: 10px 0; }
+.phrase-lu { flex: 1 1 100%; margin: 0 0 4px; font-size: var(--t-petit); color: var(--discret); }
+.bloc-p.apercu-p, .jr-puce.apercu-p { background: rgb(255 255 255 / .55); color: var(--accent-texte); border: 1.5px dashed color-mix(in srgb, var(--bleu) 55%, transparent); }
+/* AG6 : ce qui se porte au doigt ; le jour visé s'allume ; le fantôme suit le doigt (translate seulement). */
+[data-porte] { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.cible-porte { outline: 2px solid var(--bleu); outline-offset: -2px; background: color-mix(in srgb, var(--bleu-pale) 70%, transparent) !important; }
+.porte-fantome { position: fixed; z-index: 30; left: 0; top: 0; pointer-events: none; }
+.porte-fantome span { display: block; translate: -50% calc(-100% - 18px); max-width: 60vw; padding: 8px 14px; border-radius: 999px; background: var(--bleu); color: #fff; font-weight: 700; font-size: 15px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 12px 28px rgb(20 60 100 / .28); animation: porte-prise var(--m-presse, .12s) var(--douce) both; }
+@keyframes porte-prise { from { scale: .9; opacity: .6; } }
+@media (prefers-reduced-motion: reduce) { .porte-fantome span { animation: none; } }
+.phrase-agenda .rond-champ:disabled { opacity: .4; }
