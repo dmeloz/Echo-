@@ -1,4 +1,4 @@
-import { CalendarDays, LayoutGrid, ListChecks, Moon, Sunrise, User, Volume2, X } from "pulsoicon-react";
+import { CalendarDays, LayoutGrid, Handshake, ListChecks, Moon, Sunrise, User, Volume2, X } from "pulsoicon-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { auJour } from "../lib/dates";
@@ -12,7 +12,7 @@ import { sansDoublons } from "../lib/doublons";
 interface Props { taches: Tache[]; noms: Noms; proprio: Personne; now: Date; modules?: Module[] }
 interface DitModule { id: string; libelle: string; phrases: string[] }
 
-const ICONES: Record<SectionResume["id"], typeof Sunrise> = { agenda: CalendarDays, important: ListChecks, autre: User, semaine: CalendarDays };
+const ICONES: Record<SectionResume["id"], typeof Sunrise> = { agenda: CalendarDays, important: ListChecks, propose: Handshake, autre: User, semaine: CalendarDays };
 const parle = () => typeof window !== "undefined" && "speechSynthesis" in window;
 
 // Le résumé du matin : un petit bouton soleil en haut de l'accueil, à côté de la loupe, qui ouvre la journée racontée

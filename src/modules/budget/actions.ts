@@ -97,7 +97,7 @@ export async function recalculerVirements(mois: string, par?: Personne): Promise
   toast("Virements recalculés selon les salaires", annuler(() => db.budget_postes.bulkPut([cibles[0]!, cibles[1]!])));
   return true;
 }
-export const changerPoste = (id: string, x: Partial<Pick<Poste, "nom" | "compte" | "note" | "echeance" | "groupe">>) => db.budget_postes.update(id, x);
+export const changerPoste = (id: string, x: Partial<Pick<Poste, "nom" | "compte" | "note" | "echeance" | "groupe" | "partage">>) => db.budget_postes.update(id, x);
 // Arrêter un poste à partir d'un mois : il reste dans les mois d'avant.
 export async function arreterPoste(p: Poste, mois: string) {
   await db.budget_postes.update(p.id, { fin: mois });
@@ -368,3 +368,8 @@ export const marquerPaye = (id: string, jour: string | false = auJour(0)) => db.
 // Pour arrêter un rappel côté Maison : false, ou le jour du paiement. Une ligne inconnue n'est pas payée.
 export const estPaye = async (id: string): Promise<false | string> => (await db.budget_apayer.get(id))?.paye || false;
 export const retirerAPayer = (id: string) => db.budget_apayer.delete(id);
+// Retirer depuis l'écran une facture ajoutée à la main (une QR-facture scannée) : elle revient avec « Annuler ».
+export async function retirerFacture(l: APayer) {
+  await retirerAPayer(l.id);
+  toast(`${l.titre} : retiré de la liste`, annuler(() => db.budget_apayer.put(l)));
+}

@@ -1,4 +1,5 @@
 import { Sparkles } from "pulsoicon-react";
+import { PhotoPourEcho } from "../../components/PhotoPourEcho";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { auJour, heureFr, libelleJour, minutes } from "../../lib/dates";
@@ -226,7 +227,7 @@ function VueJour({ taches, jour, today, now, noms, ouvrir, travail, travailIclou
     <li key={t.id}>
       <button className={`bloc-p ${classeQui(t)}${t.fait ? " fait" : ""}${t.evt ? " evt" : ""}`} onClick={() => ouvrir(t)}>
         <b>{t.titre}</b>
-        <small>{[t.evt ? (t.heure ? (t.fin ? `Jusqu'à ${heureFr(t.fin)}` : "") : "Toute la journée") : "", t.jour < today ? (t.jour === auJour(-1, now) ? "D'hier" : "En retard") : "", t.qui === "nous" ? "À deux" : `Pour ${nomDe(noms, t.qui)}`, t.etapes?.length ? `${t.etapes.filter((e) => e.fait).length}/${t.etapes.length} étapes` : ""].filter(Boolean).join(", ").replace(/, (\p{Lu})/gu, (_, c: string) => `, ${c.toLowerCase()}`)}</small>
+        <small>{[t.evt ? (t.heure ? (t.fin ? `Jusqu'à ${heureFr(t.fin)}` : "") : "Toute la journée") : "", t.jour < today ? (t.jour === auJour(-1, now) ? "D'hier" : "En retard") : "", t.qui === "nous" ? "À deux" : `Pour ${nomDe(noms, t.qui)}`, !t.fait && t.propose ? "proposé" : "", t.etapes?.length ? `${t.etapes.filter((e) => e.fait).length}/${t.etapes.length} étapes` : ""].filter(Boolean).join(", ").replace(/, (\p{Lu})/gu, (_, c: string) => `, ${c.toLowerCase()}`)}</small>
       </button>
     </li>
   );
@@ -265,6 +266,8 @@ function VueJour({ taches, jour, today, now, noms, ouvrir, travail, travailIclou
         </>
       )}
       {faites.length > 0 && <details className="faites"><summary>{faites.length} fait{faites.length > 1 ? "s" : ""}</summary><ul className="sans-heure">{faites.map(ligne)}</ul></details>}
+      {/* Une lettre, un flyer, une carte de rendez-vous : Echo liste les dates qu'il y lit, et on choisit (V2, AS1). */}
+      {jour >= today && <PhotoPourEcho>Ajouter depuis une photo (lettre, flyer, carte de rendez-vous)</PhotoPourEcho>}
       {/* L'astuce du geste : montrée tant qu'on ne l'a pas fermée, puis plus jamais. */}
       {!aideVue && avecHeure.length > 0 && (
         <p className="aide-champ aide-fermable">Garde le doigt sur une chose à heure puis glisse vers le haut ou le bas pour changer son heure. <button type="button" className="bouton-texte" onClick={() => poserReglage("agendaAideVue", true)}>Compris</button></p>

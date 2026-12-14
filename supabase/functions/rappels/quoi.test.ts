@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aEnvoyer, chezLui, messagePush, repasDu, type Abonne, type PapierLu, type TacheLue } from "./quoi";
+import { aEnvoyer, aMangerBientot, chezLui, messagePush, repasDu, type Abonne, type PapierLu, type TacheLue } from "./quoi";
 
 const a: Abonne = { id: "tel1", place: "moi", fuseau: "Europe/Zurich", aLHeure: true, matin: "07:30" };
 const t = (x: Partial<TacheLue>): TacheLue => ({ id: "a", titre: "Vétérinaire", jour: "2026-11-27", heure: "", qui: "moi", fait: null, ...x });
@@ -32,6 +32,18 @@ describe("rappels : à l'heure d'une tâche", () => {
     expect(r[0].texte).toBe("C'est l'heure : 18 h · à faire à deux");
   });
   it("rien si ce rappel est coupé", () => expect(aEnvoyer({ ...a, aLHeure: false }, [t({ heure: "18:00" })], a18h00)).toHaveLength(0));
+  it("une tâche proposée à l'autre ne le fait pas sonner : tant qu'il n'a pas répondu, le rappel reste chez qui l'a donnée", () => {
+    const proposee = t({ heure: "18:00", qui: "elle", propose: "moi" });
+    expect(aEnvoyer(a, [proposee], a18h00)).toHaveLength(1); // « moi » l'a donnée
+    expect(aEnvoyer({ ...a, place: "elle" }, [proposee], a18h00)).toHaveLength(0);
+    // Une fois prise (le champ s'en va), elle sonne chez elle, plus chez lui.
+    expect(aEnvoyer({ ...a, place: "elle" }, [t({ heure: "18:00", qui: "elle" })], a18h00)).toHaveLength(1);
+    expect(aEnvoyer(a, [t({ heure: "18:00", qui: "elle" })], a18h00)).toHaveLength(0);
+    // « Pas moi » : elle est rendue à qui l'avait donnée (plus de question), et ne sonne que chez lui.
+    const rendue = t({ heure: "18:00", qui: "moi" });
+    expect(aEnvoyer(a, [rendue], a18h00)).toHaveLength(1);
+    expect(aEnvoyer({ ...a, place: "elle" }, [rendue], a18h00)).toHaveLength(0);
+  });
 });
 
 describe("rappels : le résumé du matin", () => {
@@ -83,6 +95,16 @@ describe("rappels : « On prévoit les repas ? »", () => {
     expect(aEnvoyer(b, [], dim17h06)).toEqual([]);
     expect(aEnvoyer(b, [], lun17h)).toEqual([]);
     expect(aEnvoyer({ ...b, repas: 1 }, [], lun17h)).toHaveLength(1);
+  });
+  it("dit d'abord ce qui périme dans les six jours (V2, CU4)", () => {
+    const stock = [{ nom: "Crème", avant: "2026-12-05" }, { nom: "Poulet", avant: "2026-12-03" }, { nom: "Riz" }, { nom: "Yaourts", avant: "2026-12-06" }, { nom: "Vieux pain", avant: "2026-11-28" }, { nom: "Lait", avant: "2026-11-30" }, { nom: "Œufs", avant: "2026-11-29" }];
+    expect(aEnvoyer(b, [], dim17h, [], [], { poses: [] }, stock)[0].texte).toBe("À manger cette semaine : œufs (aujourd'hui), lait (demain), poulet (jeudi) et 1 autre. Echo peut partir de là.");
+    expect(aMangerBientot([{ nom: "Crème", avant: "2026-12-05" }], "2026-11-29")).toBe("À manger cette semaine : crème (samedi).");
+    expect(aMangerBientot([{ nom: "Crème", avant: "pas un jour" }, { nom: "", avant: "2026-11-30" }], "2026-11-29")).toBe("");
+    // Seulement ce qu'Echo reçoit pour cuisiner : ni les produits de la maison, ni ce qui est presque fini, ni une boîte déjà prévue.
+    expect(aMangerBientot([{ nom: "Lessive", avant: "2026-11-30", lieu: "maison" }, { nom: "Beurre", avant: "2026-11-30", reste: "peu" }, { nom: "Chili", avant: "2026-11-30", repas: "2026-12-01" }, { nom: "Crème", avant: "2026-12-01", lieu: "frigo" }], "2026-11-29")).toBe("À manger cette semaine : crème (mardi).");
+    // Rien qui périme : le texte d'avant.
+    expect(aEnvoyer(b, [], dim17h, [], [], { poses: [] }, [{ nom: "Riz" }])[0].texte).toBe("Deux minutes pour la semaine qui vient. Echo peut proposer.");
   });
   it("rien sans jour choisi (ou pour un téléphone inscrit avant ce rappel)", () => {
     expect(aEnvoyer({ ...b, repas: null }, [], dim17h)).toEqual([]);

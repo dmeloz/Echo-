@@ -1,5 +1,5 @@
 import { auJour, nouvelId, plusJours, plusMois } from "./dates";
-import { REPETES, type Etape, type Noms, type Repete, type Tache } from "./types";
+import { REPETES, type Etape, type Noms, type Qui, type Repete, type Tache } from "./types";
 
 // Ce qui vient de l'extérieur (un fichier de sauvegarde) est nettoyé avant d'entrer dans l'app :
 // une tâche abîmée ne doit jamais pouvoir faire planter l'accueil.
@@ -23,10 +23,12 @@ export function nettoyerTache(x: unknown, today = auJour()): Tache | null {
   const ic = o.ical && typeof o.ical === "object" ? (o.ical as Record<string, unknown>) : null;
   const ical = ic && typeof ic.uid === "string" && typeof ic.href === "string" && /^https:\/\/[\w.-]+\.icloud\.com(:\d+)?\//.test(ic.href)
     ? { uid: ic.uid.slice(0, 200), href: ic.href.slice(0, 500), ...(ic.serie === true ? { serie: true } : {}) } : null;
+  const qui: Qui = o.qui === "elle" || o.qui === "nous" ? o.qui : "moi";
+  const propose = o.evt !== true && (o.propose === "moi" || o.propose === "elle") && qui !== "nous" && qui !== o.propose ? o.propose : undefined;
   return {
     id: texte(o.id, 40) || nouvelId(),
     titre,
-    qui: o.qui === "elle" || o.qui === "nous" ? o.qui : "moi",
+    qui,
     jour,
     heure: typeof o.heure === "string" && HEURE.test(o.heure) ? o.heure : "",
     niveau: o.niveau === 0 || o.niveau === 1 || o.niveau === 2 ? o.niveau : null,
@@ -37,6 +39,10 @@ export function nettoyerTache(x: unknown, today = auJour()): Tache | null {
     suite: typeof o.suite === "string" ? o.suite.slice(0, 40) : null,
     cree: typeof o.cree === "number" && Number.isFinite(o.cree) ? o.cree : Date.now(),
     ...(fait && (o.faitPar === "moi" || o.faitPar === "elle") ? { faitPar: o.faitPar } : {}),
+    // Une question en attente (lib/proposer.ts) : donnée par l'un à l'autre. Elle reste sur une tâche cochée, pour revenir si on la décoche.
+    ...(propose ? { propose } : {}),
+    // Rendue (« Pas moi ») : seulement une tâche ouverte, revenue chez l'un des deux, sans question en cours.
+    ...(!fait && !propose && o.evt !== true && qui !== "nous" && o.rendue === true ? { rendue: true } : {}),
     ...(typeof o.ordre === "number" && Number.isFinite(o.ordre) ? { ordre: o.ordre } : {}),
     ...(o.ex === true ? { ex: true } : {}),
     ...(etapes.length ? { etapes } : {}),

@@ -78,7 +78,7 @@ export function CartePremier({ t, noms, proprio, now, respire, onFait, onOuvrir 
           {t.note && <p className="dos-note">{t.note}</p>}
           <div className="dos-gestes">
             <button className="puce" onClick={() => aDemain(t)}><CalendarArrowRight size={16} strokeWidth={1.8} /> À demain</button>
-            {t.qui !== "nous" && <button className="puce" onClick={() => donnerA(t, versQui, versQui === proprio ? "toi" : noms[versQui])}><User size={16} strokeWidth={1.8} /> {versQui === proprio ? "Je la reprends" : `Pour ${noms[versQui]}`}</button>}
+            {t.qui !== "nous" && <button className="puce" onClick={() => donnerA(t, versQui, versQui === proprio ? "toi" : noms[versQui])}><User size={16} strokeWidth={1.8} /> {versQui === proprio ? "Je la reprends" : `Proposer à ${noms[versQui]}`}</button>}
             <button className="puce" onClick={() => onOuvrir(t)}><Pencil size={16} strokeWidth={1.8} /> Modifier</button>
           </div>
         </>

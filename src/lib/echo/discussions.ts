@@ -115,6 +115,8 @@ export const titreDe = (a: { echanges: Echange[] }) => {
 export interface Mot { texte: string; note: string }
 export const EVT_MOT = "echo-mot";
 export const EVT_NON_LU = "echo-non-lu";
+// Une photo choisie depuis un module (PhotoPourEcho) : la barre d'Echo s'ouvre avec elle.
+export const EVT_PHOTO = "echo-photo";
 export function annoncer(mot: Mot) { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent<Mot>(EVT_MOT, { detail: mot })); }
 // Le mot rangé dans la discussion : il s'y ajoute, et la discussion est marquée non lue.
 export function avecMot(f: Fil | null, mot: Mot, now = Date.now()): Fil {

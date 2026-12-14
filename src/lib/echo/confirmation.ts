@@ -12,7 +12,9 @@ export interface Groupe { ks: number[]; gros: boolean }
 
 // Les groupes à montrer, parmi les propositions qui attendent encore (leurs places dans la liste) :
 // une ligne par grosse, puis les petites ensemble.
-export function groupes(actions: Action[], restent: number[]): Groupe[] {
+// unParUn : chaque chose a sa ligne, dans l'ordre (ce qu'Echo a lu sur une photo se choisit élément par élément).
+export function groupes(actions: Action[], restent: number[], unParUn = false): Groupe[] {
+  if (unParUn) return restent.filter((k) => actions[k]).map((k) => ({ ks: [k], gros: actions[k].genre === "gros" }));
   const gros = restent.filter((k) => actions[k]?.genre === "gros").map((k) => ({ ks: [k], gros: true }));
   const petits = restent.filter((k) => actions[k] && actions[k].genre !== "gros");
   return [...gros, ...(petits.length ? [{ ks: petits, gros: false }] : [])];

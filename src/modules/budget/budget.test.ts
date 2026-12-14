@@ -11,13 +11,13 @@ import { db } from "../../data/db";
 import { GENRES } from "../../sync/genres";
 import { ajouterAPayer, ajouterCategorie, ajouterTreizieme, demarrerMois, ajouterDepense, ajouterPoste, arreterPoste, changerCompteAPayer, choisirFin, cocherCharge, renommerCategorie, retirerCategorie, changerValeur, modifierDepense, commencer, estPaye, marquerPaye, noterSolde, payer, recalculerVirements, rembourser, retirerDerniereValeur } from "./actions";
 import {
-  DEPART, aRemplir, avancee, avances, avecTickets, bilan, debutBudget, depenseDuTicket, duA, echeancesDu, bornes, changer, chf, cleCategorie, dernierSolde, duMois, effets, enveloppes, historique, lireMontant, moisDe, nettoyerAPayer, nettoyerCategorie, nettoyerDepense, nettoyerPoste,
+  DEPART, aRemplir, aUnPartage, avancee, avances, avecTickets, bilan, debutBudget, depenseDuTicket, duA, echeancesDu, bornes, changer, chf, cleCategorie, dernierSolde, duMois, effets, enveloppes, historique, lireMontant, moisDe, nettoyerAPayer, nettoyerCategorie, nettoyerDepense, nettoyerPoste,
   nettoyerSolde, nomMois, parMois, periode, plusMoisB, posteRempli, proposerVirements, toutesCategories, valeurDe, type Depense, type Poste,
 } from "./donnees";
 import { budget } from "./index";
 import { OUTILS_BUDGET } from "./outilsEcho";
 import { lirePostes } from "./calendrier";
-import { PART_PLAISIR, chfRond, parJourDuMois, clotureAnnee, poserDebuts, alertesBudget, chercher, frequentes, enveloppesTropPetites, finsAChoisir, matinBudget, pointDuMois, projection, soldeEstime, tropVite } from "./donnees";
+import { PART_PLAISIR, autresAVenir, chfRond, lireQrFacture, resteDuMois, clotureAnnee, poserDebuts, alertesBudget, chercher, frequentes, enveloppesTropPetites, finsAChoisir, matinBudget, pointDuMois, projection, soldeEstime, tropVite } from "./donnees";
 import type { Action, ContexteEcho } from "../../lib/echo/outils";
 
 // Un foyer d'essai (des chiffres ronds, pas ceux d'un vrai foyer).
@@ -165,6 +165,22 @@ describe("les virements calculés par Echo", () => {
   });
   it("sans salaire, pas de calcul", () => {
     expect(proposerVirements(FOYER.filter((p) => p.id !== "revenu-elle"), M)).toBeNull();
+  });
+  it("une charge peut avoir sa règle : le reste suit les salaires, le total ne change pas (V2, BU1)", () => {
+    const loyer = FOYER.find((p) => p.id === "loyer")!, c = valeurDe(loyer, M)!;
+    const avec = (partage: number) => FOYER.map((p) => (p.id === "loyer" ? { ...p, partage } : p));
+    const base = proposerVirements(FOYER, M)!, total = base.moi + base.elle;
+    const moitie = proposerVirements(avec(50), M)!;
+    expect(moitie.moi + moitie.elle).toBe(total);
+    // Le loyer à moitié-moitié : la moitié du loyer, plus la part selon les salaires de tout le reste.
+    expect(moitie.moi).toBe(Math.round((c / 2 + ((total - c) * 150_000) / total) / 100) * 100);
+    expect(proposerVirements(avec(100), M)!.moi).toBeGreaterThan(moitie.moi);
+    expect(aUnPartage(avec(50), M)).toBe(true);
+    expect(aUnPartage(FOYER, M)).toBe(false);
+    // La règle ne se garde que sur une charge du foyer, entre 0 et 100.
+    expect(nettoyerPoste({ ...loyer, partage: 60 })?.partage).toBe(60);
+    expect(nettoyerPoste({ ...loyer, partage: 140 })?.partage).toBeUndefined();
+    expect(nettoyerPoste({ ...FOYER.find((p) => p.id === "revenu-moi")!, partage: 60 })?.partage).toBeUndefined();
   });
   it("le calcul se pose comme un changement, et s'annule", async () => {
     await db.budget_postes.bulkAdd(FOYER);
@@ -968,24 +984,60 @@ describe("les chiffres et la phrase « par jour »", () => {
     expect(chfRond(25_050)).toBe("251");
     expect(lireMontant(chf(314_983))).toBe(314_983); // ce qui est écrit se relit
   });
-  it("« Courses : 16 par jour jusqu'au 24 » : Courses puis Plaisir, une enveloppe dépassée le dit", () => {
+  it("« À venir » : les charges à l'année datées et le prochain salaire, sans redire les factures (V2, BU2)", () => {
+    const postes = FOYER.map((p) => (p.id === "assurance-voiture" ? { ...p, echeance: "12-10" } : p));
+    const facture = { id: "f1", titre: "Dentiste", emetteur: "", c: 18_000, echeance: "2026-12-05", repete: "" as const, dossier: "sante" as const, paye: false as const, cree: 1 };
+    expect(autresAVenir(postes, [facture], "2026-11-30")).toEqual([
+      { cle: "assurance-voiture|2026-12-10", jour: "2026-12-10", titre: postes.find((p) => p.id === "assurance-voiture")!.nom, c: 120_000 },
+      { cle: "salaires|2026-12-25", jour: "2026-12-25", titre: "Les salaires", c: 800_000, entree: true },
+    ]);
+    // La charge à l'année déjà suivie par une facture (même jour, même montant) n'est pas dite deux fois ; un seul salaire noté se dit au singulier.
+    const suivie = { ...facture, id: "f2", c: 120_000, echeance: "2026-12-10" };
+    expect(autresAVenir(postes.filter((p) => p.id !== "revenu-elle"), [suivie], "2026-11-30").map((a) => a.titre)).toEqual(["Le salaire"]);
+    // Trop loin : rien.
+    expect(autresAVenir(postes, [], "2026-11-30", 5)).toEqual([]);
+  });
+  it("lit une QR-facture suisse : créancier, montant, message ; rien d'autre n'est gardé (V2, BU4)", () => {
+    const qr = (x: { montant?: string; monnaie?: string; iban?: string; tete?: string } = {}) => [
+      x.tete ?? "SPC", "0200", "1", x.iban ?? "CH4431999123000889012", "S", "Cabinet  Dentaire Exemple", "Rue du Lac", "12", "1000", "Ville", "CH",
+      "", "", "", "", "", "", "", x.montant ?? "199.95", x.monnaie ?? "CHF", "S", "Client Exemple", "Chemin", "3", "1000", "Ville", "CH",
+      "QRR", "210000000003139471430009017", "Contrôle annuel", "EPD", "",
+    ].join("\r\n");
+    expect(lireQrFacture(qr())).toEqual({ creancier: "Cabinet Dentaire Exemple", c: 19_995, monnaie: "CHF", message: "Contrôle annuel" });
+    // Montant libre, ou facture en euros : le montant reste à écrire.
+    expect(lireQrFacture(qr({ montant: "" }))).toMatchObject({ c: null, monnaie: "CHF" });
+    expect(lireQrFacture(qr({ monnaie: "EUR" }))).toMatchObject({ c: null, monnaie: "EUR" });
+    // Pas une QR-facture : un autre code QR, un IBAN d'ailleurs, un texte coupé.
+    expect(lireQrFacture("https://exemple.ch")).toBeNull();
+    expect(lireQrFacture(qr({ tete: "BCD" }))).toBeNull();
+    expect(lireQrFacture(qr({ iban: "DE44500105175407324931" }))).toBeNull();
+    expect(lireQrFacture(qr().split("\r\n").slice(0, 12).join("\n"))).toBeNull();
+  });
+  it("« Il reste ce mois » : un seul chiffre pour tout le quotidien, avec le rythme (V2, BU3)", () => {
     const postes = [...FOYER, poste({ id: "plaisir-env", sorte: "foyer", compte: "commun", cat: "plaisir" }, 20_000)];
-    const D = (id: string, c: number, cat: string): Depense => ({ id, jour: "2026-12-01", c, quoi: "", cat, qui: "commun", cree: 1 });
-    const j = parJourDuMois(postes, [D("a", 10_000, "courses"), D("b", 30_000, "plaisir")], M, "2026-11-30")!;
-    expect(j.au).toBe("2026-12-24");
-    expect(j.lignes.map((l) => l.cat)).toEqual(["courses", "plaisir"]);
-    expect(j.lignes[0].c).toBe(Math.floor(40_000 / 25 / 100) * 100); // 25 jours qui restent, aujourd'hui compris
-    expect(j.lignes[1]).toMatchObject({ c: null, reste: -10_000 });
-    // Moins d'un franc par jour, ou le dernier jour : on dit ce qui reste, pas « 0 par jour ».
-    expect(parJourDuMois(postes, [D("a", 49_000, "courses")], M, "2026-11-30")!.lignes[0]).toMatchObject({ c: null, reste: 1_000 });
-    expect(parJourDuMois(postes, [], M, "2026-12-24")!.lignes[0]).toMatchObject({ c: null, reste: 50_000 });
-    // Sous zéro par un dépassement reporté : Courses reste en tête et dit le dépassement.
-    const reporte = postes.map((p) => p.id === "courses" ? { ...p, fins: { "2026-11": { choix: "report" as const, c: -60_000, quand: 1 } } } : p);
-    expect(parJourDuMois(reporte, [], M, "2026-11-30")!.lignes[0]).toMatchObject({ cat: "courses", c: null, reste: -10_000 });
-    expect(parJourDuMois(postes, [], M, "2026-12-25")).toBeNull(); // mois fini
-    // Une enveloppe à l'année (Vacances) ou encore à remplir ne prend pas la place des Courses ou du Plaisir.
+    const D = (id: string, c: number, cat: string): Depense => ({ id, jour: "2026-11-26", c, quoi: "", cat, qui: "commun", cree: 1 });
+    // Courses 500 + Plaisir 200 = 700 de budget ; 100 + 300 dépensés ; il reste 300, 25 jours (aujourd'hui compris).
+    const r = resteDuMois(postes, [D("a", 10_000, "courses"), D("b", 30_000, "plaisir")], M, "2026-11-30")!;
+    expect(r).toMatchObject({ budget: 70_000, depense: 40_000, reste: 30_000, au: "2026-12-24", parJour: Math.floor(30_000 / 25 / 100) * 100 });
+    // Le 6e jour sur 30 : à ce rythme 400 / 6 × 30 = 2000 dépensés à la fin, il manquera 1300.
+    expect(r.fin).toBe(70_000 - Math.round(((40_000 / 6) * 30) / 100) * 100);
+    // Avant le 5e jour, pas de prévision ; une dépense sans budget (Vacances) compte quand même.
+    const debut = resteDuMois(postes, [D("a", 10_000, "courses"), D("v", 5_000, "vacances")], M, "2026-11-26")!;
+    expect(debut).toMatchObject({ reste: 55_000, fin: null });
+    // Dépassé : pas de « par jour ». Le dernier jour non plus.
+    expect(resteDuMois(postes, [D("a", 80_000, "courses")], M, "2026-11-30")).toMatchObject({ reste: -10_000, parJour: null });
+    expect(resteDuMois(postes, [], M, "2026-12-24")).toMatchObject({ reste: 70_000, parJour: null, fin: null });
+    expect(resteDuMois(postes, [], M, "2026-12-25")).toBeNull(); // mois fini
+    // Une enveloppe à l'année (Vacances) ou encore à remplir ne compte pas ; sans aucun budget posé, pas de chiffre.
     const autres = [...FOYER.filter((p) => p.id !== "courses"), poste({ id: "vacances", sorte: "foyer", compte: "commun", cat: "vacances", rythme: "an" }, 1_200_000),
       { ...poste({ id: "courses", sorte: "foyer", compte: "commun", cat: "courses" }, 0) }];
-    expect(parJourDuMois(autres, [], M, "2026-11-30")!.lignes.map((l) => l.cat)).toEqual(["plaisir"]);
+    expect(resteDuMois(autres, [], M, "2026-11-30")!.budget).toBe(bilan(autres, M).plaisir);
+    expect(resteDuMois(FOYER.filter((p) => p.sorte !== "foyer" && p.sorte !== "virement"), [], M, "2026-11-30")).toBeNull();
+  });
+  it("« Il reste ce mois » reste là quand un dépassement repris a mangé tout le budget", () => {
+    // Courses : 500 de budget, 700 de dépassement repris du mois d'avant. Le mois commence à -200, et il faut le voir.
+    const repris = FOYER.filter((p) => p.id !== PART_PLAISIR).map((p) => (p.id === "courses" ? { ...p, fins: { [M]: { choix: "report" as const, c: -70_000, quand: 1 } } } : p));
+    expect(enveloppes(repris, [], "2027-01").find((e) => e.cat === "courses")!.budget).toBe(-20_000);
+    expect(resteDuMois(repris, [], "2027-01", "2026-12-28")).toMatchObject({ reste: -20_000, parJour: null });
   });
 });

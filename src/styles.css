@@ -815,6 +815,14 @@ button.bandeau-travail { border: 0; width: 100%; text-align: left; font: inherit
 @keyframes reglage-entre { from { opacity: 0; transform: translateX(24px); } }
 
 /* « Sarah a fait… » : une phrase calme sous la phrase du jour. */
+/* La phrase d'un horaire qui change : même ton calme, en encre (ce n'est pas l'autre qui a fait quelque chose). */
+.autre-fait.a-voir { color: var(--encre); font-weight: 500; }
+/* Ce que l'autre propose (V2, VD2) : une question et deux réponses, calme, sans carte. */
+.proposition { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
+.proposition-texte { flex: 1 1 14em; min-height: 44px; border: 0; padding: 4px 0; background: none; text-align: left; font-size: var(--t-petit); font-weight: 600; color: var(--encre); overflow-wrap: anywhere; }
+.proposition-gestes { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.proposition-gestes small { margin-right: 8px; font-size: var(--t-petit); color: var(--discret); }
+.a-voir .bouton-texte { min-height: 0; padding: 0 2px; }
 .autre-fait { margin: -6px 0 0; font-size: var(--t-petit); color: var(--turquoise-texte, var(--discret)); font-weight: 600; overflow-wrap: anywhere; }
 
 /* Changer l'ordre à la main : la ligne portée se soulève, un trait bleu montre où elle se posera. */
@@ -828,6 +836,9 @@ button.bandeau-travail { border: 0; width: 100%; text-align: left; font: inherit
 .corbeille li { display: flex; align-items: center; gap: 10px; }
 .corbeille span { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .corbeille small { color: var(--discret); font-size: var(--t-petit); }
+/* Un souvenir d'Echo en cours de correction : le champ sur toute la largeur, ses deux boutons dessous. */
+.souvenir-corrige { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 12px; }
+.souvenir-corrige .saisie { flex: 1 1 100%; }
 .nouveautes { gap: 14px; }
 .nouveautes li { align-items: flex-start; }
 .nouveautes .nouveaute-point { margin-top: 4px; font-size: 14.5px; line-height: 1.4; color: var(--encre); }
@@ -899,6 +910,12 @@ button.case::after { content: ""; position: absolute; inset: -9px; } /* zone de 
 /* Au magasin : tout est plus gros, une main suffit. */
 .magasin { display: flex; flex-direction: column; gap: var(--e5); }
 .magasin-tete { display: flex; align-items: center; gap: var(--e5); }
+/* Le curseur d'une part (Budget : partage d'une charge). */
+.champ input[type="range"] { width: 100%; min-height: 44px; accent-color: var(--bleu); }
+.magasin-nouveau { display: flex; align-items: center; gap: var(--e4); }
+.magasin-nouveau .saisie { flex: 1; min-width: 0; }
+.ray-plus { display: inline-flex; align-items: center; gap: 4px; }
+.magasin-retirer { align-self: flex-start; margin-block: calc(-1 * var(--e5)); color: var(--discret); font-weight: 600; font-size: var(--t-petit); }
 .magasin-tete div { display: flex; flex-direction: column; }
 .magasin-tete b { font-size: 18px; }
 .magasin-tete span { font-size: var(--t-petit); color: var(--discret); font-variant-numeric: tabular-nums; }
@@ -1115,6 +1132,14 @@ button.jour-repas:active { background: rgb(255 255 255 / .55); }
    les petites ensemble. Une grosse a un contour un peu plus marqué. */
 .echo-choix-liste { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid rgb(18 40 58 / .08); }
 .echo-choix-liste .echo-choix { padding-top: 0; border-top: 0; }
+/* Les lignes défilent quand il y en a beaucoup (12 dates lues sur une lettre) ; les boutons du bas restent visibles. */
+.echo-choix-rangs { display: flex; flex-direction: column; gap: 6px; max-height: 38dvh; overflow-y: auto; overscroll-behavior: contain; }
+.echo-trouve { margin: 0; font-size: var(--t-petit); color: var(--discret); }
+.photo-module { display: inline-flex; align-items: center; gap: 8px; text-align: left; }
+.photo-module svg { flex: none; }
+/* Une recette lue par Echo : ses ingrédients et ses étapes, à relire avant de l'ajouter au livre. */
+.recette-lue { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 4px; font-size: var(--t-corps); line-height: 1.45; }
+ol.recette-lue { gap: 8px; }
 .echo-choix-ligne { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 10px; border-radius: var(--r2); background: var(--verre-fort); font-size: 14px; }
 .echo-choix-ligne.gros { box-shadow: inset 0 0 0 1px var(--trait), inset 0 0 0 1px var(--trait); }
 .echo-choix-ligne > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -1242,6 +1267,14 @@ button.ligne-journee.budget-noter { width: 100%; font: inherit; text-align: left
 .budget-chiffre.negatif { color: var(--urgent); }
 @keyframes budget-pose { from { opacity: 0; translate: 0 6px; } }
 /* Deux tuiles côte à côte : ce qui reste à chacun. Un trait de couleur dit de qui on parle. */
+/* Le mois en cours : « Il reste ce mois » est la seule chose forte ; les chiffres d'en dessous se calment. */
+.budget-mois-reste { display: flex; flex-direction: column; gap: var(--e3); }
+.budget-mois-reste small { font-size: var(--t-petit); color: var(--discret); line-height: 1.35; }
+.budget-mois-reste ~ .budget-duo .budget-chiffre.grand { font-size: 24px; }
+.budget-mois-reste ~ .budget-commun .budget-chiffre.grand { font-size: 26px; }
+.budget-entrees { display: flex; flex-direction: column; align-items: flex-start; gap: var(--e2); padding: 0 4px; }
+/* Une ligne « à venir » qui ne se touche pas (charge à l'année, salaire) : même allure qu'une facture, sans case à cocher. */
+.budget-avenir { padding-left: 44px; }
 .budget-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e4); }
 .budget-reste { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: var(--e2); text-align: left; font: inherit; color: var(--encre); border-radius: var(--r3); padding: 14px 14px 12px 18px; overflow: hidden; transition: scale var(--ressort-duree) var(--ressort); }
 .budget-reste::before { content: ""; position: absolute; left: 8px; top: 16px; bottom: 16px; width: 3px; border-radius: 3px; background: var(--bleu); }

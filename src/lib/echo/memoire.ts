@@ -46,6 +46,25 @@ export function retenir(texte: string, par: string): Promise<Souvenir | Refus> {
 
 export const oublier = (id: string) => db.echo_memoire.delete(id);
 
+// Corriger un souvenir à la main (Réglages → Echo) : même date, même auteur, un autre texte (V2, AS5).
+export function modifierSouvenir(id: string, texte: string): Promise<"ok" | "vide" | "deja"> {
+  const t = texteSouvenir(texte);
+  return db.transaction("rw", db.echo_memoire, async () => {
+    if (!t) return "vide";
+    const tous = await lireMemoire();
+    if (tous.some((s) => s.id !== id && s.texte.toLowerCase() === t.toLowerCase())) return "deja";
+    await db.echo_memoire.update(id, { texte: t });
+    return "ok";
+  });
+}
+
+// De qui parle un souvenir : le prénom qu'il nomme, ou le foyer s'il nomme les deux ou personne.
+export function aProposDe(texte: string, noms: { moi: string; elle: string }): string {
+  const mots = new Set(texte.toLowerCase().split(/[^\p{L}]+/u));
+  const a = !!noms.moi && mots.has(noms.moi.toLowerCase()), b = !!noms.elle && mots.has(noms.elle.toLowerCase());
+  return a && !b ? noms.moi : b && !a ? noms.elle : "vous deux";
+}
+
 // Comment Echo voit sa mémoire, dans la situation : une ligne par souvenir (les plus récents), avec son id (pour oublier).
 export function memoirePourEcho(tous: Souvenir[], place: number) {
   if (!tous.length) return "Ta mémoire du foyer est vide.";

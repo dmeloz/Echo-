@@ -22,7 +22,7 @@ import { exporter, importer, preparerSauvegarde } from "../data/sauvegarde";
 import { COUPES, RAPPELS_DEFAUT, SOIR_DEFAUT, envoyerTest, jourRepas, reglerRappels, soirDe, suivreRepas, type Rappels } from "../data/rappels";
 import { VERSION, mettreAJour, pendant, useMiseAJour } from "../data/miseAJour";
 import type { Manque } from "../lib/echo/outils";
-import { oublier, retenir, type Refus } from "../lib/echo/memoire";
+import { aProposDe, modifierSouvenir, oublier, retenir, type Refus } from "../lib/echo/memoire";
 import { MAX_SOUVENIR, MAX_SOUVENIRS } from "../../supabase/functions/_shared/echo-outils";
 import { INTERRUPTEUR } from "../lib/gestes";
 import { poserVerre, verreOpaque } from "../lib/verre";
@@ -471,16 +471,43 @@ function MemoireEcho() {
       setTexte("");
     } catch { toast("Pas enregistré. Réessaie."); } finally { setOccupe(false); }
   };
-  const effacer = (id: string) => oublier(id).catch(() => toast("Pas effacé. Réessaie."));
+  // Oublier se défait : le souvenir revient tel quel avec « Annuler ».
+  const effacer = async (id: string) => {
+    const avant = await db.echo_memoire.get(id).catch(() => undefined);
+    await oublier(id).then(() => { if (avant) toast("Oublié.", { duration: 8000, action: { label: "Annuler", onClick: () => { void db.echo_memoire.put(avant); } } }); }, () => toast("Pas effacé. Réessaie."));
+  };
+  // Corriger un souvenir sur place : la ligne devient un champ, « Enregistrer » le remplace (V2, AS5).
+  const [corrige, setCorrige] = useState<{ id: string; texte: string } | null>(null);
+  const enregistrer = async () => {
+    if (!corrige) return;
+    const avant = souvenirs.find((m) => m.id === corrige.id);
+    const r = await modifierSouvenir(corrige.id, corrige.texte).catch(() => null);
+    if (r === "ok") {
+      setCorrige(null);
+      // Corriger se défait comme oublier : l'ancien texte revient avec « Annuler ».
+      const apres = await db.echo_memoire.get(corrige.id).catch(() => undefined);
+      if (avant && apres && apres.texte !== avant.texte) toast("Corrigé.", { duration: 8000, action: { label: "Annuler", onClick: () => { void db.echo_memoire.update(avant.id, { texte: avant.texte }); } } });
+    }
+    else toast(r === "vide" ? "Écris ce qu'Echo doit savoir, ou touche « Oublier »." : r === "deja" ? "Echo le sait déjà." : "Pas enregistré. Réessaie.");
+  };
   return (
     <section className="g reglages">
       <span className="lab">Ce qu'Echo sait de vous</span>
       {souvenirs.length > MAX_SOUVENIRS && <p className="aide-champ">Echo ne voit que les {MAX_SOUVENIRS} plus récents : oublie ceux qui ne servent plus.</p>}
       {!souvenirs.length ? <p>Rien pour l'instant. Dis à Echo « retiens que… » : il te propose de le garder. Vous le voyez tous les deux ici.</p> : (
         <ul className="corbeille">
-          {souvenirs.map((m) => (
+          {souvenirs.map((m) => corrige?.id === m.id ? (
             <li key={m.id}>
-              <span><b>{m.texte}</b><small>{m.par ? `noté par ${m.par}, le ` : "le "}{new Date(m.quand).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</small></span>
+              <form className="champ souvenir-corrige" onSubmit={(e) => { e.preventDefault(); void enregistrer(); }}>
+                <input className="saisie" aria-label="Corriger ce souvenir" autoFocus enterKeyHint="done" value={corrige.texte} maxLength={MAX_SOUVENIR} onChange={(e) => setCorrige({ id: m.id, texte: e.target.value })} />
+                <button type="button" className="bouton-texte" onClick={() => setCorrige(null)}>Annuler</button>
+                <button type="submit" className="bouton-texte">Enregistrer</button>
+              </form>
+            </li>
+          ) : (
+            <li key={m.id}>
+              <span><b>{m.texte}</b><small>À propos de {aProposDe(m.texte, noms)}, {m.par ? `noté par ${m.par} le ` : "noté le "}{new Date(m.quand).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</small></span>
+              <button type="button" className="bouton-texte" onClick={() => setCorrige({ id: m.id, texte: m.texte })}>Modifier</button>
               <button type="button" className="bouton-texte" onClick={() => effacer(m.id)}>Oublier</button>
             </li>
           ))}
@@ -553,7 +580,7 @@ function JournalEcho() {
         <ul className="corbeille">
           {lignes.map((l) => (
             <li key={l.id}>
-              <span><b>{l.annule ? <s>{l.action}</s> : l.action}</b><small>{[quand(l.quand), l.seul ? `fait seul pour ${l.par}` : l.par ? `demandé par ${l.par}` : "", l.annule ? "annulé" : possibles.has(l.id) ? `annulable jusqu'au ${jusquau(l.quand)}` : ""].filter(Boolean).join(", ")}</small></span>
+              <span><b>{l.annule ? <s>{l.action}</s> : l.action}</b><small>{[quand(l.quand), l.seul ? `fait seul pour ${l.par}` : l.par ? `demandé par ${l.par}` : "", l.source === "photo" ? "lu sur une photo" : l.source === "voix" ? "dit à la voix" : "", l.annule ? "annulé" : possibles.has(l.id) ? `annulable jusqu'au ${jusquau(l.quand)}` : ""].filter(Boolean).join(", ")}</small></span>
               {!l.annule && possibles.has(l.id) && <button type="button" className="bouton-texte" onClick={() => annuler(l.id)}>Annuler</button>}
             </li>
           ))}

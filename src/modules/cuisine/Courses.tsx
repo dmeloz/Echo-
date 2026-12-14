@@ -8,7 +8,7 @@ import type { Noms } from "../../lib/types";
 import { ecouterVoix, voixPossible } from "../../lib/voix";
 import type { ContexteModule } from "../contrat";
 import { ajouterArticles, ajouterBasiques, changerArticle, cocherArticle, rangerArticle, rangerFaits, retirerArticle } from "./actions";
-import { MAX_BASIQUES, RAYONS, cleDe, lireArticles, nettoyerBasiques, parRayon, type Article, type LectureTicket, type Rayon } from "./donnees";
+import { MAX_BASIQUES, RAYONS, cleDe, lireArticles, listeEnTexte, nettoyerBasiques, parRayon, type Article, type LectureTicket, type Rayon } from "./donnees";
 import { PhotoTicket } from "./Ticket";
 
 // La coche qui se dessine (gardée à la main, comme dans le reste de l'app).
@@ -52,6 +52,10 @@ export function Courses({ noms, courses, onMagasin, onTicket }: Props) {
     vibrer(12); setEcoute(true);
     arret.current = ecouterVoix({ onTexte: setTexte, onErreur: (m) => toast(m, { duration: 6000 }), onFin: () => { arret.current = null; setEcoute(false); } });
   };
+  const copier = () => navigator.clipboard.writeText(listeEnTexte(courses ?? [])).then(
+    () => toast("Liste copiée. Colle-la où tu veux."),
+    () => toast("Je n'ai pas pu copier la liste. Réessaie en touchant « Copier la liste »."),
+  );
   const allerA = (rayon: string) => {
     const reduit = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     document.getElementById("rayon-" + rayon)?.scrollIntoView({ behavior: reduit ? "auto" : "smooth", block: "start" });
@@ -97,7 +101,11 @@ export function Courses({ noms, courses, onMagasin, onTicket }: Props) {
                   </section>
                 ))}
               </div>
-              <div className="rangee centre"><PhotoTicket onLu={onTicket} discret /></div>
+              <div className="rangee centre">
+                <PhotoTicket onLu={onTicket} discret />
+                {/* Pour une commande en ligne ou un message : la liste, rayon par rayon (V2, CU3). */}
+                <button type="button" className="bouton-texte" onClick={copier}>Copier la liste</button>
+              </div>
             </>
           ) : (
             <section className="g vide">
