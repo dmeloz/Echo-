@@ -13,7 +13,7 @@ import { appliquer } from "../../sync/moteur";
 import { ajouterArticles, cocherArticle, rangerArticle, rangerFaits, remettreHabituels, retirerArticle } from "./actions";
 import { cuisine } from "./index";
 import { preparerDemande, refuserProposition, validerSemaine, versTravail } from "./semaineEcho";
-import { additionner, besoins, dejaAuStock, manquants, nettoyerRepas, phraseStock } from "./donnees";
+import { aAcheter, additionner, besoins, dejaAuStock, manquants, nettoyerRepas, phraseStock } from "./donnees";
 import { poserRepas } from "./actions";
 import { cleDe, devinerRayon, habituelsDus, lireArticles, lireDemande, parRayon, rythme, type Article, type Habitude } from "./donnees";
 
@@ -182,6 +182,11 @@ describe("la semaine proposée par Echo", () => {
     ];
     expect(manquants(repas, [{ id: "s", nom: "Oignon", lieu: "placard", cree: 1 }])).toEqual([
       { nom: "Haricots rouges", qte: "1 boîte", jours: ["2026-11-30"] }, { nom: "Riz", qte: "500 g", jours: ["2026-11-30", "2026-12-01"] }, { nom: "Pois chiches", qte: "1 boîte", jours: ["2026-12-01"] },
+    ]);
+    // La feuille « À acheter » (V2, CU10) : tout, une fois chacun ; le stock et la liste sont signalés, pas retirés.
+    const courses = [{ id: "c", nom: "riz", qte: "", rayon: "epicerie", par: "moi", fait: null, cree: 1 }] as Article[];
+    expect(aAcheter(repas, [{ id: "s", nom: "Oignon", lieu: "placard", cree: 1 }, { id: "p", nom: "Pois chiches", lieu: "placard", reste: "peu", cree: 1 }], courses).map((a) => [a.nom, a.enStock, a.dansListe])).toEqual([
+      ["Haricots rouges", false, false], ["Riz", false, true], ["Oignons", true, false], ["Pois chiches", false, false],
     ]);
     // Ce qu'on a déjà est dit, une fois (V2, CU2).
     expect(dejaAuStock(repas, [{ id: "s", nom: "Oignon", lieu: "placard", cree: 1 }, { id: "t", nom: "Sel", lieu: "placard", cree: 1 }])).toEqual(["oignons"]);

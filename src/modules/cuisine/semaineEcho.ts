@@ -87,13 +87,15 @@ export async function proposerSemaine(aPrevoir: Besoin[], noms: Noms, semaine: s
 
 // Mettre aux courses ce qu'il manque pour des repas. Un produit déjà dans la liste n'est pas touché (ni sa quantité, ni sa case).
 // Renvoie les articles créés, pour pouvoir annuler exactement ceux-là.
-export async function versCourses(repas: Repas[]): Promise<Article[]> {
+// choix (V2, CU10) : les clés cochées dans la feuille « À acheter » ; elles partent même si le stock en a encore.
+export async function versCourses(repas: Repas[], choix?: ReadonlySet<string>): Promise<Article[]> {
   let crees: Article[] = [];
   await db.transaction("rw", db.cuisine_courses, db.cuisine_habitudes, db.cuisine_stock, db.reglages, async () => {
     const par = ((await db.reglages.get("proprio"))?.valeur as Personne | undefined) ?? "moi";
     const habitudes = await db.cuisine_habitudes.toArray();
     const presents = new Set((await db.cuisine_courses.toArray()).map((a) => cleDe(a.nom)));
-    crees = manquants(repas, (await db.cuisine_stock.toArray()).filter((p) => p.reste !== "peu")).filter((m) => !presents.has(cleDe(m.nom)))
+    const stock = choix ? [] : (await db.cuisine_stock.toArray()).filter((p) => p.reste !== "peu");
+    crees = manquants(repas, stock).filter((m) => !presents.has(cleDe(m.nom)) && (!choix || choix.has(cleDe(m.nom))))
       .map((m, i) => ({ ...nouvelArticle(m, par, habitudes, i), pour: m.jours }));
     await db.cuisine_courses.bulkAdd(crees);
   });
@@ -129,12 +131,12 @@ export async function changerRepas(b: Besoin, actuel: Repas, noms: Noms, semaine
 }
 
 // « Valider » : la proposition devient la semaine, et ce qu'il manque part dans les courses. Annuler remet tout comme avant.
-export async function validerSemaine(semaine: string[]) {
+export async function validerSemaine(semaine: string[], choix?: ReadonlySet<string>) {
   const proposes = (await db.cuisine_repas.where("jour").anyOf(semaine).toArray()).filter((r) => r.propose);
   if (!proposes.length) return;
   await db.cuisine_repas.bulkPut(proposes.map(({ propose: _p, ...r }) => r));
-  const crees = await versCourses(proposes);
-  toast(`${crees.length ? `Semaine validée. ${dire(crees.length)}.` : "Semaine validée. Rien à acheter en plus."}${await dejaLa(proposes)}`, {
+  const crees = await versCourses(proposes, choix);
+  toast(`${crees.length ? `Semaine validée. ${dire(crees.length)}.` : "Semaine validée. Rien à acheter en plus."}${choix ? "" : await dejaLa(proposes)}`, {
     duration: 8000,
     action: { label: "Annuler", onClick: () => db.transaction("rw", db.cuisine_repas, db.cuisine_courses, async () => {
       await db.cuisine_repas.bulkPut(proposes);

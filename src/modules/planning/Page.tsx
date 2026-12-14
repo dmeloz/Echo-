@@ -6,7 +6,7 @@ import { auJour, heureFr, libelleJour, minutes } from "../../lib/dates";
 import { autre, type Personne, type Tache } from "../../lib/types";
 import { ajouter, changerHeure, changerHoraire, deplacer, deplacerTout } from "../../data/actions";
 import { comprendre, sansLus } from "../../lib/comprendre";
-import { usePorter } from "./porter";
+import { usePorter } from "../../lib/porter";
 import { nomDe, poserReglage, useHoraires, useReglage, useTaches } from "../../data/hooks";
 import { useModulesActifs } from "../registre";
 import type { ContexteModule } from "../contrat";

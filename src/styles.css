@@ -885,11 +885,6 @@ button.bandeau-travail { border: 0; width: 100%; text-align: left; font: inherit
 .ray { flex: none; min-height: 40px; border: 1px solid var(--bord); border-radius: 999px; padding: 8px 14px; background: var(--verre-fort); color: var(--encre); font-weight: 600; font-size: 14px; white-space: nowrap; transition: background var(--m-onglet) var(--douce), color var(--m-onglet), scale var(--ressort-duree) var(--ressort); }
 .ray b { font-variant-numeric: tabular-nums; opacity: .65; margin-left: 2px; }
 .ray[aria-selected="true"], .ray[aria-pressed="true"] { background: var(--encre); color: #fff; border-color: var(--encre); }
-.liste-rayons { display: flex; flex-direction: column; gap: var(--e5); }
-.carte-rayon { scroll-margin-top: 12px; border-radius: var(--r4); padding: 18px 18px 8px; transition: opacity var(--m-onglet) var(--douce); }
-.carte-rayon header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--e4); padding-bottom: 10px; }
-.carte-rayon h2 { font-size: var(--t-carte); font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
-.carte-rayon header span { flex: none; font-size: 14px; color: var(--discret); font-variant-numeric: tabular-nums; }
 .art { border-top: 1px solid var(--trait); }
 .art-ligne { display: flex; align-items: center; gap: var(--e5); min-height: 54px; }
 .case { position: relative; width: 28px; height: 28px; flex: none; border-radius: var(--r2); border: 2px solid rgb(18 40 58 / .5); background: transparent; display: grid; place-items: center; color: #fff; transition: background var(--m-ligne) var(--douce), border-color var(--m-ligne), scale var(--ressort-duree) var(--ressort); }
@@ -954,8 +949,6 @@ button.case::after { content: ""; position: absolute; inset: -9px; } /* zone de 
 .deja-magasin b { flex: 1; font-weight: 600; }
 
 /* Semaine : un jour = une ligne. */
-.semaine-tete { display: flex; align-items: center; justify-content: space-between; gap: var(--e5); }
-.semaine-tete > span { font-size: 14px; color: var(--discret); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .vue-choix.petit { flex: none; grid-template-columns: auto auto; border-radius: 999px; }
 .vue-choix.petit button { min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; }
 /* La barre fine d'Echo : sa proposition (Valider), ou ce qu'il peut compléter. */
@@ -1273,15 +1266,15 @@ button.ligne-journee.budget-noter { width: 100%; font: inherit; text-align: left
 
 /* ===== Budget ===== */
 /* Le mois regardé : deux flèches autour de son nom. */
-.budget-mois { display: flex; align-items: center; gap: var(--e2); margin: -4px 0 -2px -8px; }
-.budget-mois > button:not(.bouton-texte):not(.budget-mois-titre) { width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: var(--discret); display: grid; place-items: center; }
-.budget-mois > button:disabled { opacity: .3; }
-.budget-mois > button:active { scale: var(--presse-fort); }
-.budget-mois > div, .budget-mois > .budget-mois-titre { display: flex; flex-direction: column; line-height: 1.1; min-width: 96px; }
+.budget-mois, .semaine-nav { display: flex; align-items: center; gap: var(--e2); margin: -4px 0 -2px -8px; }
+.budget-mois > button:not(.bouton-texte):not(.budget-mois-titre), .semaine-nav > button { width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: var(--discret); display: grid; place-items: center; }
+.budget-mois > button:disabled, .semaine-nav > button:disabled { opacity: .3; }
+.budget-mois > button:active, .semaine-nav > button:active { scale: var(--presse-fort); }
+.budget-mois > div, .budget-mois > .budget-mois-titre, .semaine-nav > div { display: flex; flex-direction: column; line-height: 1.1; min-width: 96px; }
 .budget-mois > .budget-mois-titre { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: left; align-items: flex-start; }
 .budget-mois > .budget-mois-titre:active { scale: var(--presse); }
-.budget-mois b { font-size: var(--t-carte); font-weight: 800; letter-spacing: -.02em; }
-.budget-mois small { font-size: var(--t-petit); font-weight: 600; color: var(--discret); }
+.budget-mois b, .semaine-nav b { font-size: var(--t-carte); font-weight: 800; letter-spacing: -.02em; }
+.budget-mois small, .semaine-nav small { font-size: var(--t-petit); font-weight: 600; color: var(--discret); }
 .budget-mois .bouton-texte { margin-left: auto; }
 /* Un chiffre : toujours des chiffres de même largeur. */
 .budget-chiffre { font-size: var(--t-carte); font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }

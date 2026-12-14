@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { initialeDe, poserReglage, useReglage } from "../../data/hooks";
 import { trembler, vibrer } from "../../lib/gestes";
+import { usePorter } from "../../lib/porter";
 import type { Noms } from "../../lib/types";
 import { ecouterVoix, voixPossible } from "../../lib/voix";
 import type { ContexteModule } from "../contrat";
@@ -35,6 +36,13 @@ export function Courses({ noms, courses, onMagasin, onTicket }: Props) {
   const entete = typeof document === "undefined" ? null : document.getElementById("entete-module");
   useEffect(() => () => arret.current?.(), []);
 
+  // V2 (CU9) : garder le doigt sur un article, puis le glisser sur un autre rayon. Echo le retient pour vous deux (les habitudes se partagent).
+  const { porte, fantome } = usePorter((id, vers) => {
+    const a = courses?.find((x) => x.id === id);
+    if (!a || a.rayon === vers) return;
+    const avant = a.rayon, nom = RAYONS.find((r) => r.id === vers)?.nom ?? vers;
+    void rangerArticle(a, vers as Rayon).then(() => toast(`${a.nom} : rangé dans ${nom}. Echo s'en souviendra pour vous deux.`, { action: { label: "Annuler", onClick: () => void rangerArticle({ ...a, rayon: vers as Rayon }, avant) } }));
+  }, "rayon");
   const groupes = parRayon(courses ?? []);
   const ouverts = groupes.filter((g) => g.reste > 0);
   const pris = groupes.filter((g) => g.reste === 0).flatMap((g) => g.articles);
@@ -91,16 +99,19 @@ export function Courses({ noms, courses, onMagasin, onTicket }: Props) {
                   {ouverts.map((g) => <button key={g.rayon} type="button" className="ray" onClick={() => allerA(g.rayon)}>{g.nom} <b>{g.reste}</b></button>)}
                 </nav>
               )}
-              <div className="liste-rayons">
+              {/* V2 (UN4) : une seule liste, avec le nom du rayon en titre, au lieu d'une carte par rayon. */}
+              {fantome}
+              <section className="g liste-courses">
                 {ouverts.map((g) => (
-                  <section key={g.rayon} id={"rayon-" + g.rayon} className="g carte-rayon" aria-label={`${g.nom}, reste ${g.reste}`}>
-                    <header><h2>{g.nom}</h2><span>reste {g.reste}</span></header>
+                  <div key={g.rayon} id={"rayon-" + g.rayon} className="rayon-groupe" data-rayon={g.rayon} role="group" aria-label={`${g.nom}, reste ${g.reste}`}>
+                    <h2 className="rayon-titre">{g.nom}<span>reste {g.reste}</span></h2>
                     <ul>
-                      {g.articles.map((a) => <LigneArticle key={a.id} a={a} noms={noms} ouvert={ouvert === a.id} onOuvrir={() => setOuvert(ouvert === a.id ? null : a.id)} />)}
+                      {g.articles.map((a) => <LigneArticle key={a.id} a={a} noms={noms} ouvert={ouvert === a.id} onOuvrir={() => setOuvert(ouvert === a.id ? null : a.id)} porte={a.fait ? undefined : porte(a.id, a.nom, a.rayon)} />)}
                     </ul>
-                  </section>
+                  </div>
                 ))}
-              </div>
+              </section>
+              {ouverts.length > 1 && <p className="aide-champ">Garde le doigt sur un article pour le glisser dans un autre rayon.</p>}
               <div className="rangee centre">
                 <PhotoTicket onLu={onTicket} discret />
                 {/* Pour une commande en ligne ou un message : la liste, rayon par rayon (V2, CU3). */}
@@ -176,9 +187,9 @@ function Basiques() {
 }
 
 // Une ligne : la case coche, le nom ouvre les détails (quantité, rayon, retirer).
-function LigneArticle({ a, noms, ouvert, onOuvrir }: { a: Article; noms: Noms; ouvert: boolean; onOuvrir: () => void }) {
+function LigneArticle({ a, noms, ouvert, onOuvrir, porte }: { a: Article; noms: Noms; ouvert: boolean; onOuvrir: () => void; porte?: object }) {
   return (
-    <li className={`art${a.fait ? " fait" : ""}`}>
+    <li className={`art${a.fait ? " fait" : ""}`} {...porte}>
       <div className="art-ligne">
         <button type="button" className={`case${a.fait ? " cochee" : ""}`} role="checkbox" aria-checked={!!a.fait} aria-label={a.nom} onClick={() => { vibrer(); cocherArticle(a.id); }}>{a.fait && <Coche />}</button>
         <button type="button" className="art-nom" aria-expanded={ouvert} disabled={!!a.fait} onClick={onOuvrir}>{a.nom}</button>

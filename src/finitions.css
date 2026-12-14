@@ -205,3 +205,32 @@ html[data-sens="droite"] .arrivee > .agenda-barre, html[data-sens="gauche"] .arr
 @keyframes porte-prise { from { scale: .9; opacity: .6; } }
 @media (prefers-reduced-motion: reduce) { .porte-fantome span { animation: none; } }
 .phrase-agenda .rond-champ:disabled { opacity: .4; }
+
+/* ===== V2, interface lot 2 : la Cuisine ===== */
+/* CU10 : la feuille « À acheter » de la semaine, une ligne par ingrédient. */
+.a-acheter { list-style: none; margin: 0; padding: 0; }
+.a-acheter li + li { border-top: 1px solid var(--trait); }
+.a-acheter label { display: flex; align-items: center; gap: var(--e4); min-height: 48px; }
+.a-acheter input { width: 22px; height: 22px; flex: none; accent-color: var(--bleu); }
+.a-acheter label > span { flex: 1; min-width: 0; }
+.a-acheter .qte { color: var(--discret); font-weight: 500; }
+.a-acheter small { flex: none; font-size: var(--t-petit); color: var(--discret); }
+.a-acheter .deja { opacity: .6; }
+/* CU8 : au magasin, l'article coché reste barré à sa place, puis glisse un peu vers le bas en s'effaçant (3 s en tout). */
+.art-magasin.part.fait { animation: art-part 3s linear both; }
+@keyframes art-part { 0%, 88% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 10px; } }
+.recents { align-items: center; margin: var(--e2) 0 var(--e4); }
+.recents .lab { margin-right: var(--e2); }
+.recents .ray { display: inline-flex; align-items: center; gap: 6px; }
+@media (prefers-reduced-motion: reduce) { .art-magasin.part.fait { animation: none; } }
+/* UN4 : les courses en une seule liste ; le nom du rayon est un titre, pas une carte. CU9 : un rayon reçoit un article porté au doigt. */
+.liste-courses { border-radius: var(--r4); padding: 6px 18px 8px; }
+.rayon-groupe { scroll-margin-top: 12px; border-radius: var(--r2); margin: 0 -8px; padding: 0 8px; transition: background var(--m-etat); }
+.rayon-titre { display: flex; align-items: baseline; justify-content: space-between; gap: var(--e4); margin: 0; padding: 14px 0 6px; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.rayon-titre span { flex: none; font-size: 14px; font-weight: 500; color: var(--discret); font-variant-numeric: tabular-nums; }
+.rayon-groupe + .rayon-groupe { border-top: 1px solid var(--trait); }
+.rayon-groupe .art:first-child { border-top: 0; }
+.puces.centre { justify-content: center; }
+/* UN4 : un jour sans repas est une ligne fine (la zone de toucher garde 44 px). */
+.jour-repas.mince { min-height: 44px; padding-block: 4px; }
+.jour-repas.mince b { font-size: var(--t-petit); font-weight: 500; color: var(--discret); }

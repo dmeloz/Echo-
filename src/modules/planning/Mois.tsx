@@ -3,7 +3,7 @@ import { useState } from "react";
 import { plusJours } from "../../lib/dates";
 import type { Tache } from "../../lib/types";
 import { CODES, decalageLundi, joursDuMois, moisDe, moisVoisin, type Code } from "../../lib/horaires";
-import type { usePorter } from "./porter";
+import type { usePorter } from "../../lib/porter";
 
 const NOMS_JOURS = ["L", "M", "M", "J", "V", "S", "D"];
 const nomMois = (mois: string) => new Date(mois + "-01T12:00:00").toLocaleDateString("fr-FR", { month: "long", year: "numeric" });

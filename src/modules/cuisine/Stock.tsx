@@ -20,7 +20,8 @@ function Jauge({ reste }: { reste?: Reste }) {
 // Le stock : ce qu'il faut manger vite, puis quatre endroits. On le remplit avec la photo du ticket de caisse, ou à la main.
 // (Le code-barres arrive plus tard.)
 export function Stock({ now, lieu, setLieu, onTicket, onScanner }: ContexteModule & { lieu: Lieu | null; setLieu: (l: Lieu | null) => void; onTicket: (lu: LectureTicket) => void; onScanner: () => void }) {
-  const produits = useLiveQuery(() => db.cuisine_stock.toArray(), [], [] as Produit[]);
+  const lus = useLiveQuery(() => db.cuisine_stock.toArray(), []); // undefined tant que la base n'a pas répondu
+  const produits: Produit[] = lus ?? [];
   const dernier = useLiveQuery(async () => (await db.cuisine_tickets.toArray()).sort((a, b) => b.cree - a.cree)[0], [], undefined);
   const [ouvert, setOuvert] = useState<string | null>(null);
   const today = auJour(0, now), limite = auJour(3, now);
@@ -106,7 +107,17 @@ export function Stock({ now, lieu, setLieu, onTicket, onScanner }: ContexteModul
           <ul>{vite.map((p) => <li key={p.id}><b>{p.nom}</b><span className={p.avant! <= today ? "retard" : ""}>{quand(p)}</span></li>)}</ul>
         </section>
       )}
-      <div className="lieux">
+      {/* V2 (UN4) : un stock tout vide a un seul état vide, pas quatre tuiles « Vide ». Les lieux restent là pour ajouter à la main. */}
+      {lus === undefined ? null : !produits.length ? (
+        <section className="g vide">
+          <span className="vide-icone" aria-hidden="true"><Refrigerator size={24} strokeWidth={1.8} animated={false} /></span>
+          <h2>Le stock est vide</h2>
+          <p>Pas besoin de tout noter : la photo du prochain ticket le remplit. Pour suivre un produit à la main, choisis où il est rangé.</p>
+          <div className="puces centre" role="group" aria-label="Ajouter dans">
+            {LIEUX.map(({ id, nom }) => <button key={id} type="button" className="puce" onClick={() => setLieu(id)}>{nom}</button>)}
+          </div>
+        </section>
+      ) : <div className="lieux">
         {LIEUX.map(({ id, nom }) => {
           const Icone = ICONES[id], n = produits.filter((p) => p.lieu === id).length;
           return (
@@ -116,8 +127,8 @@ export function Stock({ now, lieu, setLieu, onTicket, onScanner }: ContexteModul
             </button>
           );
         })}
-      </div>
-      <p className="note-donnees">{dernier ? `Dernier ticket : ${[dernier.magasin, libelleJour(dernier.date, now).toLowerCase(), dernier.total ? montant(dernier.total, dernier.monnaie) : ""].filter(Boolean).join(", ")}.` : "Pas besoin de tout noter : la photo du ticket remplit le stock, et tu peux ajouter à la main ce que tu veux suivre."}</p>
+      </div>}
+      {(dernier || produits.length > 0) && <p className="note-donnees">{dernier ? `Dernier ticket : ${[dernier.magasin, libelleJour(dernier.date, now).toLowerCase(), dernier.total ? montant(dernier.total, dernier.monnaie) : ""].filter(Boolean).join(", ")}.` : "Pas besoin de tout noter : la photo du ticket remplit le stock, et tu peux ajouter à la main ce que tu veux suivre."}</p>}
     </>
   );
 }
