@@ -5,8 +5,8 @@ import { db } from "../../data/db";
 import { auJour, libelleJour } from "../../lib/dates";
 import type { ContexteModule } from "../contrat";
 import { vibrer } from "../../lib/gestes";
-import { ajouterProduit, compterProduit, noterReste, retirerProduit } from "./actions";
-import { LIEUX, RESTES, montant, type LectureTicket, type Lieu, type Produit, type Reste } from "./donnees";
+import { ajouterProduit, compterProduit, noterReste, retirerProduit, suivreNouveau, suivreProduit } from "./actions";
+import { LIEUX, RESTES, SUIVIS_PROPOSES, cleDe, montant, type LectureTicket, type Lieu, type Produit, type Reste } from "./donnees";
 import { PhotoTicket } from "./Ticket";
 
 const ICONES: Record<Lieu, typeof House> = { frigo: Refrigerator, congelateur: Snowflake, placard: Package, maison: House };
@@ -26,6 +26,8 @@ export function Stock({ now, lieu, setLieu, onTicket, onScanner }: ContexteModul
   const [ouvert, setOuvert] = useState<string | null>(null);
   const today = auJour(0, now), limite = auJour(3, now);
   const vite = produits.filter((p) => p.avant && p.avant <= limite).sort((a, b) => a.avant!.localeCompare(b.avant!));
+  const suivis = produits.filter((p) => p.suivi).sort((a, b) => Number(!!b.vide) - Number(!!a.vide) || a.nom.localeCompare(b.nom));
+  const proposes = SUIVIS_PROPOSES.filter((s) => !suivis.some((p) => cleDe(p.nom) === cleDe(s.nom)));
   const quand = (p: Produit) => (p.avant! < today ? "dépassé" : libelleJour(p.avant!, now).toLowerCase());
   // Une boîte du batch dit pour quel repas elle est là (ce n'est pas une date limite).
   const pour = (p: Produit) => (p.repas! < today ? "reste d'hier" : p.repas === today ? "pour ce soir" : `pour ${new Date(p.repas + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long" })}`);
@@ -60,12 +62,14 @@ export function Stock({ now, lieu, setLieu, onTicket, onScanner }: ContexteModul
                 <button type="button" className="stock-ligne" aria-expanded={ouvert === p.id} onClick={() => setOuvert(ouvert === p.id ? null : p.id)}>
                   <b>{p.nom}{p.qte && <i> {p.qte}</i>}</b>
                   {p.repas ? <span>{pour(p)}</span> : p.avant && <span className={p.avant <= limite ? "vite" : ""}>{quand(p)}</span>}
-                  {p.nb ? <span className={`compte${p.nb === 1 ? " dernier" : ""}`} aria-label={`Il en reste ${p.nb}`}>×{p.nb}</span> : <Jauge reste={p.reste} />}
+                  {p.vide ? <span className="a-racheter">à racheter</span> : p.nb ? <span className={`compte${p.nb === 1 ? " dernier" : ""}`} aria-label={`Il en reste ${p.nb}`}>×{p.nb}</span> : <Jauge reste={p.reste} />}
                 </button>
                 {ouvert === p.id && (
                   <div className="stock-plus">
-                    <span className="lab">Il en reste</span>
-                    {p.nb ? (
+                    {p.vide ? (
+                      <div className="stock-restes"><button type="button" className="puce" onClick={() => { vibrer(); setOuvert(null); noterReste(p.id, "plein"); }}>Racheté</button></div>
+                    ) : <span className="lab">Il en reste</span>}
+                    {p.vide ? null : p.nb ? (
                       <div className="stock-restes" role="group" aria-label={`Ce qu'il reste de ${p.nom}`}>
                         <div className="compteur">
                           <button type="button" aria-label="Un de moins" onClick={() => { vibrer(); if (p.nb === 1) setOuvert(null); compterProduit(p.id, -1); }}><Minus size={18} strokeWidth={2.4} /></button>
@@ -80,8 +84,9 @@ export function Stock({ now, lieu, setLieu, onTicket, onScanner }: ContexteModul
                         <button type="button" className="puce" onClick={() => { vibrer(12); setOuvert(null); noterReste(p.id, "fini"); }}>Fini</button>
                       </div>
                     )}
-                    <p className="aide-champ">{p.repas ? "Une boîte du batch : elle sort du stock toute seule après son repas." : p.nb ? "Au dernier, Echo le remet dans les courses." : "Presque fini ou fini : Echo le remet dans les courses."}</p>
-                    {!p.nb && !p.repas && <button type="button" className="bouton-texte" onClick={() => compterProduit(p.id, 1)}>J'en ai plusieurs</button>}
+                    <p className="aide-champ">{p.repas ? "Une boîte du batch : elle sort du stock toute seule après son repas." : p.vide ? "Il est dans les courses. Coché aux courses, Echo propose de le remettre ici." : p.suivi ? "Toujours à la maison : fini, il reste ici à racheter, et Echo le remet dans les courses." : p.nb ? "Au dernier, Echo le remet dans les courses." : "Presque fini ou fini : Echo le remet dans les courses."}</p>
+                    {!p.nb && !p.repas && !p.vide && <button type="button" className="bouton-texte" onClick={() => compterProduit(p.id, 1)}>J'en ai plusieurs</button>}
+                    {!p.repas && <button type="button" className="bouton-texte" onClick={() => suivreProduit(p.id, !p.suivi)}>{p.suivi ? "Ne plus le suivre" : "Toujours à la maison"}</button>}
                     {!p.repas && <button type="button" className="bouton-texte danger" onClick={() => { setOuvert(null); retirerProduit(p.id); }}>Retirer sans racheter</button>}
                   </div>
                 )}
@@ -105,6 +110,28 @@ export function Stock({ now, lieu, setLieu, onTicket, onScanner }: ContexteModul
         <section className="g manger-vite">
           <span className="lab">À manger vite</span>
           <ul>{vite.map((p) => <li key={p.id}><b>{p.nom}</b><span className={p.avant! <= today ? "retard" : ""}>{quand(p)}</span></li>)}</ul>
+        </section>
+      )}
+      {/* Toujours à la maison (V2, CU5) : une courte liste suivie en paquets, pas en grammes. */}
+      {lus !== undefined && (
+        <section className="g suivis" aria-labelledby="lab-suivis">
+          <span className="lab" id="lab-suivis">Toujours à la maison</span>
+          {suivis.length ? (
+            <ul>
+              {suivis.map((p) => (
+                <li key={p.id}>
+                  <b>{p.nom}</b>
+                  <span className={p.vide ? "a-racheter" : ""}>{p.vide ? "à racheter" : p.reste === "peu" ? "presque fini" : p.reste === "moitie" ? "à moitié" : "à la maison"}</span>
+                  <button type="button" className="puce" aria-label={p.vide ? `${p.nom} : racheté` : `${p.nom} : fini`} onClick={() => { vibrer(p.vide ? 8 : 12); noterReste(p.id, p.vide ? "plein" : "fini"); }}>{p.vide ? "Racheté" : "Fini"}</button>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="aide-champ">Ce qui ne doit jamais manquer, suivi en paquets : « Fini » le remet aux courses, et cocher aux courses propose de le remettre ici.</p>}
+          {proposes.length > 0 && (
+            <div className="puces" role="group" aria-label="Suivre aussi">
+              {proposes.map((s) => <button key={s.nom} type="button" className="puce" onClick={() => suivreNouveau(s.nom, s.lieu)}>+ {s.nom}</button>)}
+            </div>
+          )}
         </section>
       )}
       {/* V2 (UN4) : un stock tout vide a un seul état vide, pas quatre tuiles « Vide ». Les lieux restent là pour ajouter à la main. */}

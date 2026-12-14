@@ -23,7 +23,7 @@ export function PageBatch({ semaine, now, onQuitter }: ContexteModule & { semain
   const d = useLiveQuery(async () => ({
     batch: await db.cuisine_batch.get(semaine),
     repas: await db.cuisine_repas.where("jour").between(jours[0], jours[6], true, true).toArray(),
-    stock: await db.cuisine_stock.toArray(),
+    stock: (await db.cuisine_stock.toArray()).filter((p) => !p.vide),
   }), [semaine]);
   const horaires = useHoraires();
   const [pense, setPense] = useState(false);

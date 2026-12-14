@@ -176,7 +176,7 @@ export function Semaine({ now, noms, proprio, prochaine, setProchaine, onBatch }
 // La feuille « À acheter » (V2, CU10) : tous les ingrédients des repas gardés, une fois chacun. Tout est coché d'avance,
 // sauf ce qui est au stock ou déjà dans la liste (dit en clair). Un seul bouton dit combien d'articles partent aux courses.
 function FeuilleAchats({ repas, onFermer, onValider }: { repas: Repas[]; onFermer: () => void; onValider: (choix: ReadonlySet<string>) => void }) {
-  const liste = useLiveQuery(async () => aAcheter(repas, await db.cuisine_stock.toArray(), await db.cuisine_courses.toArray()), [repas]);
+  const liste = useLiveQuery(async () => aAcheter(repas, (await db.cuisine_stock.toArray()).filter((p) => !p.vide), await db.cuisine_courses.toArray()), [repas]);
   const [decoches, setDecoches] = useState<ReadonlySet<string> | null>(null);
   const depart = (l: AAcheter[]) => new Set(l.filter((a) => a.enStock || a.dansListe).map((a) => a.cle));
   const sans = decoches ?? (liste ? depart(liste) : new Set<string>());

@@ -31,7 +31,7 @@ export function repartir(corvees: Corvee[], horaires: Horaire[], faits: Fait[], 
 
   // Ce qui tombe dans les 7 jours, et combien de fois (la vaisselle de tous les jours compte 7 fois).
   const semaine = corvees.filter((c) => !c.entretien).flatMap((c) => {
-    const du = jourDu(c), premier = du < debut ? debut : du;
+    const du = jourDu(c, now), premier = du < debut ? debut : du;
     if (premier > jusqu) return [];
     const fois = 1 + Math.floor(ecart(premier, jusqu) / Math.max(1, c.tous));
     return [{ corvee: c, fois, min: fois * minutesDe(c.taille) }];

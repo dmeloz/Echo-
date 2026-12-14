@@ -216,7 +216,10 @@ export const historique = (p: Poste) => [...p.valeurs].sort((a, b) => b.quand - 
 
 export type Payeur = Personne | "commun";
 // rembourse : pour une dépense payée par l'un des deux, le jour où le compte commun la lui a rendue (« Entre nous »).
-export interface Depense { id: string; jour: string; c: number; quoi: string; cat: string; qui: Payeur; cree: number; rembourse?: string }
+// pour (V2, BU6) : pour qui est la dépense, à part de qui l'a payée ; absent = pour vous deux (le foyer).
+export interface Depense { id: string; jour: string; c: number; quoi: string; cat: string; qui: Payeur; cree: number; rembourse?: string; pour?: Personne }
+export type Pour = Personne | "nous";
+export const pourDe = (d: Pick<Depense, "pour">): Pour => d.pour ?? "nous";
 export interface Categorie { id: string; nom: string; cree: number }
 // Trois catégories pour commencer (choix de Dany) ; les autres se créent à l'usage et sont gardées pour le foyer.
 export const CATS_BASE: Categorie[] = [{ id: "courses", nom: "Courses", cree: 0 }, { id: "plaisir", nom: "Plaisir", cree: 0 }, { id: "divers", nom: "Frais divers", cree: 0 }];
@@ -239,10 +242,10 @@ export function frequentes(depenses: Depense[], today: string, n = 6): Frequente
     .map((g) => ({ quoi: g.d.quoi, cat: g.d.cat, c: g.d.c, fois: g.fois }));
 }
 // Chercher dans toutes les dépenses : un mot (dans le nom), une catégorie, qui a payé. Les plus récentes d'abord.
-export interface Filtre { mot?: string; cat?: string; qui?: Payeur }
+export interface Filtre { mot?: string; cat?: string; qui?: Payeur; pour?: Pour }
 export function chercher(depenses: Depense[], f: Filtre): Depense[] {
   const mot = f.mot ? sansAccents(f.mot).trim() : "";
-  return depenses.filter((d) => (!mot || sansAccents(d.quoi).includes(mot)) && (!f.cat || d.cat === f.cat) && (!f.qui || d.qui === f.qui))
+  return depenses.filter((d) => (!mot || sansAccents(d.quoi).includes(mot)) && (!f.cat || d.cat === f.cat) && (!f.qui || d.qui === f.qui) && (!f.pour || pourDe(d) === f.pour))
     .sort((a, b) => b.jour.localeCompare(a.jour) || b.cree - a.cree);
 }
 
@@ -781,7 +784,8 @@ export function nettoyerDepense(x: unknown): Depense | null {
   const o = obj(x), id = txt(o.id, 80), jour = txt(o.jour, 10), c = centimes(o.c);
   if (!id || !JOUR_ISO.test(jour) || c === null || c === 0) return null;
   const rembourse = txt(o.rembourse, 10);
-  return { id, jour, c, quoi: txt(o.quoi, 80).trim(), cat: txt(o.cat, 40) || "divers", qui: personne(o.qui) ? o.qui : "commun", cree: nb(o.cree) ?? Date.now(), ...(personne(o.qui) && JOUR_ISO.test(rembourse) ? { rembourse } : {}) };
+  return { id, jour, c, quoi: txt(o.quoi, 80).trim(), cat: txt(o.cat, 40) || "divers", qui: personne(o.qui) ? o.qui : "commun", cree: nb(o.cree) ?? Date.now(), ...(personne(o.qui) && JOUR_ISO.test(rembourse) ? { rembourse } : {}),
+    ...(personne(o.pour) ? { pour: o.pour } : {}) };
 }
 export function nettoyerCategorie(x: unknown): Categorie | null {
   const o = obj(x), nom = txt(o.nom, 30).trim(), id = txt(o.id, 40);
@@ -803,4 +807,28 @@ export function nettoyerAPayer(x: unknown): APayer | null {
     id, titre, emetteur: txt(o.emetteur, 60).trim(), c, echeance, repete, dossier: DOSSIERS.find((d) => d === o.dossier) ?? "autre",
     ...(txt(o.papier, 80) ? { papier: txt(o.papier, 80) } : {}), paye: JOUR_ISO.test(paye) ? paye : false, ...(compte ? { compte } : {}), cree: nb(o.cree) ?? Date.now(),
   };
+}
+
+/* ---------- Le point du mois, fait à deux (V2, BU5) ---------- */
+
+// Chacun dit « vu » quand il a regardé le point du mois ; rien d'autre n'est gardé. moi / elle : le jour où c'est vu.
+export interface PointVu { mois: string; moi?: string; elle?: string }
+export function nettoyerPointVu(x: unknown): PointVu | null {
+  const o = obj(x), mois = txt(o.mois, 7);
+  if (!/^\d{4}-\d{2}$/.test(mois)) return null;
+  const moi = txt(o.moi, 10), elle = txt(o.elle, 10);
+  return { mois, ...(JOUR_ISO.test(moi) ? { moi } : {}), ...(JOUR_ISO.test(elle) ? { elle } : {}) };
+}
+// Deux questions à se poser ensemble, tirées des chiffres du mois (jamais un reproche, jamais un nom) :
+// 1. ce qui a bougé (une enveloppe dépassée, sinon la plus grosse hausse, sinon tout tient) ;
+// 2. ce qui vient (une charge à l'année ou une facture le mois prochain, sinon une envie à prévoir).
+export function questionsDuPoint(p: Point, cats: Map<string, string>, moisAvant: string, aVenir: string | null): [string, string] {
+  const nom = (cat: string) => cats.get(cat) ?? cat;
+  const depassee = p.enveloppes.filter((e) => !e.sansBudget && e.reste < 0).sort((a, b) => a.reste - b.reste)[0];
+  const hausse = p.avant !== null && p.fini ? p.cats.filter((c) => c.c - c.avant >= 5000).sort((a, b) => (b.c - b.avant) - (a.c - a.avant))[0] : undefined;
+  const un = depassee ? `${nom(depassee.cat)} a dépassé de ${chf(-depassee.reste)}. On ajuste l'enveloppe, ou on fait plus attention le mois prochain ?`
+    : hausse ? `${nom(hausse.cat)} : ${chf(hausse.c - hausse.avant)} de plus qu'en ${moisAvant}. C'était prévu, ou ça vaut la peine d'en parler ?`
+      : "Toutes les enveloppes tiennent. Ce qui reste, on le met de côté, ou on se fait plaisir ?";
+  const deux = aVenir ? `Le mois prochain, il y a ${aVenir}. C'est prêt ?` : "Une envie ou un achat à prévoir pour le mois prochain ?";
+  return [un, deux];
 }

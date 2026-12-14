@@ -1,16 +1,16 @@
 import { db } from "../../data/db";
 import type { Action, Executant } from "../../lib/echo/outils";
 import { autre, type Personne } from "../../lib/types";
-import { ajouterCorvees, ajouterPapier, ajouterReparation, faireCorvee, memeNom, poserRepartition, retirerPapierSansBruit } from "./actions";
+import { ajouterAppareil, ajouterCorvees, ajouterPapier, ajouterReparation, faireCorvee, memeNom, poserRepartition, retirerPapierSansBruit } from "./actions";
 import { completer } from "../../lib/fixes";
 import { CODES } from "../../lib/horaires";
 import { auJour, plusJours } from "../../lib/dates";
 import { heuresDites, minutesDeChacun, repartir } from "./repartition";
-import { DOSSIERS, ETATS_REPARATION, QUOIS, REPETES, aFairePapier, besoin, depuis, devinerDossier, equilibre, joursAvant, nomDossier, nomRythme, parts, quandPapier, texteMontant, trouverCorvees, vraiJour, type Corvee, type QuiCorvee, type Taille, prisPar } from "./donnees";
+import { DOSSIERS, ETATS_REPARATION, QUOIS, REPETES, aFairePapier, besoin, depuis, devinerDossier, equilibre, joursAvant, nomDossier, nomRythme, parts, quandPapier, texteMontant, trouverCorvees, vraiJour, type Corvee, type QuiCorvee, type Taille, prisPar, enPause, textePause, lienSur, texteGarantie } from "./donnees";
 
 // Ce que l'assistant Echo peut faire dans la Maison (décrit dans supabase/functions/_shared/echo-outils.ts).
 const court = (s: unknown, n: number) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, n) : "");
-const ETATS = ["", "peut attendre", "bientôt", "à faire aujourd'hui"];
+const ETATS = ["", "frais, peut attendre", "bientôt", "c'est le moment"];
 const TAILLES: Record<string, Taille> = { vite: 1, moyen: 2, gros: 3 };
 const QUIS: QuiCorvee[] = ["moi", "elle", "libre"];
 
@@ -21,11 +21,13 @@ export const OUTILS_MAISON: Record<string, Executant> = {
       const e = equilibre(await db.maison_faits.toArray(), ctx.now.getTime()), p = parts(e);
       return {
         corvees: corvees.map((c) => ({
-          nom: c.nom, ...(c.entretien ? { entretien: true } : {}), ...(c.piece ? { piece: c.piece } : {}), etat: ETATS[besoin(c, ctx.now)], pour: c.qui === "moi" || c.qui === "elle" ? ctx.noms[c.qui] : "libre (celui qui la fait)", ...(prisPar(c, ctx.now) ? { cetteSemaine: `${ctx.noms[prisPar(c, ctx.now)!]}, jusqu'au ${c.prisJusqu}` } : {}), revient: nomRythme(c.tous).toLowerCase(),
+          nom: c.nom, ...(c.entretien ? { entretien: true } : {}), ...(c.piece ? { piece: c.piece } : {}), etat: enPause(c, ctx.now) ? textePause(c, ctx.now) : ETATS[besoin(c, ctx.now)], ...(c.mini ? { versionMini: c.mini } : {}), pour: c.qui === "moi" || c.qui === "elle" ? ctx.noms[c.qui] : "libre (celui qui la fait)", ...(prisPar(c, ctx.now) ? { cetteSemaine: `${ctx.noms[prisPar(c, ctx.now)!]}, jusqu'au ${c.prisJusqu}` } : {}), revient: nomRythme(c.tous).toLowerCase(),
           ...(c.fait ? { derniereFois: [depuis(c, ctx.now), c.par ? `par ${ctx.noms[c.par]}` : ""].filter(Boolean).join(" ") } : {}),
         })),
         aReparer: (await db.maison_reparations.toArray()).filter((r) => r.etat < 3).map((r) => ({ nom: r.nom, etat: ETATS_REPARATION[r.etat - 1].nom.toLowerCase(), ...(r.note ? { note: r.note } : {}) })),
         equilibreSur4Semaines: e.moi + e.elle ? { [ctx.noms.moi]: `${p.moi} %`, [ctx.noms.elle]: `${p.elle} %` } : "rien de noté encore",
+        // Qui s'occupe de quoi (V2, MA3) : le responsable d'un domaine y pense, prévoit et fait.
+        quiSOccupeDeQuoi: (await db.maison_domaines.toArray()).map((d) => ({ domaine: d.nom, responsable: d.qui === "nous" ? "les deux" : ctx.noms[d.qui], ...(d.aide ? { aide: ctx.noms[d.aide] } : {}), ...(d.fait ? { faitVeutDire: d.fait } : {}) })),
       };
     },
   },
@@ -114,6 +116,28 @@ export const OUTILS_MAISON: Record<string, Executant> = {
           const r = await ajouterReparation(nom, { note }, true);
           if (!r) throw new Error("Réparation déjà notée");
           return () => db.maison_reparations.delete(r.id);
+        },
+      };
+    },
+  },
+  ajouter_appareil: {
+    preparer: async (e, ctx): Promise<Action | string> => {
+      const nom = court(e.nom, 60), modele = court(e.modele, 60), piece = court(e.piece, 30);
+      if (!nom) return "Dis quel appareil ajouter.";
+      if ((await db.maison_appareils.toArray()).some((a) => memeNom(a.nom, nom))) return `« ${nom} » est déjà dans le carnet des appareils.`;
+      // Une date d'achat à venir n'a pas de sens : on la laisse de côté plutôt que de deviner.
+      const achat = vraiJour(String(e.achat)) && String(e.achat) <= auJour(0, ctx.now) ? String(e.achat) : undefined;
+      const garantie = Math.max(0, Math.min(120, Math.round(Number(e.garantieMois) || 0)));
+      const notice = lienSur(String(e.notice ?? "")) || undefined;
+      const essai = { id: "", nom, piece, garantie, achat, cree: 0 };
+      const details = [modele, piece, achat ? texteGarantie(essai, ctx.now) || `acheté le ${achat}` : garantie ? `garantie ${garantie} mois, date d'achat à compléter` : ""].filter(Boolean);
+      return {
+        outil: "ajouter_appareil", genre: "petit", libelle: `Appareil : ${nom}`, details,
+        bouton: "Ajouter l'appareil", recu: `Appareil ajouté : ${nom}`,
+        faire: async () => {
+          const a = await ajouterAppareil(nom, { piece, modele, achat, garantie, notice }, true);
+          if (!a) throw new Error("Appareil déjà dans le carnet");
+          return () => db.maison_appareils.delete(a.id);
         },
       };
     },

@@ -1,17 +1,32 @@
+import { useState } from "react";
 import { vibrer } from "../../lib/gestes";
 import { autre } from "../../lib/types";
 import type { ContexteModule } from "../contrat";
-import { changerCorvee, cocherCorvee, reporterCorvee, retirerCorvee } from "./actions";
-import { RYTHMES, RYTHMES_ENTRETIEN, TAILLES, aFaire, besoin, deborde, nomRythme, prisPar, type Corvee, type QuiCorvee } from "./donnees";
+import { changerCorvee, cocherCorvee, cocherMini, reporterCorvee, retirerCorvee } from "./actions";
+import { RYTHMES, RYTHMES_ENTRETIEN, SAISONS, TAILLES, aFaire, besoin, deborde, nomRythme, prisPar, type Corvee, type QuiCorvee } from "./donnees";
 
 // La ligne d'une corvée (ou d'un geste d'entretien) : le rond, le nom, son état, et ses réglages quand on la touche.
 
-// L'état d'une corvée, en un mot : rien tant qu'elle peut attendre, « Bientôt », « À faire », puis « Attend » quand elle déborde.
-// (Pas de jauge ici : dans le Stock de Cuisine, une jauge pleine veut dire « il en reste ».)
+// L'état d'une corvée, en un mot : rien tant qu'elle est fraîche, « Bientôt », « C'est le moment », puis « Attend » quand elle déborde.
+// Jamais de compteur de jours en retard (V2, MA1). (Pas de jauge ici : dans le Stock de Cuisine, une jauge pleine veut dire « il en reste ».)
 function Etat({ c, now }: { c: Corvee; now: Date }) {
   const n = besoin(c, now);
   if (n === 1) return null;
-  return deborde(c, now) ? <span className="compte attend">Attend</span> : <span className={`compte${n === 3 ? " en-cours" : ""}`}>{n === 3 ? "À faire" : "Bientôt"}</span>;
+  return deborde(c, now) ? <span className="compte attend">Attend</span> : <span className={`compte${n === 3 ? " en-cours" : ""}`}>{n === 3 ? "C'est le moment" : "Bientôt"}</span>;
+}
+
+// La version mini, écrite à la main : gardée quand on quitte le champ.
+function Mini({ c }: { c: Corvee }) {
+  const [texte, setTexte] = useState(c.mini ?? "");
+  const garder = () => { const t = texte.replace(/\s+/g, " ").trim().slice(0, 60); if (t !== (c.mini ?? "")) changerCorvee(c.id, { mini: t || undefined }); };
+  return (
+    <>
+      <label className="lab" htmlFor={`mini-${c.id}`}>Sa version mini</label>
+      <input id={`mini-${c.id}`} className="saisie" maxLength={60} enterKeyHint="done" placeholder="« 5 minutes de rangement »" value={texte}
+        onChange={(e) => setTexte(e.target.value)} onBlur={garder} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+      <p className="aide-champ">Les jours chargés, la version mini compte comme faite : l'habitude tient sans le grand ménage.</p>
+    </>
+  );
 }
 
 // Les réglages d'une corvée, sous sa ligne : son rythme, sa taille, qui s'en occupe.
@@ -40,7 +55,17 @@ function Detail({ c, noms, proprio, now, onFermer }: Pick<ContexteModule, "noms"
         {quis.map(([q, nom]) => <button key={q} type="button" className="puce" aria-pressed={qui === q} onClick={() => { vibrer(); changerCorvee(c.id, { qui: q }); }}>{nom}</button>)}
       </div>
       {aide && <p className="aide-champ">{aide}</p>}
+      {!c.entretien && (
+        <>
+          <span className="lab">Quand</span>
+          <div className="stock-restes" role="group" aria-label={`La saison de ${c.nom}`}>
+            {SAISONS.map((x) => <button key={x.id} type="button" className="puce" aria-pressed={(c.saison ?? "") === x.id} onClick={() => { vibrer(); changerCorvee(c.id, { saison: x.id || undefined }); }}>{x.nom}</button>)}
+          </div>
+          <Mini c={c} />
+        </>
+      )}
       <div className="rangee corvee-gestes">
+        {c.mini && aFaire(c, now) && <button type="button" className="bouton-texte" onClick={() => { onFermer(); cocherMini(c, proprio); }}>Juste la version mini</button>}
         <button type="button" className="bouton-texte" onClick={() => { onFermer(); cocherCorvee(c, l_autre, noms[l_autre]); }}>{noms[l_autre]} l'a fait</button>
         {aFaire(c, now) && <button type="button" className="bouton-texte" onClick={() => { onFermer(); reporterCorvee(c, now); }}>Pas cette fois</button>}
         <button type="button" className="bouton-texte danger" onClick={() => { onFermer(); retirerCorvee(c); }}>Retirer</button>

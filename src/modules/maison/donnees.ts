@@ -23,56 +23,129 @@ export const nomRythme = (jours: number) => [...RYTHMES, ...RYTHMES_ENTRETIEN].f
 
 // fait : la dernière fois (ms). par : qui l'a faite. report : pas avant ce jour (« Pas cette fois »).
 // entretien : un geste d'entretien (« détartrer la machine à café ») : la même chose qu'une corvée, mais rangé dans Entretien. appareil : l'appareil concerné.
-export interface Corvee { id: string; nom: string; piece: string; tous: number; taille: Taille; qui: QuiCorvee; fait: number | null; par?: Personne; report?: string; pris?: Personne; prisJusqu?: string; entretien?: boolean; appareil?: string; cree: number }
-// Une ligne par corvée faite : sert à l'équilibre entre les deux (gardée 60 jours).
-export interface Fait { id: string; corvee: string; nom: string; par: Personne; quand: number; min: number }
+// saison : la corvée ne revient qu'une partie de l'année (le balcon l'été, purger les radiateurs l'hiver) ; le reste du temps, elle est en pause (V2, MA1).
+// mini : sa petite version (« 5 minutes de rangement »), qui compte comme faite les jours où le tout ne rentre pas.
+export interface Corvee { id: string; nom: string; piece: string; tous: number; taille: Taille; qui: QuiCorvee; fait: number | null; par?: Personne; report?: string; pris?: Personne; prisJusqu?: string; entretien?: boolean; appareil?: string; saison?: Saison; mini?: string; cree: number }
+// Une ligne par corvée faite : sert à l'équilibre entre les deux (gardée 60 jours). mini : faite en version mini.
+export interface Fait { id: string; corvee: string; nom: string; par: Personne; quand: number; min: number; mini?: true }
 
-/* ---------- La liste de départ ---------- */
+export type Saison = "ete" | "hiver";
+export const SAISONS: Array<{ id: Saison | ""; nom: string; mois: number[] }> = [
+  { id: "", nom: "Toute l'année", mois: [] },
+  { id: "ete", nom: "D'avril à septembre", mois: [4, 5, 6, 7, 8, 9] },
+  { id: "hiver", nom: "D'octobre à mars", mois: [10, 11, 12, 1, 2, 3] },
+];
+// Une version mini compte pour 5 minutes dans l'équilibre, quelle que soit la taille de la corvée.
+export const MIN_MINI = 5;
 
-export interface Modele { nom: string; piece: string; tous: number; taille: Taille; choisi?: boolean }
-export const DEPART: Array<{ titre: string; modeles: Modele[] }> = [
-  { titre: "Tous les jours ou presque", modeles: [
-    { nom: "Vaisselle", piece: "Cuisine", tous: 1, taille: 2, choisi: true },
-    { nom: "Sortir les poubelles", piece: "Cuisine", tous: 2, taille: 1, choisi: true },
-    { nom: "Faire le lit", piece: "Chambre", tous: 1, taille: 1 },
-    { nom: "Nettoyer le plan de travail", piece: "Cuisine", tous: 1, taille: 1 },
-  ] },
-  { titre: "Chaque semaine", modeles: [
-    { nom: "Passer l'aspirateur", piece: "", tous: 7, taille: 2, choisi: true },
-    { nom: "Lancer une lessive", piece: "", tous: 4, taille: 2, choisi: true },
-    { nom: "Nettoyer la salle de bain", piece: "Salle de bain", tous: 7, taille: 3, choisi: true },
-    { nom: "Laver les sols", piece: "", tous: 7, taille: 3 },
-    { nom: "Repassage", piece: "", tous: 7, taille: 3 },
-    { nom: "Arroser les plantes", piece: "", tous: 7, taille: 1 },
-    { nom: "Faire la poussière", piece: "", tous: 7, taille: 2 },
-  ] },
-  { titre: "De temps en temps", modeles: [
-    { nom: "Changer les draps", piece: "Chambre", tous: 14, taille: 2 },
-    { nom: "Nettoyer le frigo", piece: "Cuisine", tous: 30, taille: 2 },
-    { nom: "Laver les vitres", piece: "", tous: 90, taille: 3 },
-    { nom: "Nettoyer le four", piece: "Cuisine", tous: 90, taille: 3 },
-    { nom: "Balcon", piece: "", tous: 30, taille: 2 },
-    { nom: "Ranger la cave", piece: "", tous: 180, taille: 3 },
-  ] },
+/* ---------- La liste de départ : des packs (V2, MA2) ---------- */
+
+// Trois niveaux, des corvées rangées par pièce. Le rythme dépend du niveau (null : pas dans ce niveau). Tout se change ensuite.
+export type Niveau = "tranquille" | "standard" | "soigne";
+export const NIVEAUX: Array<{ id: Niveau; nom: string; phrase: string }> = [
+  { id: "tranquille", nom: "Tranquille", phrase: "L'essentiel, sans y penser." },
+  { id: "standard", nom: "Standard", phrase: "Propre sans y passer le week-end." },
+  { id: "soigne", nom: "Soigné", phrase: "Un peu chaque jour, tout reste net." },
+];
+export interface Modele { nom: string; piece: string; tous: number; taille: Taille; mini?: string; saison?: Saison; entretien?: boolean }
+interface ModelePack { nom: string; piece: string; taille: Taille; rythmes: [number | null, number | null, number | null]; mini?: string }
+const PACK: ModelePack[] = [
+  { nom: "Vaisselle", piece: "Cuisine", taille: 2, rythmes: [1, 1, 1] },
+  { nom: "Sortir les poubelles", piece: "Cuisine", taille: 1, rythmes: [3, 2, 2] },
+  { nom: "Nettoyer le plan de travail", piece: "Cuisine", taille: 1, rythmes: [null, 2, 1] },
+  { nom: "Nettoyer le frigo", piece: "Cuisine", taille: 2, rythmes: [60, 30, 14] },
+  { nom: "Nettoyer le four", piece: "Cuisine", taille: 3, rythmes: [null, 90, 30] },
+  { nom: "Nettoyer la salle de bain", piece: "Salle de bain", taille: 3, rythmes: [14, 7, 4], mini: "Lavabo et miroir, 5 minutes" },
+  { nom: "Changer les linges", piece: "Salle de bain", taille: 1, rythmes: [null, 7, 4] },
+  { nom: "Changer les draps", piece: "Chambre", taille: 2, rythmes: [21, 14, 7] },
+  { nom: "Faire le lit", piece: "Chambre", taille: 1, rythmes: [null, null, 1] },
+  { nom: "Passer l'aspirateur", piece: "Séjour", taille: 2, rythmes: [14, 7, 3], mini: "Juste les endroits de passage" },
+  { nom: "Ranger le séjour", piece: "Séjour", taille: 1, rythmes: [null, 7, 2], mini: "5 minutes de rangement" },
+  { nom: "Faire la poussière", piece: "Séjour", taille: 2, rythmes: [30, 14, 7] },
+  { nom: "Lancer une lessive", piece: "", taille: 2, rythmes: [7, 4, 3] },
+  { nom: "Laver les sols", piece: "", taille: 3, rythmes: [30, 14, 7] },
+  { nom: "Arroser les plantes", piece: "", taille: 1, rythmes: [7, 7, 4] },
+  { nom: "Repassage", piece: "", taille: 3, rythmes: [null, 14, 7] },
+  { nom: "Laver les vitres", piece: "", taille: 3, rythmes: [180, 90, 60] },
+];
+const rang = (n: Niveau) => NIVEAUX.findIndex((x) => x.id === n);
+// Les corvées d'un niveau, avec leur rythme.
+export const modelesDu = (n: Niveau): Modele[] =>
+  PACK.flatMap((m) => { const tous = m.rythmes[rang(n)]; return tous === null ? [] : [{ nom: m.nom, piece: m.piece, tous, taille: m.taille, ...(m.mini ? { mini: m.mini } : {}) }]; });
+// Les pièces dans l'ordre du pack, « Partout » à la fin.
+export const PIECES_PACK = [...new Set(PACK.map((m) => m.piece))];
+// Le rythme d'une corvée du pack pour un niveau, même si ce niveau ne la propose pas d'office (le plus proche).
+export const modeleDuPack = (nom: string, n: Niveau): Modele | null => {
+  const m = PACK.find((x) => x.nom === nom);
+  if (!m) return null;
+  const tous = m.rythmes[rang(n)] ?? m.rythmes.find((r) => r !== null)!;
+  return { nom: m.nom, piece: m.piece, tous, taille: m.taille, ...(m.mini ? { mini: m.mini } : {}) };
+};
+export const TOUT_LE_PACK = PACK.map((m) => ({ nom: m.nom, piece: m.piece }));
+// Le pack de saison : ce qui ne revient qu'une partie de l'année, ou une ou deux fois par an.
+export const PACK_SAISON: Modele[] = [
+  { nom: "Purger les radiateurs", piece: "", tous: 365, taille: 2, saison: "hiver" },
+  { nom: "Nettoyer le balcon", piece: "Balcon", tous: 30, taille: 2, saison: "ete" },
+  { nom: "Ranger les habits de saison", piece: "Chambre", tous: 180, taille: 3 },
+  { nom: "Tester le détecteur de fumée", piece: "", tous: 180, taille: 1, entretien: true },
+];
+// Le pack papiers : les dossiers que presque tout le monde a. Rangés sans date : on la complète en ouvrant le papier.
+export const PACK_PAPIERS: Array<{ titre: string; dossier: Dossier }> = [
+  { titre: "Déclaration d'impôts", dossier: "impots" },
+  { titre: "Caisse maladie", dossier: "sante" },
+  { titre: "Assurance ménage et RC", dossier: "assurances" },
+  { titre: "Bail", dossier: "logement" },
+  { titre: "Passeports et cartes d'identité", dossier: "identite" },
+  { titre: "Téléphone et internet", dossier: "abonnements" },
 ];
 
 /* ---------- Quand une corvée revient ---------- */
 
 const jourDe = (ms: number) => iso(new Date(ms));
+// Hors de sa saison, la corvée est en pause. reprise : le 1er jour du prochain mois de sa saison.
+const moisDeSaison = (s: Saison) => SAISONS.find((x) => x.id === s)!.mois;
+export const enPause = (c: Pick<Corvee, "saison">, now = new Date()) => !!c.saison && !moisDeSaison(c.saison).includes(now.getMonth() + 1);
+export function reprise(c: Pick<Corvee, "saison">, now = new Date()): string | null {
+  if (!enPause(c, now)) return null;
+  const mois = moisDeSaison(c.saison!);
+  for (let n = 1; n <= 12; n++) { const d = new Date(now.getFullYear(), now.getMonth() + n, 1, 12); if (mois.includes(d.getMonth() + 1)) return iso(d); }
+  return null;
+}
+// « en pause jusqu'en avril »
+export const textePause = (c: Pick<Corvee, "saison">, now = new Date()) => { const r = reprise(c, now); return r ? `en pause jusqu'en ${new Date(r + "T12:00:00").toLocaleDateString("fr-FR", { month: "long" })}` : ""; };
 // Le jour où la corvée est à faire. Jamais faite : à mi-chemin de son rythme, pour que tout n'arrive pas le premier jour.
-export function jourDu(c: Corvee): string {
+// L'intervalle repart du jour où elle a été faite (V2, MA1). En pause : pas avant la reprise.
+export function jourDu(c: Corvee, now = new Date()): string {
   const du = c.fait ? plusJours(jourDe(c.fait), c.tous) : plusJours(jourDe(c.cree), Math.floor(c.tous / 2));
-  return c.report && c.report > du ? c.report : du;
+  const apres = [c.report, reprise(c, now)].filter((x): x is string => !!x && x > du).sort().at(-1);
+  return apres ?? du;
 }
 const ecart = (a: string, b: string) => Math.round((Date.parse(b + "T12:00:00") - Date.parse(a + "T12:00:00")) / 86_400_000);
-// Le besoin, en trois crans : 1 = ça peut attendre, 2 = bientôt, 3 = à faire.
+// Le besoin, en trois crans : 1 = frais (ça peut attendre), 2 = bientôt, 3 = c'est le moment. Une corvée en pause reste fraîche.
 export function besoin(c: Corvee, now = new Date()): 1 | 2 | 3 {
-  const reste = ecart(auJour(0, now), jourDu(c));
+  if (enPause(c, now)) return 1;
+  const reste = ecart(auJour(0, now), jourDu(c, now));
   return reste <= 0 ? 3 : reste <= Math.max(1, Math.round(c.tous / 3)) ? 2 : 1;
 }
 export const aFaire = (c: Corvee, now = new Date()) => besoin(c, now) === 3;
 // Elle attend depuis longtemps (plus de la moitié de son rythme en trop) : son état passe alors à « Attend ».
-export const deborde = (c: Corvee, now = new Date()) => ecart(jourDu(c), auJour(0, now)) > Math.max(1, Math.round(c.tous / 2));
+export const deborde = (c: Corvee, now = new Date()) => !enPause(c, now) && ecart(jourDu(c, now), auJour(0, now)) > Math.max(1, Math.round(c.tous / 2));
+// La fraîcheur (V2, MA1) : 1 juste après l'avoir faite, 0 le jour où c'est le moment. Jamais en dessous : pas de compteur de retard.
+export function fraicheur(c: Corvee, now = new Date()): number {
+  if (enPause(c, now)) return 1;
+  return Math.min(1, Math.max(0, ecart(auJour(0, now), jourDu(c, now)) / c.tous));
+}
+export const MOTS_BESOIN: Record<1 | 2 | 3, string> = { 1: "frais", 2: "bientôt", 3: "c'est le moment" };
+// La fraîcheur de chaque pièce : celle de sa corvée la moins fraîche. Les corvées sans pièce sont rangées sous « Partout ».
+export interface Piece { piece: string; f: number; besoin: 1 | 2 | 3; corvees: Corvee[] }
+export function pieces(corvees: Corvee[], now = new Date()): Piece[] {
+  const par = new Map<string, Corvee[]>();
+  for (const c of corvees) { const k = c.piece.trim() || "Partout"; par.set(k, [...(par.get(k) ?? []), c]); }
+  return [...par].map(([piece, cs]) => {
+    const pire = cs.reduce((a, b) => (fraicheur(b, now) < fraicheur(a, now) ? b : a));
+    return { piece, f: fraicheur(pire, now), besoin: besoin(pire, now), corvees: cs };
+  }).sort((a, b) => a.f - b.f || a.piece.localeCompare(b.piece));
+}
 // « il y a 8 jours », « jamais notée », « dimanche » : la petite ligne sous le nom.
 export function depuis(c: Corvee, now = new Date()): string {
   if (!c.fait) return "";
@@ -142,8 +215,10 @@ export const ditFait = (texte: string) => !/\b(demain|faut|dois|doit|devoir|a fa
 export type EtatReparation = 1 | 2 | 3;
 export const ETATS_REPARATION: Array<{ id: EtatReparation; nom: string }> = [{ id: 1, nom: "À faire" }, { id: 2, nom: "En cours" }, { id: 3, nom: "Réparé" }];
 export interface Reparation { id: string; nom: string; etat: EtatReparation; note: string; appareil?: string; cree: number; fini?: number }
-// achat : le jour d'achat. garantie : en mois (0 : pas de garantie connue).
-export interface Appareil { id: string; nom: string; piece: string; achat?: string; garantie: number; cree: number }
+// achat : le jour d'achat. garantie : en mois (0 : pas de garantie connue). modele : la référence lue sur l'étiquette (V2, MA4).
+// notice : le lien du mode d'emploi (https seulement).
+export interface Appareil { id: string; nom: string; piece: string; achat?: string; garantie: number; modele?: string; notice?: string; cree: number }
+export const lienSur = (s: string) => { try { const u = new URL(s.trim()); return u.protocol === "https:" ? u.href : ""; } catch { return ""; } };
 export interface Contact { id: string; nom: string; role: string; tel: string; cree: number }
 export const GARANTIES: Array<{ mois: number; nom: string }> = [{ mois: 0, nom: "Aucune" }, { mois: 12, nom: "1 an" }, { mois: 24, nom: "2 ans" }, { mois: 36, nom: "3 ans" }, { mois: 60, nom: "5 ans" }];
 
@@ -313,12 +388,34 @@ export function apresFait(p: Papier, now = new Date()): Papier {
   return { ...p, fait: auJour(0, now) };
 }
 
+// Ce qui expire dans les 90 jours (V2, MA4) : un papier à renouveler ou à résilier, une garantie qui finit. Le plus proche d'abord.
+export interface Expire { cle: string; texte: string; jours: number }
+export function expireBientot(papiers: Papier[], appareils: Appareil[], now = new Date(), jours = 90): Expire[] {
+  const today = auJour(0, now);
+  const ps = papiers.filter((p) => (p.quoi === "renouveler" || p.quoi === "resilier") && aFairePapier(p) && joursAvant(p, now) >= 0 && joursAvant(p, now) <= jours)
+    .map((p) => ({ cle: `papier:${p.id}`, jours: joursAvant(p, now), texte: `${p.titre} : ${p.quoi === "renouveler" ? "à renouveler" : "à résilier"} ${quandPapier(p, now)}` }));
+  const gs = appareils.flatMap((a) => {
+    const fin = finGarantie(a), n = fin ? ecart(today, fin) : -1;
+    // Même façon de dire la date que les papiers (quandPapier) : en jours jusqu'à un mois, puis la date.
+    const quand = n === 0 ? "aujourd'hui" : n === 1 ? "demain" : n <= 30 ? `dans ${n} jours` : `le ${new Date(fin + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}`;
+    return fin && n >= 0 && n <= jours ? [{ cle: `garantie:${a.id}`, jours: n, texte: `${a.nom} : la garantie finit ${quand}` }] : [];
+  });
+  return [...ps, ...gs].sort((a, b) => a.jours - b.jours || a.texte.localeCompare(b.texte));
+}
+
 // La ligne « à payer » que le module Budget reprendra (forme convenue avec le fil Budget, 2026-11-27).
 export interface APayer { id: string; titre: string; emetteur: string; montant: number; echeance: string; repete: RepetePapier; dossier: Dossier; papier: string; paye: false | string }
 // L'id de la ligne au Budget : un par échéance pour ce qui revient (sinon le mois suivant sortirait déjà payé).
 export const idAPayer = (p: Pick<Papier, "id" | "repete" | "echeance">) => (p.repete && p.echeance ? `papier:${p.id}:${p.echeance}` : `papier:${p.id}`);
 export const aPayer = (p: Papier): APayer | null =>
   p.quoi === "payer" && p.montant && p.echeance ? { id: idAPayer(p), titre: p.titre.slice(0, 80), emetteur: p.emetteur, montant: p.montant, echeance: p.echeance, repete: p.repete, dossier: p.dossier, papier: p.id, paye: p.fait ?? false } : null;
+
+/* ---------- Qui s'occupe de quoi (V2, MA3) ---------- */
+
+// Un domaine (la voiture, les impôts, les plantes) a un responsable qui remarque, planifie et fait, éventuellement aidé.
+// L'autre voit l'état. fait : ce que « fait » veut dire, si vous l'avez écrit (« Plein fait et pneus contrôlés »).
+export interface Domaine { id: string; nom: string; qui: Personne | "nous"; aide?: Personne; fait: string; cree: number }
+export const DOMAINES_PROPOSES = ["Voiture", "Impôts", "Plantes", "Poubelles et tri", "Linge", "Courses", "Rendez-vous médicaux", "Cadeaux et anniversaires", "Factures"];
 
 /* ---------- Ce qui arrive du foyer : on ne garde que les formes attendues ---------- */
 
@@ -337,12 +434,13 @@ export function nettoyerCorvee(x: unknown): Corvee | null {
   return { id, nom, piece: txt(o.piece, 30).trim(), tous, taille, qui, fait: fait && fait > 0 ? fait : null,
     ...(personne(o.par) ? { par: o.par } : {}), ...(JOUR_ISO.test(report) ? { report } : {}),
     ...(personne(o.pris) && JOUR_ISO.test(txt(o.prisJusqu, 10)) ? { pris: o.pris, prisJusqu: txt(o.prisJusqu, 10) } : {}),
-    ...(o.entretien === true ? { entretien: true } : {}), ...(txt(o.appareil, 80) ? { appareil: txt(o.appareil, 80) } : {}), cree: nb(o.cree) ?? Date.now() };
+    ...(o.entretien === true ? { entretien: true } : {}), ...(txt(o.appareil, 80) ? { appareil: txt(o.appareil, 80) } : {}),
+    ...(o.saison === "ete" || o.saison === "hiver" ? { saison: o.saison } : {}), ...(txt(o.mini, 60).trim() ? { mini: txt(o.mini, 60).trim() } : {}), cree: nb(o.cree) ?? Date.now() };
 }
 export function nettoyerFait(x: unknown): Fait | null {
   const o = obj(x), id = txt(o.id, 80), quand = nb(o.quand), min = nb(o.min);
   if (!id || !personne(o.par) || quand === null || min === null || min < 0 || min > 240) return null;
-  return { id, corvee: txt(o.corvee, 80), nom: txt(o.nom, 80), par: o.par, quand, min };
+  return { id, corvee: txt(o.corvee, 80), nom: txt(o.nom, 80), par: o.par, quand, min, ...(o.mini === true ? { mini: true } : {}) };
 }
 export function nettoyerReparation(x: unknown): Reparation | null {
   const o = obj(x), id = txt(o.id, 80), nom = txt(o.nom, 80).trim(), fini = nb(o.fini);
@@ -351,9 +449,10 @@ export function nettoyerReparation(x: unknown): Reparation | null {
   return { id, nom, etat, note: txt(o.note, 200), ...(txt(o.appareil, 80) ? { appareil: txt(o.appareil, 80) } : {}), cree: nb(o.cree) ?? Date.now(), ...(etat === 3 && fini ? { fini } : {}) };
 }
 export function nettoyerAppareil(x: unknown): Appareil | null {
-  const o = obj(x), id = txt(o.id, 80), nom = txt(o.nom, 60).trim(), achat = txt(o.achat, 10), garantie = nb(o.garantie);
+  const o = obj(x), id = txt(o.id, 80), nom = txt(o.nom, 60).trim(), achat = txt(o.achat, 10), garantie = nb(o.garantie), modele = txt(o.modele, 60).trim(), notice = lienSur(txt(o.notice, 400));
   if (!id || !nom) return null;
-  return { id, nom, piece: txt(o.piece, 30).trim(), ...(JOUR_ISO.test(achat) ? { achat } : {}), garantie: garantie !== null && Number.isInteger(garantie) && garantie >= 0 && garantie <= 240 ? garantie : 0, cree: nb(o.cree) ?? Date.now() };
+  return { id, nom, piece: txt(o.piece, 30).trim(), ...(JOUR_ISO.test(achat) ? { achat } : {}), garantie: garantie !== null && Number.isInteger(garantie) && garantie >= 0 && garantie <= 240 ? garantie : 0,
+    ...(modele ? { modele } : {}), ...(notice ? { notice } : {}), cree: nb(o.cree) ?? Date.now() };
 }
 export function nettoyerContact(x: unknown): Contact | null {
   const o = obj(x), id = txt(o.id, 80), nom = txt(o.nom, 80).trim();
@@ -371,4 +470,10 @@ export function nettoyerPapier(x: unknown): Papier | null {
   return { id, titre, dossier, emetteur: txt(o.emetteur, 60).trim(), note: txt(o.note, 300), quoi, ...(vraiJour(echeance) ? { echeance } : {}),
     ...(montant !== null && Number.isInteger(montant) && montant > 0 && montant < 100_000_000 ? { montant } : {}), repete, ...(vraiJour(fait) ? { fait } : {}), ...(repete && [29, 30, 31].includes(o.jour as number) ? { jour: o.jour as number } : {}),
     photos: (Array.isArray(o.photos) ? o.photos : []).filter((n): n is string => typeof n === "string" && /^[a-z0-9]{4,40}\.jpg$/.test(n)).slice(0, 12), cree: nb(o.cree) ?? Date.now() };
+}
+export function nettoyerDomaine(x: unknown): Domaine | null {
+  const o = obj(x), id = txt(o.id, 80), nom = txt(o.nom, 40).trim();
+  if (!id || !nom) return null;
+  const qui = personne(o.qui) || o.qui === "nous" ? o.qui : "nous";
+  return { id, nom, qui, ...(personne(o.aide) && o.aide !== qui ? { aide: o.aide } : {}), fait: txt(o.fait, 120).trim(), cree: nb(o.cree) ?? Date.now() };
 }

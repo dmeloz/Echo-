@@ -79,6 +79,13 @@ describe("rappels : les papiers à régler", () => {
     expect(aEnvoyer(a, [], a18h00, [p({})])).toEqual([]);
     expect(aEnvoyer({ ...a, matin: null }, [], a7h30, [p({})])).toEqual([]);
   });
+  it("un contrat à renouveler ou à résilier : aussi six semaines avant (V2), pas une facture", () => {
+    // Le 27 novembre 2026 + 42 jours = le 8 janvier 2027.
+    expect(aEnvoyer(a, [], a7h30, [p({ echeance: "2027-01-08", quoi: "resilier", titre: "Assurance ménage", montant: undefined })])).toEqual([
+      { cle: "p|tel1|p1|2027-01-08|42", titre: "Assurance ménage : à résilier dans six semaines", texte: "Dans Maison, Papiers", tag: "papier-p1-42" }]);
+    expect(aEnvoyer(a, [], a7h30, [p({ echeance: "2027-01-08", quoi: "renouveler" })])).toHaveLength(1);
+    expect(aEnvoyer(a, [], a7h30, [p({ echeance: "2027-01-08" }), p({ echeance: "2027-01-08", quoi: "repondre" })])).toEqual([]);
+  });
   it("s'ajoute au résumé du matin sans le remplacer", () => {
     expect(aEnvoyer(a, [t({})], a7h30, [p({})]).map((e) => e.tag)).toEqual(["matin", "papier-p1-1"]);
   });

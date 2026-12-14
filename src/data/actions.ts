@@ -123,7 +123,16 @@ async function annulerFait(id: string) {
     const suite = await db.taches.get(t.suite);
     if (suite && !suite.fait) await db.taches.delete(t.suite);
   }
-  await db.taches.update(id, { fait: null, faitLe: null, suite: null, faitPar: undefined });
+  await db.taches.update(id, { fait: null, faitLe: null, suite: null, faitPar: undefined, merci: undefined });
+}
+
+// « Merci » (V2, VD5) : sur ce que l'autre a fait. Rien n'est envoyé : l'autre le lit sur son accueil à sa prochaine ouverture.
+export async function direMerci(taches: Tache[], nomAutre: string) {
+  const proprio = await lireProprio();
+  const ids = taches.filter((t) => t.fait && t.faitPar && t.faitPar !== proprio && !t.merci).map((t) => t.id);
+  if (!ids.length) return;
+  await db.transaction("rw", db.taches, async () => { for (const id of ids) await db.taches.update(id, { merci: proprio }); });
+  toast(`${nomAutre} le verra en ouvrant Echo`, { action: { label: "Annuler", onClick: () => { void db.transaction("rw", db.taches, async () => { for (const id of ids) await db.taches.update(id, { merci: undefined }); }); } } });
 }
 export const decocher = (id: string) => db.transaction("rw", db.taches, () => annulerFait(id));
 

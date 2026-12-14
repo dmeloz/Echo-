@@ -661,6 +661,16 @@ details.faites summary { padding: 6px 4px; color: var(--discret); }
 .jr-puce.nous { background: linear-gradient(90deg, #dbe6ff, #cfeee9); color: var(--encre); }
 .jr-puce.plus { background: rgb(18 40 58 / .06); color: var(--discret); }
 .jr-libre { font-size: 14px; color: var(--discret); padding-top: 8px; }
+/* Toujours à la maison (V2, CU5) : une ligne par produit, son état en mots, un seul geste. */
+.suivis { display: flex; flex-direction: column; gap: var(--e4); }
+.suivis ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.suivis li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; min-height: 48px; }
+.suivis li + li { border-top: 1px solid var(--trait, rgb(18 40 58 / .08)); }
+.suivis li > span { font-size: var(--t-petit); color: var(--discret); }
+.a-racheter, .suivis li > span.a-racheter { color: var(--accent-texte); font-weight: 600; }
+/* Nos moments libres (V2, AG3) : une phrase posée sur la page, au-dessus de la semaine. */
+.moments-libres { font-size: 15px; line-height: 1.45; margin: 4px 2px 12px; text-wrap: pretty; }
+.moments-libres b { font-weight: 600; }
 
 /* ---------- La recherche : la loupe de l'en-tête s'allonge en barre ---------- */
 .entete-droite { display: flex; align-items: center; gap: 8px; flex: none; }
@@ -837,6 +847,41 @@ button.bandeau-travail { border: 0; width: 100%; text-align: left; font: inherit
 /* « Sarah a fait… » : une phrase calme sous la phrase du jour. */
 /* La phrase d'un horaire qui change : même ton calme, en encre (ce n'est pas l'autre qui a fait quelque chose). */
 .autre-fait.a-voir { color: var(--encre); font-weight: 500; }
+.bouton-texte.discret { color: var(--discret); font-weight: 600; }
+/* Le point du mois à deux (V2, BU5) : deux questions, et le « vu » de chacun. */
+.point-a-deux { display: flex; flex-direction: column; gap: var(--e4); }
+.point-a-deux ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; line-height: 1.45; text-wrap: pretty; }
+.point-a-deux > .bouton { align-self: flex-start; }
+/* Importer le relevé de la banque (V2, BU7) : des listes à cocher, la catégorie d'une dépense sous sa ligne. */
+.releve-depart .puces { justify-content: center; }
+.releve-depart > .bouton { align-self: center; }
+.releve-groupe { display: flex; flex-direction: column; gap: var(--e2); }
+.releve-groupe .a-acheter b { display: block; overflow-wrap: anywhere; font-weight: 600; }
+.a-acheter small.releve-detail { display: block; margin-top: 2px; }
+.a-acheter small.releve-montant { color: var(--encre); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.releve-cat { display: block; margin: 0 0 10px 38px; min-height: 44px; max-width: calc(100% - 38px); padding: 8px 12px; border-radius: var(--r2); border: 1px solid var(--trait); background: rgb(255 255 255 / .8); font-size: 15px; }
+.releve-cote { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; line-height: 1.45; color: var(--discret); text-wrap: pretty; }
+.releve-pied { margin-top: var(--e2); }
+/* Le merci (V2, VD5) : dit une fois, sans compteur ; « Merci dit. » reste discret. */
+.merci-dit { color: var(--discret); font-weight: 500; font-size: inherit; }
+.autre-fait.merci-recu { color: var(--encre); font-weight: 500; }
+/* La semaine à venir (V2, VD4) : une sous-page calme, des blocs posés sur le fond, un seul bouton plein en bas. */
+.sav-chapeau { margin: -8px 4px 0; color: var(--discret); font-size: var(--t-petit); text-wrap: pretty; }
+.sav-bloc { display: flex; flex-direction: column; gap: 8px; margin: 0 4px; }
+.sav-bloc p { margin: 0; line-height: 1.45; text-wrap: pretty; }
+.sav-bloc > .bouton { align-self: flex-start; }
+.sav-jours, .sav-repas, .sav-retards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sav-jours li, .sav-repas li { display: grid; grid-template-columns: 4.2em 1fr; align-items: baseline; gap: 8px; }
+.sav-jours li > span { display: flex; flex-wrap: wrap; gap: 6px; }
+.sav-jours b, .sav-repas b { font-size: var(--t-petit); font-weight: 700; text-transform: capitalize; }
+/* Dans le résumé de la semaine, le travail reste calme : la couleur de l'horaire en petit point, le texte en encre. */
+.sav-jours .jr-travail { background: none; color: var(--encre); padding: 0; font-size: 14px; font-weight: 500; display: inline-flex; align-items: baseline; gap: 6px; }
+.sav-jours .jr-travail:not(.sav-manque)::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--code); transform: translateY(-1px); }
+.sav-manque { background: none; color: var(--discret); padding-left: 0; font-weight: 500; }
+.sav-retards li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sav-retards .bouton-texte { padding-left: 0; text-align: left; }
+.sav-retards small { color: var(--discret); }
+.sav-pied { margin-top: var(--e5); display: flex; flex-direction: column; }
 /* Ce que l'autre propose (V2, VD2) : une question et deux réponses, calme, sans carte. */
 .proposition { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
 .proposition-texte { flex: 1 1 14em; min-height: 44px; border: 0; padding: 4px 0; background: none; text-align: left; font-size: var(--t-petit); font-weight: 600; color: var(--encre); overflow-wrap: anywhere; }
@@ -900,6 +945,10 @@ button.case::after { content: ""; position: absolute; inset: -9px; } /* zone de 
 .av { width: 24px; height: 24px; flex: none; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 13px; font-weight: 700; color: #fff; background: var(--bleu); }
 .av.elle { background: var(--turquoise-texte); }
 .av.echo { background: var(--bleu-pale); color: var(--bleu); }
+.avs { display: inline-flex; flex: none; }
+.avs .av + .av { margin-inline-start: -7px; box-shadow: 0 0 0 2px #fff; }
+.domaines-proposes { margin: var(--e4) 0; }
+.domaines-proposes .puce { display: inline-flex; align-items: center; gap: var(--e2); }
 .art-plus { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e4); padding: 0 0 var(--e5); animation: reglage-entre var(--m-apparition) var(--douce); }
 .art-plus label { display: flex; flex-direction: column; gap: var(--e2); min-width: 0; }
 .art-plus label span { font-size: var(--t-petit); font-weight: 700; color: var(--discret); }
@@ -1085,6 +1134,28 @@ button.jour-repas:active { background: rgb(255 255 255 / .55); }
 .lieu-ticket.aucun { background: transparent; color: var(--discret); border-style: dashed; }
 .lieu-ticket:disabled { opacity: .4; }
 .ticket-pied { position: sticky; bottom: calc(env(safe-area-inset-bottom) + 12px); display: flex; padding-right: 76px; }
+/* Le mode Cuisiner (V2, CU6 et CU7) : l'étape en cours en gros, les autres atténuées ; les minuteurs restent en haut. */
+.minuteurs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--e3); position: sticky; top: calc(env(safe-area-inset-top) + 8px); z-index: 3; }
+.minuteurs li { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; border-radius: var(--r3); background: #fff; box-shadow: 0 6px 18px var(--ombre); }
+.minuteurs li > span { flex: 1; font-size: var(--t-petit); }
+.minuteurs li.pret { outline: 2px solid var(--bleu); }
+.minuteurs .chiffre { font-size: 18px; font-variant-numeric: tabular-nums; margin-right: 4px; }
+.cuisiner-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.cuisiner-liste li { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
+.cuisiner-liste b { font-variant-numeric: tabular-nums; }
+.cuisiner-etapes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--e4); }
+.cuisiner-etapes li { opacity: .55; transition: opacity var(--m-onglet) var(--douce); }
+.cuisiner-etapes li.faite { opacity: .4; }
+.cuisiner-etapes li.en-cours { opacity: 1; display: flex; flex-direction: column; gap: var(--e4); padding: 16px; border-radius: var(--r3); background: #fff; box-shadow: 0 8px 22px var(--ombre); }
+.cuisiner-etapes li.en-cours p { margin: 0; font-size: 22px; line-height: 1.4; text-wrap: pretty; }
+.cuisiner-autre { border: 0; background: none; font: inherit; color: var(--encre); text-align: left; padding: 8px 4px; min-height: 44px; width: 100%; }
+.cuisiner-ing { border: 0; background: none; font: inherit; color: var(--accent-texte); padding: 0; text-decoration: underline dotted; text-underline-offset: 4px; }
+.cuisiner-ing[aria-pressed="true"] { text-decoration-style: solid; }
+.cuisiner-etapes li.en-cours p.cuisiner-qte { font-size: 17px; font-weight: 700; color: var(--accent-texte); }
+.cuisiner-pied { position: sticky; bottom: calc(env(safe-area-inset-bottom) + 12px); display: flex; gap: 10px; padding-right: 76px; }
+.cuisiner-pied .bouton { flex: 1; }
+.cuisiner-etapes .puce { display: inline-flex; align-items: center; gap: 6px; }
+@media (prefers-reduced-motion: reduce) { .cuisiner-etapes li { transition: none; } }
 .ticket-pied .bouton { flex: 1; box-shadow: 0 12px 28px -12px rgb(44 102 248 / .7); }
 .liste-stock .retirer { position: relative; width: 28px; height: 28px; border-radius: 50%; border: 0; background: rgb(18 40 58 / .07); color: var(--discret); display: grid; place-items: center; }
 
@@ -1211,6 +1282,21 @@ ol.recette-lue { gap: 8px; }
 .equilibre-barre { display: flex; gap: 3px; height: 8px; }
 .equilibre-barre i { flex: 0 1 0; border-radius: 999px; background: var(--encre); transition: flex-grow var(--m-barre) var(--douce); }
 .equilibre-barre i + i { background: var(--turquoise); }
+/* Les packs de départ de la Maison (V2, MA2) : trois niveaux côte à côte, le choisi bordé de bleu. */
+.niveaux { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--e4); margin: var(--e5) 0 var(--e6); }
+.niveau { display: flex; flex-direction: column; gap: var(--e2); align-items: flex-start; text-align: start; padding: var(--e5); border-radius: var(--r2); border: 1px solid var(--trait); background: #fff; color: var(--encre); font: inherit; min-height: 44px; transition: scale var(--ressort-duree) var(--ressort), border-color var(--m-etat); }
+.niveau b { font-weight: 700; }
+.niveau span { font-size: var(--t-petit); color: var(--discret); line-height: 1.3; }
+.niveau[aria-checked="true"] { border-color: var(--bleu); box-shadow: inset 0 0 0 1px var(--bleu); }
+.niveau:active { scale: var(--presse); transition-duration: var(--m-presse); }
+/* La fraîcheur des pièces (V2, MA1) : une barre pleine juste après le ménage, qui se vide doucement, et le mot à côté. Jamais de rouge. */
+.fraicheur ul { list-style: none; margin: var(--e3) 0 0; padding: 0; display: grid; gap: var(--e4); }
+.fraicheur li { display: grid; grid-template-columns: minmax(0, 8em) 1fr auto; align-items: center; gap: var(--e5); font-size: var(--t-corps); }
+.fraicheur li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.fraicheur small { font-size: var(--t-petit); color: var(--discret); min-inline-size: 7.5em; text-align: end; }
+.fraicheur li.b3 small { color: var(--accent-texte); font-weight: 600; }
+.fraicheur-barre { height: 6px; border-radius: 999px; background: var(--trait); overflow: hidden; }
+.fraicheur-barre i { display: block; height: 100%; border-radius: inherit; background: var(--discret); transform-origin: left; transition: transform var(--m-barre) var(--douce); }
 /* Entretien : la barre d'ajout au pied d'une liste, l'état d'une réparation, les champs d'une fiche. */
 .ajout-dans { padding: 0; margin: 0 -10px 0 0; border-radius: 0; border-top: 1px solid var(--trait); }
 .liste-stock ul:empty + .ajout-dans { border-top: 0; }

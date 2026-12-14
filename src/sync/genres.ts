@@ -1,8 +1,8 @@
 import type { Table } from "dexie";
 import { db } from "../data/db";
 import { nettoyerJournal } from "../lib/echo/journal";
-import { nettoyerAPayer, nettoyerCategorie, nettoyerDepense, nettoyerPoste, nettoyerSolde, posteRempli, type Poste } from "../modules/budget/donnees";
-import { nettoyerAppareil, nettoyerContact, nettoyerCorvee, nettoyerFait, nettoyerPapier, nettoyerReparation } from "../modules/maison/donnees";
+import { nettoyerAPayer, nettoyerCategorie, nettoyerDepense, nettoyerPointVu, nettoyerPoste, nettoyerSolde, posteRempli, type Poste } from "../modules/budget/donnees";
+import { nettoyerAppareil, nettoyerContact, nettoyerCorvee, nettoyerDomaine, nettoyerFait, nettoyerPapier, nettoyerReparation } from "../modules/maison/donnees";
 import { nettoyerSouvenir } from "../lib/echo/memoire";
 import { nettoyerArticle, nettoyerGouts, nettoyerHabitude, nettoyerBatch, nettoyerProduit, nettoyerRecette, nettoyerRepas, nettoyerTicket } from "../modules/cuisine/donnees";
 
@@ -27,6 +27,7 @@ export const GENRES: Record<string, Genre> = {
   reparation: { table: db.maison_reparations, cle: "id", nettoyer: nettoyerReparation, fusion: true },
   appareil: { table: db.maison_appareils, cle: "id", nettoyer: nettoyerAppareil, fusion: true },
   contact: { table: db.maison_contacts, cle: "id", nettoyer: nettoyerContact, fusion: true },
+  domaine: { table: db.maison_domaines, cle: "id", nettoyer: nettoyerDomaine, fusion: true },
   // Le Budget. Les postes de départ et les catégories ont une clé qui a un sens : les deux téléphones peuvent créer la même.
   budget_poste: { table: db.budget_postes, cle: "id", nettoyer: nettoyerPoste, naturelle: true,
     // Une ligne de départ encore vide au foyer n'efface pas celle que ce téléphone a remplie.
@@ -35,6 +36,8 @@ export const GENRES: Record<string, Genre> = {
   budget_categorie: { table: db.budget_categories, cle: "id", nettoyer: nettoyerCategorie, naturelle: true },
   budget_solde: { table: db.budget_soldes, cle: "id", nettoyer: nettoyerSolde },
   budget_apayer: { table: db.budget_apayer, cle: "id", nettoyer: nettoyerAPayer },
+  // Chacun son « vu » : les deux champs vont chacun seul (fusion).
+  budget_point: { table: db.budget_points, cle: "mois", nettoyer: nettoyerPointVu, fusion: true },
   papier: { table: db.maison_papiers, cle: "id", nettoyer: nettoyerPapier, fusion: true },
   journal: { table: db.echo_journal, cle: "id", nettoyer: nettoyerJournal },
   memoire: { table: db.echo_memoire, cle: "id", nettoyer: nettoyerSouvenir },

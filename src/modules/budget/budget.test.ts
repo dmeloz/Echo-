@@ -9,10 +9,10 @@ vi.stubGlobal("localStorage", { getItem: (k: string) => stock.get(k) ?? null, se
 
 import { db } from "../../data/db";
 import { GENRES } from "../../sync/genres";
-import { ajouterAPayer, ajouterCategorie, ajouterTreizieme, demarrerMois, ajouterDepense, ajouterPoste, arreterPoste, changerCompteAPayer, choisirFin, cocherCharge, renommerCategorie, retirerCategorie, changerValeur, modifierDepense, commencer, estPaye, marquerPaye, noterSolde, payer, recalculerVirements, rembourser, retirerDerniereValeur } from "./actions";
+import { ajouterAPayer, ajouterCategorie, ajouterTreizieme, demarrerMois, ajouterDepense, ajouterPoste, arreterPoste, changerCompteAPayer, choisirFin, cocherCharge, renommerCategorie, retirerCategorie, changerValeur, modifierDepense, commencer, estPaye, marquerPaye, noterSolde, payer, recalculerVirements, rembourser, retirerDerniereValeur, voirPoint, noterReleve } from "./actions";
 import {
   DEPART, aRemplir, aUnPartage, avancee, avances, avecTickets, bilan, debutBudget, depenseDuTicket, duA, echeancesDu, bornes, changer, chf, cleCategorie, dernierSolde, duMois, effets, enveloppes, historique, lireMontant, moisDe, nettoyerAPayer, nettoyerCategorie, nettoyerDepense, nettoyerPoste,
-  nettoyerSolde, nomMois, parMois, periode, plusMoisB, posteRempli, proposerVirements, toutesCategories, valeurDe, type Depense, type Poste,
+  nettoyerSolde, nettoyerPointVu, questionsDuPoint, nomMois, parMois, periode, plusMoisB, posteRempli, proposerVirements, toutesCategories, valeurDe, type Depense, type Poste,
 } from "./donnees";
 import { budget } from "./index";
 import { OUTILS_BUDGET } from "./outilsEcho";
@@ -39,7 +39,7 @@ const FOYER: Poste[] = [
 const annuler = () => (toast.mock.calls.at(-1)![1] as { action: { onClick: () => Promise<unknown> } }).action.onClick();
 
 beforeEach(async () => {
-  await Promise.all([db.budget_postes.clear(), db.budget_depenses.clear(), db.budget_categories.clear(), db.budget_soldes.clear(), db.budget_apayer.clear()]);
+  await Promise.all([db.budget_postes.clear(), db.budget_depenses.clear(), db.budget_categories.clear(), db.budget_soldes.clear(), db.budget_apayer.clear(), db.budget_points.clear()]);
   stock.clear(); toast.mockClear();
 });
 
@@ -1039,5 +1039,64 @@ describe("les chiffres et la phrase « par jour »", () => {
     const repris = FOYER.filter((p) => p.id !== PART_PLAISIR).map((p) => (p.id === "courses" ? { ...p, fins: { [M]: { choix: "report" as const, c: -70_000, quand: 1 } } } : p));
     expect(enveloppes(repris, [], "2027-01").find((e) => e.cat === "courses")!.budget).toBe(-20_000);
     expect(resteDuMois(repris, [], "2027-01", "2026-12-28")).toMatchObject({ reste: -20_000, parJour: null });
+  });
+});
+
+describe("V2 : pour qui, et le point du mois fait à deux (BU5, BU6)", () => {
+  it("« pour qui » est gardé à part de qui a payé, filtré, et se change", async () => {
+    const d = await ajouterDepense({ c: 4500, quoi: "Coiffeur", cat: "divers", qui: "commun", pour: "elle" }, new Date("2026-12-10T12:00:00"));
+    expect(d).toMatchObject({ qui: "commun", pour: "elle" });
+    const toutes = await db.budget_depenses.toArray();
+    expect(chercher(toutes, { pour: "elle" }).map((x) => x.quoi)).toEqual(["Coiffeur"]);
+    expect(chercher(toutes, { pour: "nous" })).toEqual([]);
+    await modifierDepense(d!, { pour: null });
+    expect((await db.budget_depenses.get(d!.id))?.pour).toBeUndefined();
+    expect(nettoyerDepense({ ...d, pour: "lui" })?.pour).toBeUndefined();
+  });
+  it("le point du mois : chacun son « vu », et Annuler l'enlève", async () => {
+    await voirPoint("2026-12", "moi", new Date("2026-12-20T12:00:00"));
+    expect(await db.budget_points.get("2026-12")).toEqual({ mois: "2026-12", moi: "2026-12-20" });
+    await voirPoint("2026-12", "elle", new Date("2026-12-21T12:00:00"));
+    expect(await db.budget_points.get("2026-12")).toEqual({ mois: "2026-12", moi: "2026-12-20", elle: "2026-12-21" });
+    expect(nettoyerPointVu({ mois: "2026-12", moi: "hier", elle: "2026-12-21" })).toEqual({ mois: "2026-12", elle: "2026-12-21" });
+    expect(nettoyerPointVu({ mois: "décembre" })).toBeNull();
+  });
+  it("deux questions tirées des chiffres, sans reproche", () => {
+    const base = { mois: "2026-11", fini: true, restants: 0, depense: 0, avant: 0, cats: [], enveloppes: [], reste: { moi: 0, elle: 0 }, resteCommun: 0, epargne: 0, plaisir: 0, aPayer: { nombre: 0, c: 0, retard: 0 }, payees: 0, changements: [], aRendre: { moi: 0, elle: 0 } };
+    const cats = new Map([["courses", "Courses"]]);
+    expect(questionsDuPoint(base, cats, "octobre", null)).toEqual(["Toutes les enveloppes tiennent. Ce qui reste, on le met de côté, ou on se fait plaisir ?", "Une envie ou un achat à prévoir pour le mois prochain ?"]);
+    const depasse = { ...base, enveloppes: [{ cat: "courses", budget: 60000, depense: 64000, reste: -4000 }] } as unknown as Parameters<typeof questionsDuPoint>[0];
+    expect(questionsDuPoint(depasse, cats, "octobre", "Assurance ménage (320.00)")[0]).toMatch(/^Courses a dépassé de 40/);
+    expect(questionsDuPoint(depasse, cats, "octobre", "Assurance ménage (320.00)")[1]).toBe("Le mois prochain, il y a Assurance ménage (320.00). C'est prêt ?");
+  });
+});
+
+describe("V2 : le relevé de la banque (BU7)", () => {
+  it("note charges, factures et dépenses d'un coup ; un seul Annuler remet chaque ligne touchée", async () => {
+    await db.budget_postes.bulkPut(FOYER);
+    await db.budget_postes.update("internet", { payes: { "2026-11": "2026-11-28" } });
+    await ajouterAPayer({ id: "f1", titre: "Swisscom", emetteur: "", c: 8990, echeance: "2026-12-10", repete: "", dossier: "abonnements" });
+    const now = new Date("2026-12-14T12:00:00");
+    const n = await noterReleve({
+      compte: "facture",
+      charges: [{ posteId: "internet", mois: "2026-12", jour: "2026-12-02" }, { posteId: "inconnu", mois: "2026-12", jour: "2026-12-02" }],
+      factures: [{ id: "f1", jour: "2026-12-05" }],
+      depenses: [{ c: 3200, quoi: "Pizzeria", cat: "plaisir", jour: "2026-12-06" }, { c: 100, quoi: "Demain", cat: "divers", jour: "2026-12-15" }],
+    }, now);
+    expect(n).toBe(3);
+    expect(toast.mock.calls.at(-1)![0]).toBe("Relevé noté : 1 charge payée, 1 facture payée et 1 dépense ajoutée");
+    expect((await db.budget_postes.get("internet"))!.payes).toEqual({ "2026-11": "2026-11-28", "2026-12": "2026-12-02" });
+    expect(await db.budget_apayer.get("f1")).toMatchObject({ paye: "2026-12-05", compte: "facture" });
+    expect(await db.budget_depenses.toArray()).toMatchObject([{ c: 3200, quoi: "Pizzeria", cat: "plaisir", qui: "commun", jour: "2026-12-06" }]);
+    await annuler();
+    expect((await db.budget_postes.get("internet"))!.payes).toEqual({ "2026-11": "2026-11-28" });
+    const f = await db.budget_apayer.get("f1");
+    expect(f!.paye).toBe(false);
+    expect(f!.compte).toBeUndefined();
+    expect(await db.budget_depenses.count()).toBe(0);
+    // Rien de choisi : rien d'écrit, pas de message.
+    toast.mockClear();
+    expect(await noterReleve({ compte: "commun", charges: [], factures: [], depenses: [] }, now)).toBe(0);
+    expect(toast).not.toHaveBeenCalled();
   });
 });

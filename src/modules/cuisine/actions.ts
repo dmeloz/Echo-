@@ -67,12 +67,37 @@ export async function ajouterBasiques(noms: string[]) {
   return ajoutes;
 }
 
-// Cocher ou décocher (sans message : on voit la case changer).
-export const cocherArticle = (id: string) => db.transaction("rw", db.cuisine_courses, db.reglages, async () => {
-  const a = await db.cuisine_courses.get(id);
-  if (!a) return;
-  await db.cuisine_courses.update(id, a.fait ? { fait: null, faitPar: undefined } : { fait: Date.now(), faitPar: await proprio() });
-});
+// Cocher ou décocher (sans message : on voit la case changer). Un article qui correspond à un produit suivi presque fini
+// ou à racheter (V2, CU5) : une fois coché, un message propose de le remettre au stock d'un geste.
+export async function cocherArticle(id: string) {
+  const suivi = await db.transaction("rw", db.cuisine_courses, db.cuisine_stock, db.reglages, async () => {
+    const a = await db.cuisine_courses.get(id);
+    if (!a) return null;
+    await db.cuisine_courses.update(id, a.fait ? { fait: null, faitPar: undefined } : { fait: Date.now(), faitPar: await proprio() });
+    if (a.fait) return null;
+    return (await db.cuisine_stock.toArray()).find((p) => p.suivi && (p.vide || p.reste === "peu") && cleDe(p.nom) === cleDe(a.nom)) ?? null;
+  });
+  if (suivi) toast(`${suivi.nom} : acheté`, { action: { label: "+ au stock", onClick: () => noterReste(suivi.id, "plein") } });
+}
+
+// Suivre un produit (« toujours à la maison ») ou ne plus le suivre. Un produit déjà fini qu'on ne suit plus sort du stock.
+export async function suivreProduit(id: string, oui: boolean) {
+  const p = await db.cuisine_stock.get(id);
+  if (!p || p.repas || !!p.suivi === oui) return;
+  if (!oui && p.vide) await db.cuisine_stock.delete(id);
+  else await db.cuisine_stock.update(id, oui ? { suivi: true } : { suivi: undefined, vide: undefined });
+  toast(oui ? `${p.nom} : toujours à la maison` : `${p.nom} : plus suivi`, { action: { label: "Annuler", onClick: () => db.cuisine_stock.put(p) } });
+}
+// Suivre un produit par son nom (les suggestions) : celui du stock s'il y est déjà, sinon un nouveau, plein.
+export async function suivreNouveau(nom: string, lieu: Lieu) {
+  const n = nom.replace(/\s+/g, " ").trim().slice(0, 60);
+  if (!n) return;
+  const deja = (await db.cuisine_stock.toArray()).find((p) => !p.repas && cleDe(p.nom) === cleDe(n));
+  if (deja) return suivreProduit(deja.id, true);
+  const p: Produit = { id: nouvelId(), nom: n[0].toUpperCase() + n.slice(1), lieu, suivi: true, cree: Date.now() };
+  await db.cuisine_stock.add(p);
+  toast(`${p.nom} : toujours à la maison`, { action: { label: "Annuler", onClick: () => db.cuisine_stock.delete(p.id) } });
+}
 
 export const changerArticle = (id: string, x: Partial<Pick<Article, "nom" | "qte">>) => db.cuisine_courses.update(id, x);
 
@@ -180,9 +205,10 @@ export async function retirerProduit(id: string) {
 
 // Dire ce qu'il reste d'un produit. « Presque fini » le remet aux courses ; « fini » le sort du stock et le remet aux courses.
 // Annuler remet le produit comme il était et retire l'article que ce geste avait ajouté.
+// Un produit suivi (« toujours à la maison », V2 CU5) qui finit reste dans la liste, vide, jusqu'à ce qu'on le rachète.
 export async function noterReste(id: string, reste: Reste | "plein" | "fini") {
   const p = await db.cuisine_stock.get(id);
-  if (!p || (reste !== "fini" && (p.reste ?? "plein") === reste)) return;
+  if (!p || (reste !== "fini" && !p.vide && (p.reste ?? "plein") === reste) || (reste === "fini" && p.vide)) return;
   let ajoutes: Article[] = [];
   if (p.repas) { // une boîte du batch : on ne rachète pas un plat cuisiné
     if (reste !== "fini") return;
@@ -190,8 +216,10 @@ export async function noterReste(id: string, reste: Reste | "plein" | "fini") {
     toast(`${p.nom} : fini`, { action: { label: "Annuler", onClick: () => db.cuisine_stock.put(p) } });
     return;
   }
-  if (reste === "fini") await db.cuisine_stock.delete(id);
-  else await db.cuisine_stock.update(id, { reste: reste === "plein" ? undefined : reste });
+  if (reste === "fini" && p.suivi) await db.cuisine_stock.update(id, { vide: true, reste: undefined, nb: undefined, avant: undefined });
+  else if (reste === "fini") await db.cuisine_stock.delete(id);
+  else await db.cuisine_stock.update(id, { reste: reste === "plein" ? undefined : reste, vide: undefined });
+  if (reste === "plein" && p.vide) { toast(`${p.nom} : de nouveau à la maison`, { action: { label: "Annuler", onClick: () => db.cuisine_stock.put(p) } }); return; }
   if (reste === "fini" || reste === "peu") ajoutes = await ajouterArticles([{ nom: p.nom, qte: "" }], true);
   if (reste !== "fini" && reste !== "peu") return;
   const debut = reste === "fini" ? `${p.nom} : fini` : `${p.nom} : presque fini`;

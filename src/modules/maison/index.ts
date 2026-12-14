@@ -11,6 +11,7 @@ import { TuileMaison } from "./Tuile";
 import { JourneeMaison } from "./Journee";
 import { OUTILS_MAISON } from "./outilsEcho";
 import { suivreBudget } from "./lienBudget";
+import { SemaineMaison } from "./AVenir";
 
 // La barre d'Echo lit une phrase sans attendre : on garde sous la main les corvées connues (tenues à jour par la base).
 let connues: Corvee[] = [];
@@ -28,6 +29,7 @@ export const maison: Module = {
   Page: lazy(() => import("./Page").then((m) => ({ default: m.PageMaison }))), // chargée à la première ouverture
   Tuile: TuileMaison,
   Journee: JourneeMaison,
+  Semaine: SemaineMaison,
   Carte: CarteMaison,
   Reglages: ReglagesMaison,
   outils: OUTILS_MAISON,

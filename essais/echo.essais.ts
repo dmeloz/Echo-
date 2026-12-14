@@ -189,6 +189,14 @@ const CAS: Record<string, Cas> = {
       expect(a[0].details).toEqual(["Courses", "compte commun"]);
     },
   },
+  "un appareil acheté va au carnet de la Maison, pas aux tâches": {
+    phrase: "on a acheté un lave-linge Bosch WAN28K40 le 3 octobre 2026, garantie 2 ans",
+    verifier: (_r, a) => {
+      expect(a).toHaveLength(1);
+      expect(a[0]).toMatchObject({ outil: "ajouter_appareil", genre: "petit" });
+      expect(a[0].details.join(" ")).toContain("WAN28K40");
+    },
+  },
   "une question sur le budget : il lit, il ne propose rien": {
     phrase: "combien il me reste ce mois ?",
     budget: true,
@@ -200,7 +208,7 @@ const CAS: Record<string, Cas> = {
 };
 
 beforeEach(async () => {
-  await db.taches.clear(); await db.horaires.clear(); await db.echo_journal.clear(); await db.maison_corvees.clear(); await db.maison_faits.clear();
+  await db.taches.clear(); await db.horaires.clear(); await db.echo_journal.clear(); await db.maison_corvees.clear(); await db.maison_faits.clear(); await db.maison_appareils.clear();
   await db.budget_postes.clear(); await db.budget_depenses.clear();
 });
 afterAll(() => { if (jeton) console.log("Essais faits contre la fonction en ligne : le coût est compté dans le budget du jour du foyer."); else if (cle) console.log(`Coût des essais : environ ${(micro / 1e6).toFixed(3)} $`); });

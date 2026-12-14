@@ -6,7 +6,7 @@
 // jamais dans l'app ni dans le dépôt.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
-import { aEnvoyer, JOURS_PERIME, messagePush, repasDu, SITE, type Abonne, type HorairesLus, type PapierLu, type RepasLu, type StockLu, type TacheLue } from "./quoi.ts";
+import { aEnvoyer, AVANT_CONTRAT, JOURS_PERIME, messagePush, repasDu, SITE, type Abonne, type HorairesLus, type PapierLu, type RepasLu, type StockLu, type TacheLue } from "./quoi.ts";
 
 interface Ligne { id: string; user_id: string; endpoint: string; p256dh: string; auth: string; fuseau: string; a_l_heure: boolean; matin: string | null; repas?: number | null; soir?: string | null; vu?: string | null }
 
@@ -61,8 +61,9 @@ Deno.serve(async (req) => {
     taches.set(e.foyer_id, [...(taches.get(e.foyer_id) ?? []), d]);
   }
 
-  // Les papiers du foyer encore à régler, dont l'échéance tombe dans les 8 jours (rappel 7 jours avant, la veille, le jour même).
-  const limite = new Date(now.getTime() + 9 * 86400_000).toISOString().slice(0, 10), depuis = new Date(now.getTime() - 2 * 86400_000).toISOString().slice(0, 10);
+  // Les papiers du foyer encore à régler, dont l'échéance tombe dans les six semaines (contrats six semaines avant ; les autres
+  // 7 jours avant, la veille, le jour même).
+  const limite = new Date(now.getTime() + (AVANT_CONTRAT + 2) * 86400_000).toISOString().slice(0, 10), depuis = new Date(now.getTime() - 2 * 86400_000).toISOString().slice(0, 10);
   // Lus par pages, comme les tâches. Une erreur ici n'empêche pas les rappels des tâches.
   const lusPapiers: Array<{ foyer_id: string; data: unknown }> = [];
   for (let de = 0; ; de += 1000) {

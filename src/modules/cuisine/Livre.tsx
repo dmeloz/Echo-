@@ -1,6 +1,6 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { BookOpen, Camera, ChevronLeft, Download, Plus, Snowflake } from "pulsoicon-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { db } from "../../data/db";
 import { useReglage } from "../../data/hooks";
 import { libelleJour } from "../../lib/dates";
@@ -9,6 +9,7 @@ import type { ContexteModule } from "../contrat";
 import { ajouterRecette, oublierRecette } from "./actions";
 import { lienRecette, lireArticles, type Recette, type RecetteLue } from "./donnees";
 import { ErreurSemaine, importerRecette, lienSeul, prevoirRecette } from "./semaineEcho";
+import { Cuisiner } from "./Cuisiner";
 
 // Le livre de recettes : les plats qu'on a aimés (pouce en haut après le repas). On en remet un dans la semaine d'un toucher.
 // En bas, ce qu'Echo ne propose plus (pouce en bas), pour pouvoir changer d'avis.
@@ -40,14 +41,20 @@ export function Livre({ now, onQuitter }: ContexteModule & { onQuitter: () => vo
     if (!photo) { setImp({ etat: "saisie", texte, erreur: "Je n'ai pas pu ouvrir cette photo. Prends-en une autre, ou choisis-la dans Photos." }); return; }
     await lire({ photo }, texte);
   };
+  // Le mode Cuisiner (V2, CU6) : une sous-page du livre ; le retour la ferme d'abord, puis le livre.
+  const [cuisine, setCuisine] = useState<string | null>(null);
+  const fermerCuisine = useCallback(() => setCuisine(null), []);
   useEffect(() => {
+    if (cuisine) return;
     addEventListener("echo-retour", onQuitter);
     return () => removeEventListener("echo-retour", onQuitter);
-  }, [onQuitter]);
+  }, [onQuitter, cuisine]);
   const aimees = (toutes ?? []).filter((r) => r.avis === 1).sort((a, b) => b.dernier.localeCompare(a.dernier) || a.plat.localeCompare(b.plat));
   const refusees = (toutes ?? []).filter((r) => r.avis === -1).sort((a, b) => a.plat.localeCompare(b.plat));
   const sous = (r: Recette) => [r.fois > 1 ? `fait ${r.fois} fois` : "", r.dernier ? `dernier : ${libelleJour(r.dernier, now).toLowerCase()}` : ""].filter(Boolean).join(", ");
 
+  const aCuisiner = cuisine ? toutes?.find((r) => r.cle === cuisine) : undefined;
+  if (aCuisiner?.etapes?.length) return <Cuisiner recette={aCuisiner} onQuitter={fermerCuisine} />;
   return (
     <div className="reglage-page">
       <button type="button" className="retour" onClick={onQuitter}><ChevronLeft size={20} strokeWidth={2.2} />Cuisine</button>
@@ -140,7 +147,8 @@ export function Livre({ now, onQuitter }: ContexteModule & { onQuitter: () => vo
                   {r.etapes && <ol className="recette-lue">{r.etapes.map((x, k) => <li key={k}>{x}</li>)}</ol>}
                   {r.lien && <a className="bouton-texte" href={r.lien} target="_blank" rel="noopener noreferrer">Ouvrir la recette ({new URL(r.lien).hostname.replace(/^www\./, "")})</a>}
                   <div className="rangee">
-                    <button type="button" className="bouton petit" onClick={() => { setOuvert(null); prevoirRecette(r, now); }}>Prévoir</button>
+                    {(r.etapes?.length ?? 0) > 0 && <button type="button" className="bouton petit" onClick={() => { setCuisine(r.cle); document.querySelector(".defile")?.scrollTo(0, 0); }}>Cuisiner</button>}
+                    <button type="button" className={`bouton petit${r.etapes?.length ? " second" : ""}`} onClick={() => { setOuvert(null); prevoirRecette(r, now); }}>Prévoir</button>
                     <button type="button" className="bouton-texte danger" onClick={() => { setOuvert(null); oublierRecette(r.cle); }}>Retirer du livre</button>
                   </div>
                 </div>

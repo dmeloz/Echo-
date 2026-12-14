@@ -2,6 +2,8 @@ import { db } from "../../data/db";
 import { marquerFait, mettreCorbeille, remettre, decocher, type Brouillon } from "../../data/actions";
 import { auJour, heureFr, libelleJour, nouvelId, plusJours, sansAccents } from "../dates";
 import { completer } from "../fixes";
+import { sansDoublons } from "../doublons";
+import { REGLAGE_MOMENTS, momentsLibres, phraseMoments } from "../momentsLibres";
 import { CODES, phraseDe } from "../horaires";
 import { autre, type Noms, type Personne, type Qui, type Repete, type Tache } from "../types";
 import { proposePar } from "../proposer";
@@ -74,7 +76,13 @@ async function voirJours(e: Record<string, unknown>, ctx: ContexteEcho) {
     const semaine = new Date(j + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long" });
     jours.push({ jour: j, semaine, travail, taches: taches.filter((t) => t.jour === j).sort((a, b) => (a.heure || "99").localeCompare(b.heure || "99")).map(vue) });
   }
-  return { jours, ...(fin < au ? { note: `Coupé au ${fin} (14 jours au plus).` } : {}) };
+  // Nos moments libres (V2, AG3), si le réglage de ce téléphone est allumé : Echo évite d'y placer des choses à faire.
+  const avecMoments = ((await db.reglages.get(REGLAGE_MOMENTS))?.valeur ?? true) !== false;
+  const propres = avecMoments ? sansDoublons(taches, horaires) : null;
+  const jj: string[] = [];
+  for (let j = du; j <= fin; j = plusJours(j, 1)) jj.push(j);
+  const libres = propres ? phraseMoments(momentsLibres(propres.horaires, propres.taches, jj, ctx.now), ctx.now, 14) : "";
+  return { jours, ...(libres ? { momentsLibresADeux: libres } : {}), ...(fin < au ? { note: `Coupé au ${fin} (14 jours au plus).` } : {}) };
 }
 
 async function chercherTaches(e: Record<string, unknown>, ctx: ContexteEcho) {
