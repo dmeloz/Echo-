@@ -1,0 +1,37 @@
+/* iPhone Duo plié : la capsule du pouce devient une barre dans la colonne que l'iPhone garde pour l'heure, la batterie et la caméra
+   (classes posées par index.html et src/lib/duo.ts). Le menu en haut, l'étoile Echo en bas sous le pouce, comme la capsule.
+   Le fond fait la largeur de la colonne d'Apple (84 pt) ; les boutons sont centrés sous la caméra (12 pt côté bord, 72 pt de contenu).
+   Nombres d'iOS 27 (déc. 2026), réglés sur un vrai iPhone Duo : 164 pt sous l'heure en portrait, 90 pt libres côté caméra en paysage. */
+@media (orientation: portrait) {
+  html.duo-rail { --rail: var(--strip, 84px); --rail-haut: 164px; --rail-bas: calc(10px + env(safe-area-inset-bottom, 0px)); }
+  /* Les écrans pleins (bienvenue, nouveau départ) couvrent la barre : leur contenu reste hors de la colonne de l'heure. */
+  html.duo-rail .bienvenue { padding-right: calc(var(--rail) + 24px); }
+  html.duo-rail .nd .bv-pied { margin-right: calc(-1 * (var(--rail) + 24px)); padding-right: calc(var(--rail) + 24px); }
+}
+@media (orientation: landscape) {
+  html.duo-rail { --rail: max(56px, env(safe-area-inset-right, 0px)); --rail-haut: max(10px, env(safe-area-inset-top, 0px)); --rail-bas: max(90px, calc(8px + env(safe-area-inset-bottom, 0px))); }
+  html.duo-rail.rail-left { --rail: max(56px, env(safe-area-inset-left, 0px)); --rail-haut: 90px; --rail-bas: calc(8px + env(safe-area-inset-bottom, 0px)); }
+}
+
+html.duo-rail .capsule { top: 0; bottom: 0; right: 0; width: var(--rail); padding: var(--rail-haut) 12px calc(var(--rail-bas) + var(--clavier)) 0; border-radius: 0;
+  border: 0; border-left: 1px solid var(--trait); box-shadow: none; justify-content: space-between; overflow-y: auto; overscroll-behavior: contain; }
+html.duo-rail.rail-left .capsule { left: 0; right: auto; padding: var(--rail-haut) 0 calc(var(--rail-bas) + var(--clavier)) 12px; border-left: 0; border-right: 1px solid var(--trait); }
+/* Une barre ne se réduit pas en défilant et ne rétrécit pas sous une feuille : elle s'efface seulement. */
+html.duo-rail .halo-capsule, html.duo-rail .capsule .sep { display: none; }
+html.duo-rail.capsule-petite .capsule .bascule { max-height: 50px; opacity: 1; visibility: visible; }
+html.duo-rail.feuille-ouverte .capsule { scale: 1; }
+
+/* Tout le reste se tient à côté de la barre. */
+html.duo-rail { --msg-d: calc(var(--rail) + 8px); }
+html.duo-rail .defile { padding-right: calc(var(--rail) + 16px); }
+html.duo-rail .barre-bas { right: calc(var(--rail) + 10px); }
+html.duo-rail .astuce { right: calc(var(--rail) + 8px); bottom: calc(var(--rail-bas) + 8px); }
+html.duo-rail .menu { padding-right: calc(var(--rail) + 20px); }
+html.duo-rail .feuille, html.duo-rail .bandeau-maj, html.duo-rail .resume, html.duo-rail .gouts { right: calc(var(--rail) + 8px); }
+
+html.duo-rail.rail-left { --msg-d: 14px; --msg-g: calc(var(--rail) + 8px); }
+html.duo-rail.rail-left .defile { padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-left: calc(var(--rail) + 16px); }
+html.duo-rail.rail-left .barre-bas { left: calc(var(--rail) + 10px); right: max(14px, env(safe-area-inset-right, 0px)); }
+html.duo-rail.rail-left .astuce { display: none; }
+html.duo-rail.rail-left .menu { padding-right: max(28px, calc(env(safe-area-inset-right, 0px) + 20px)); }
+html.duo-rail.rail-left .feuille, html.duo-rail.rail-left .bandeau-maj, html.duo-rail.rail-left .resume, html.duo-rail.rail-left .gouts { left: calc(var(--rail) + 8px); right: max(8px, env(safe-area-inset-right, 0px)); }

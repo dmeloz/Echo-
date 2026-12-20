@@ -42,7 +42,8 @@ import { EVT_PHOTO } from "./lib/echo/discussions";
 // Un lien d'invitation (#rejoindre=…) ouvre l'accueil : le code est lu à part (src/lib/invitation.ts).
 // Une notification peut ouvrir une partie d'un module (#cuisine/semaine) : la page est le module (src/lib/ouverture.ts).
 const depuisAdresse = () => (codeDuLien(location.hash) ? "" : location.hash.slice(1).split("/")[0]) || "aujourdhui";
-const BORDS_MESSAGE = { bottom: "calc(env(safe-area-inset-bottom, 0px) + 17px)", left: "14px", right: "calc(env(safe-area-inset-right, 0px) + 84px)" };
+// --msg-d / --msg-g : posés seulement sur l'iPhone Duo plié, où la capsule devient une barre (src/duo.css).
+const BORDS_MESSAGE = { bottom: "calc(env(safe-area-inset-bottom, 0px) + 17px)", left: "var(--msg-g, 14px)", right: "var(--msg-d, calc(env(safe-area-inset-right, 0px) + 84px))" };
 const BASE = [{ id: "aujourdhui", libelle: "Aujourd'hui" }, { id: "reglages", libelle: "Réglages" }];
 
 const ASTUCE_FOIS = "echo-astuce-fois";
