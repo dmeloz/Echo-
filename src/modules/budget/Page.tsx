@@ -2,6 +2,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { ChevronLeft, ChevronRight, FileUp, Plus, QrCode, Users } from "pulsoicon-react";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useEnteteModule } from "../../lib/duo";
 import { db } from "../../data/db";
 import { lirePostes } from "./calendrier";
 import { poserReglage, useReglage } from "../../data/hooks";
@@ -699,6 +700,7 @@ function Comptes({ postes, mois, ouvrir, soldes, depenses, apayer, today, onSold
 /* ---------- La page ---------- */
 
 export function PageBudget({ noms, proprio, now }: ContexteModule) {
+  const entete = useEnteteModule();
   const today = auJour(0, now);
   const donnees = useLiveQuery(async () => ({
     postes: await lirePostes(), depenses: await db.budget_depenses.toArray(), categories: await db.budget_categories.toArray() as Categorie[],
@@ -759,7 +761,6 @@ export function PageBudget({ noms, proprio, now }: ContexteModule) {
   const vue: Vue = { postes, b, mois, noms, proprio, ouvrir: setChanger };
   const aChanger = changer ? postes.find((p) => p.id === changer) : undefined;
   const duGroupe = groupe ? vivants(postes, mois).filter((p) => p.sorte === "foyer" && p.groupe === groupe) : [];
-  const entete = typeof document === "undefined" ? null : document.getElementById("entete-module");
   const feuilles = (
     <>
       {aChanger && <FeuilleChanger key={aChanger.id} poste={aChanger} postes={postes} mois={mois} noms={noms} proprio={proprio} onFermer={() => setChanger(null)} />}

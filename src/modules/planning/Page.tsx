@@ -4,6 +4,7 @@ import { PhotoPourEcho } from "../../components/PhotoPourEcho";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { createPortal } from "react-dom";
+import { useEnteteModule, useBarreDuo } from "../../lib/duo";
 import { auJour, heureFr, libelleJour, minutes } from "../../lib/dates";
 import { autre, type Personne, type Tache } from "../../lib/types";
 import { ajouter, changerHeure, changerHoraire, deplacer, deplacerTout } from "../../data/actions";
@@ -40,6 +41,8 @@ type Apercu = Pick<Tache, "titre" | "jour" | "heure" | "qui" | "evt">;
 // Le planning : aujourd'hui et les six jours suivants, jour par jour ou toute la semaine d'un coup.
 // Il lit les mêmes tâches que l'accueil (celles qui ont un jour, et une heure si on veut).
 export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: ContexteModule) {
+  const entete = useEnteteModule();
+  const barre = useBarreDuo();
   const toutes = useTaches();
   const choix = useReglage<string>("planningVue", "jour");
   const vue: Vue = choix === "semaine" || choix === "mois" ? choix : "jour";
@@ -124,7 +127,7 @@ export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: Conte
     </>
   );
 
-  const entete = typeof document === "undefined" ? null : document.getElementById("entete-module");
+  const rondHoraires = <button type="button" className="rond-horaires" aria-label="Mes horaires" onClick={() => setSousPage(true)}><CalendarClock size={19} strokeWidth={1.8} /></button>;
 
   return (
     <>
@@ -139,7 +142,8 @@ export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: Conte
             <button key={v} type="button" role="tab" aria-selected={vue === v} onClick={() => { vibrer(4); poserReglage("planningVue", v); }}>{NOM_VUE[v]}</button>
           ))}
         </div>
-        <button type="button" className="rond-horaires" aria-label="Mes horaires" onClick={() => setSousPage(true)}><CalendarClock size={19} strokeWidth={1.8} /></button>
+        {/* Sur l'iPhone Duo plié, le rond rejoint les autres boutons dans la barre. */}
+        {barre && entete ? createPortal(rondHoraires, entete) : rondHoraires}
       </div>
       {/* V2 (AG7) : de qui on regarde les choses, avec la même goutte de verre que les vues. */}
       <div className="vues vues-qui" role="group" aria-label="Montrer les choses de" style={{ "--i": FILTRES_QUI.indexOf(filtreQui), "--n": FILTRES_QUI.length } as React.CSSProperties}>

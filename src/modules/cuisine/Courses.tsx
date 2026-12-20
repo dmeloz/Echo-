@@ -1,6 +1,7 @@
 import { Mic, Plus, ShoppingBasket, ShoppingCart, X } from "pulsoicon-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useEnteteModule } from "../../lib/duo";
 import { toast } from "sonner";
 import { initialeDe, poserReglage, useReglage } from "../../data/hooks";
 import { trembler, vibrer } from "../../lib/gestes";
@@ -33,7 +34,7 @@ export function Courses({ noms, courses, onMagasin, onTicket }: Props) {
   const [voirPris, setVoirPris] = useState(false);
   const arret = useRef<(() => void) | null>(null);
   const boite = useRef<HTMLFormElement>(null);
-  const entete = typeof document === "undefined" ? null : document.getElementById("entete-module");
+  const entete = useEnteteModule();
   useEffect(() => () => arret.current?.(), []);
 
   // V2 (CU9) : garder le doigt sur un article, puis le glisser sur un autre rayon. Echo le retient pour vous deux (les habitudes se partagent).

@@ -14,12 +14,23 @@
 }
 
 html.duo-rail .capsule { top: 0; bottom: 0; right: 0; width: var(--rail); padding: var(--rail-haut) 12px calc(var(--rail-bas) + var(--clavier)) 0; border-radius: 0;
-  border: 0; border-left: 1px solid var(--trait); box-shadow: none; justify-content: space-between; overflow-y: auto; overscroll-behavior: contain; }
+  border: 0; border-left: 1px solid var(--trait); box-shadow: none; justify-content: flex-start; overflow-y: auto; overscroll-behavior: contain; }
 html.duo-rail.rail-left .capsule { left: 0; right: auto; padding: var(--rail-haut) 0 calc(var(--rail-bas) + var(--clavier)) 12px; border-left: 0; border-right: 1px solid var(--trait); }
 /* Une barre ne se réduit pas en défilant et ne rétrécit pas sous une feuille : elle s'efface seulement. */
 html.duo-rail .halo-capsule, html.duo-rail .capsule .sep { display: none; }
 html.duo-rail.capsule-petite .capsule .bascule { max-height: 50px; opacity: 1; visibility: visible; }
 html.duo-rail.feuille-ouverte .capsule { scale: 1; }
+
+/* Les boutons du haut de la page se posent dans la barre, au-dessus de l'étoile : le résumé, la recherche, le rond du module, puis son « Ajouter »
+   au plus près du pouce. Ronds de 44 pt, le pictogramme seul ; le mot reste lu par VoiceOver. Dans une sous-page, le retour monte tout en haut. */
+.fente, .retour-barre { display: none; }
+html.duo-rail .fente { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: auto; margin-bottom: 14px; transition: opacity var(--m-etat); }
+html.duo-rail .fente button { flex: none; width: 44px; height: 44px; border: 1px solid var(--bord); }
+html.duo-rail .fente .rond-horaires { order: 1; }
+html.duo-rail .fente .pilule-entete { order: 2; padding: 0; gap: 0; justify-content: center; font-size: 0; /* exception : le mot est caché, pas rapetissé */ }
+html.duo-rail .retour-barre { display: grid; order: -1; margin-bottom: 6px; color: var(--accent-texte); }
+html.duo-rail .defile :is(.retour, .retour-agenda) { display: none; }
+html.duo-rail.menu-ouvert :is(.fente, .retour-barre) { opacity: 0; visibility: hidden; }
 
 /* Tout le reste se tient à côté de la barre. */
 html.duo-rail { --msg-d: calc(var(--rail) + 8px); }
