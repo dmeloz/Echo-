@@ -1,6 +1,6 @@
 /* iPhone Duo plié : la capsule du pouce devient une barre dans la colonne que l'iPhone garde pour l'heure, la batterie et la caméra
    (classes posées par index.html et src/lib/duo.ts). Le menu en haut, l'étoile Echo en bas sous le pouce, comme la capsule.
-   Le fond fait la largeur de la colonne d'Apple (84 pt) ; les boutons sont centrés sous la caméra (12 pt côté bord, 72 pt de contenu).
+   La barre prend la colonne d'Apple (84 pt), sans fond ni trait ; les boutons sont centrés sous la caméra (12 pt côté bord, 72 pt de contenu).
    Nombres d'iOS 27 (déc. 2026), réglés sur un vrai iPhone Duo : 164 pt sous l'heure en portrait, 90 pt libres côté caméra en paysage. */
 @media (orientation: portrait) {
   html.duo-rail { --rail: var(--strip, 84px); --rail-haut: 164px; --rail-bas: calc(10px + env(safe-area-inset-bottom, 0px)); }
@@ -13,19 +13,25 @@
   html.duo-rail.rail-left { --rail: max(56px, env(safe-area-inset-left, 0px)); --rail-haut: 90px; --rail-bas: calc(8px + env(safe-area-inset-bottom, 0px)); }
 }
 
+/* Sans fond : les boutons flottent dans la colonne, comme l'heure et la caméra. La page s'arrête avant la colonne, rien ne défile dessous. */
 html.duo-rail .capsule { top: 0; bottom: 0; right: 0; width: var(--rail); padding: var(--rail-haut) 12px calc(var(--rail-bas) + var(--clavier)) 0; border-radius: 0;
-  border: 0; border-left: 1px solid var(--trait); box-shadow: none; justify-content: flex-start; overflow-y: auto; overscroll-behavior: contain; }
-html.duo-rail.rail-left .capsule { left: 0; right: auto; padding: var(--rail-haut) 0 calc(var(--rail-bas) + var(--clavier)) 12px; border-left: 0; border-right: 1px solid var(--trait); }
+  border: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; justify-content: flex-start; overflow-y: auto; overscroll-behavior: contain; }
+html.duo-rail.rail-left .capsule { left: 0; right: auto; padding: var(--rail-haut) 0 calc(var(--rail-bas) + var(--clavier)) 12px; }
 /* Une barre ne se réduit pas en défilant et ne rétrécit pas sous une feuille : elle s'efface seulement. */
 html.duo-rail .halo-capsule, html.duo-rail .capsule .sep { display: none; }
 html.duo-rail.capsule-petite .capsule .bascule { max-height: 50px; opacity: 1; visibility: visible; }
 html.duo-rail.feuille-ouverte .capsule { scale: 1; }
 
 /* Les boutons du haut de la page se posent dans la barre, au-dessus de l'étoile : le résumé, la recherche, le rond du module, puis son « Ajouter »
-   au plus près du pouce. Ronds de 44 pt, le pictogramme seul ; le mot reste lu par VoiceOver. Dans une sous-page, le retour monte tout en haut. */
+   au plus près du pouce. Cibles rondes de 44 pt, le pictogramme seul, sans fond ; le mot reste lu par VoiceOver. Dans une sous-page, le retour monte tout en haut. */
 .fente, .retour-barre { display: none; }
 html.duo-rail .fente { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: auto; margin-bottom: 14px; transition: opacity var(--m-etat); }
-html.duo-rail .fente button { flex: none; width: 44px; height: 44px; border: 1px solid var(--bord); }
+html.duo-rail .fente button { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; box-shadow: none; color: var(--encre); transition: scale var(--ressort-duree) var(--ressort), background var(--m-etat); }
+html.duo-rail .fente .pilule-entete, html.duo-rail .fente .rond-horaires { color: var(--accent-texte); }
+/* Le toucher : sans fond, un rond gris clair vient sous le doigt, avec une légère réduction. L'étoile, le bouton principal, s'assombrit. */
+html.duo-rail .capsule button { -webkit-tap-highlight-color: transparent; }
+html.duo-rail .capsule button:not(.echo-btn):active { background: rgb(18 40 58 / .1); scale: var(--presse-fort); transition-duration: var(--m-presse); }
+html.duo-rail .capsule .echo-btn:active { filter: brightness(.88); }
 html.duo-rail .fente .rond-horaires { order: 1; }
 html.duo-rail .fente .pilule-entete { order: 2; padding: 0; gap: 0; justify-content: center; font-size: 0; /* exception : le mot est caché, pas rapetissé */ }
 html.duo-rail .retour-barre { display: grid; order: -1; margin-bottom: 6px; color: var(--accent-texte); }
