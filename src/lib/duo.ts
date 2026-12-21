@@ -1,5 +1,5 @@
 // iPhone Duo plié : la capsule devient une barre dans la colonne de l'heure et de la caméra (src/duo.css).
-// index.html pose html.duo (écran extérieur) et html.duowide (portrait, la page passe sous la colonne).
+// index.html pose html.duo-plie (écran extérieur) et html.duowide (portrait, la page passe sous la colonne).
 // Ici : html.duo-rail quand la barre s'applique, et html.rail-left quand, en paysage, la colonne est à gauche (caméra en haut).
 // Sans duowide en portrait (la page n'a pas pu passer sous la colonne), la capsule habituelle reste : rien ne serait touchable dessous.
 import { useLayoutEffect, useState, useSyncExternalStore } from "react";
@@ -33,7 +33,7 @@ export function suivreDuo() {
   function cote() {
     const paysage = innerWidth > innerHeight;
     const cs = getComputedStyle(sonde), g = parseFloat(cs.paddingLeft) || 0, d = parseFloat(cs.paddingRight) || 0;
-    const duo = racine.classList.contains("duo");
+    const duo = racine.classList.contains("duo-plie");
     racine.classList.toggle("duo-rail", duo && (paysage ? innerHeight <= 480 : racine.classList.contains("duowide")));
     racine.classList.toggle("rail-left", duo && paysage && g > d + 10);
     const c: CoteBarre = !racine.classList.contains("duo-rail") ? "" : racine.classList.contains("rail-left") ? "gauche" : "droite";
@@ -42,6 +42,8 @@ export function suivreDuo() {
   // L'iPhone met ses zones sûres à jour avec du retard après une rotation : on revérifie plusieurs fois.
   const plusTard = () => [60, 300, 700, 1300].forEach((t) => setTimeout(cote, t));
   cote(); plusTard();
+  // index.html peut poser ses classes tard (au chargement), sans qu'aucun « resize » ne suive : on les regarde changer.
+  new MutationObserver(cote).observe(racine, { attributes: true, attributeFilter: ["class"] });
   addEventListener("resize", plusTard);
   addEventListener("orientationchange", plusTard);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) plusTard(); });

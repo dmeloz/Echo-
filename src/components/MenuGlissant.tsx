@@ -383,7 +383,7 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
 }
 
 // Dans une sous-page, sur l'iPhone Duo plié : le retour monte en haut de la barre, sous le pouce.
-// Il prend le même chemin que la pastille de la page et que le geste : l'événement « echo-retour ».
+// Il touche la pastille de la page (cachée par src/duo.css) : même retour, un cran à la fois, et la page retrouve sa place (src/lib/mouvement.ts).
 function RetourBarre() {
   const barre = useBarreDuo();
   const [vers, setVers] = useState<string | null>(null);
@@ -399,7 +399,7 @@ function RetourBarre() {
   }, [barre]);
   if (!barre || vers === null) return null;
   return (
-    <button type="button" className="retour-barre" aria-label={vers ? `Retour : ${vers}` : "Retour"} onClick={() => dispatchEvent(new Event("echo-retour"))}>
+    <button type="button" className="retour-barre" aria-label={vers ? `Retour : ${vers}` : "Retour"} onClick={() => document.querySelector<HTMLElement>(".defile :is(.retour, .retour-agenda)")?.click()}>
       <ChevronLeft size={24} strokeWidth={2.2} />
     </button>
   );
