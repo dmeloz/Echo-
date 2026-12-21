@@ -1,4 +1,5 @@
 import { Camera, Check, Mic, Plus, X } from "pulsoicon-react";
+import { useBarreDuo } from "../lib/duo";
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from "react";
 import { toast } from "sonner";
 import { trembler } from "../lib/gestes";
@@ -56,6 +57,7 @@ const PHRASE_PHOTO = "Regarde cette photo.";
 // Sinon, l'app comprend seule le jour, l'heure et pour qui, comme avant.
 export function BarreAjout({ noms, proprio, ouverte, ecoute, voix, texte, saisie, onTexte, onRanger, onFinEcoute, onPlusOptions }: Props) {
   const boite = useRef<HTMLDivElement>(null);
+  const barreDuo = useBarreDuo();
   const code = useReglage<string>("codeEcho", "").trim();
   const actif = useReglage("assistantEcho", true);
   const relie = !!useReglage<unknown>("foyer", null); // relié au foyer : la session suffit, pas besoin du code
@@ -469,7 +471,7 @@ export function BarreAjout({ noms, proprio, ouverte, ecoute, voix, texte, saisie
   const aideVoix = (classe: string) => (
     <div className={`${classe}voix-aide`} role="status">
       <span className={`voix-niveau${voix.entend ? " entend" : ""}`} aria-hidden="true"><i /><i /><i /><i /></span>
-      <span className="voix-dit">{voix.bloque ? "Bloqué : parle autant que tu veux, puis touche Fini." : voix.tenu ? "Glisse l'étoile vers le haut pour parler longtemps, vers la gauche pour annuler." : "Je t'écoute : je m'arrête à la première pause."}</span>
+      <span className="voix-dit">{voix.bloque ? "Bloqué : parle autant que tu veux, puis touche Fini." : voix.tenu ? `Glisse l'étoile vers le haut pour parler longtemps, vers la ${barreDuo === "gauche" ? "droite" : "gauche"} pour annuler.` : "Je t'écoute : je m'arrête à la première pause."}</span>
       <span className="voix-temps" aria-hidden="true">{Math.floor(secondes / 60)}:{String(secondes % 60).padStart(2, "0")}</span>
     </div>
   );

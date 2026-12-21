@@ -2,7 +2,39 @@
 <html lang="fr" data-cote="droite">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" id="vp" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <script>
+      /* iPhone Duo plié (écran extérieur 466 × 678 pt) : la capsule devient une barre en haut-bas dans la colonne de l'heure et de la caméra
+         (src/duo.css). html.duo-plie = écran extérieur (pas « duo » : la classe des deux profils) ; html.duowide = portrait, la page passe sous la colonne (sinon on ne peut pas toucher dessous).
+         Recette « iPhone Duo sidebar » réglée sur iOS 27 (déc. 2026). Déplié ou sur les autres iPhone, rien ne change. */
+      (function () {
+        var DEF = "width=device-width, initial-scale=1, viewport-fit=cover", W = 0, S0 = 0, MODE = "";
+        var ios = /iP(hone|od)/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
+        function vp() { return document.getElementById("vp"); }
+        function de() { return document.documentElement; }
+        function plie() { var a = Math.min(screen.width, screen.height), b = Math.max(screen.width, screen.height); return ios && a >= 460 && a <= 472 && b >= 670 && b <= 690; }
+        function reset() { W = 0; MODE = ""; de().classList.remove("duowide"); de().classList.toggle("duo-plie", plie()); vp().setAttribute("content", DEF); }
+        function check() {
+          de().classList.toggle("duo-plie", plie() || !!W);
+          var sw = Math.min(screen.width, screen.height), iw = innerWidth, ih = innerHeight;
+          if (W) { if (ih < iw || sw !== S0) { reset(); setTimeout(check, 250); } return; }
+          var sc = (window.visualViewport && visualViewport.scale) || 1, viewW = Math.round(iw * sc), strip = 0;
+          if (ios && ih > iw && iw - viewW >= 50 && iw - viewW <= 120) { strip = iw - viewW; W = iw; MODE = "shrink"; }
+          else if (ios && ih > iw && iw >= 460 && iw <= 472 && Math.abs(sw - iw) <= 2) { strip = 84; W = iw; MODE = "shrink"; }
+          else if (ios && ih > iw && iw >= 360 && iw <= 400 && sw - iw >= 50 && sw - iw <= 120) { strip = sw - iw; W = sw; MODE = "narrow"; }
+          else if (ios && ih > iw && iw >= 380 && iw <= 384 && sw <= 480) { strip = 84; W = iw + 84; MODE = "narrow"; }
+          if (!W) return;
+          S0 = sw;
+          vp().setAttribute("content", MODE === "shrink"
+            ? "width=" + W + ", initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+            : "width=" + W + ", user-scalable=no, viewport-fit=cover");
+          de().classList.add("duo-plie", "duowide"); de().style.setProperty("--strip", strip + "px");
+        }
+        check();
+        addEventListener("load", function () { if (!W) check(); });
+        addEventListener("resize", function () { clearTimeout(window.__dwT); window.__dwT = setTimeout(check, 150); });
+      })();
+    </script>
     <!-- V2 (PL5) : sur les navigateurs qui le savent, la taille du texte du téléphone fait grandir la page (Safari passe par -apple-system-body, voir styles.css). -->
     <meta name="text-scale" content="scale" />
     <meta name="theme-color" content="#f2f6f8" />

@@ -8,8 +8,10 @@ import { suivreMouvement } from "./lib/mouvement";
 import { poserRessorts } from "./lib/ressorts";
 import { appliquerVerre } from "./lib/verre";
 import { suivreTypo } from "./lib/typo";
+import { suivreDuo } from "./lib/duo";
 import "./styles.css";
 import "./finitions.css";
+import "./duo.css";
 
 // Filet de sécurité : un enregistrement qui rate ne reste jamais muet.
 addEventListener("unhandledrejection", (e) => {
@@ -21,6 +23,7 @@ suivreClavier();
 suivreMouvement();
 poserRessorts();
 appliquerVerre();
+suivreDuo();
 // Pas dans l'Atelier (l'app y tourne dans un cadre) : il relève les textes de l'écran pour les retrouver dans le code, tels quels.
 if (window.top === window.self) suivreTypo();
 

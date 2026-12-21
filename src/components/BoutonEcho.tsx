@@ -52,7 +52,11 @@ export function BoutonEcho({ ouverte, ecoute, onToucher, onMaintenir, onGlisser,
         if (!d || d.fait || !long.current || !onGlisser) return;
         const dx = e.clientX - d.x, dy = e.clientY - d.y;
         if (dy < -48 && -dy > Math.abs(dx)) { d.fait = true; onGlisser("haut"); }
-        else if (dx < -56 && -dx > Math.abs(dy)) { d.fait = true; onGlisser("gauche"); }
+        else {
+          // Annuler : on s'éloigne du bord. Sur l'iPhone Duo en paysage, quand la barre est à gauche, l'étoile est collée au bord gauche : on glisse vers la droite.
+          const loin = document.documentElement.classList.contains("rail-left") ? dx : -dx;
+          if (loin > 56 && loin > Math.abs(dy)) { d.fait = true; onGlisser("gauche"); }
+        }
       }}
       onPointerUp={lacher} onPointerLeave={lacher} onPointerCancel={lacher}
       onContextMenu={(e) => e.preventDefault()}

@@ -1,7 +1,8 @@
 import { vibrer as vibrerPartout } from "../lib/gestes";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { Settings } from "pulsoicon-react";
+import { ChevronLeft, Settings } from "pulsoicon-react";
+import { poserFente, useBarreDuo } from "../lib/duo";
 import { RESSORTS, frottement, raideur } from "../lib/ressorts";
 import { garderLaPlace } from "../lib/ancre";
 import { GRAND_ECRAN } from "../lib/largeur";
@@ -372,8 +373,34 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
         <button className="bascule" ref={r.bascule} aria-label="Ouvrir le menu" aria-expanded="false">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path className="b1" d="M5 9h14" /><path className="b2" d="M5 15h14" /></svg>
         </button>
+        {/* iPhone Duo plié (src/duo.css) : la capsule est une barre, et les boutons du haut de la page viennent s'y poser. */}
+        <RetourBarre />
+        <div className="fente" ref={poserFente} />
         {echo && <div className="zone-echo"><span className="sep" aria-hidden="true" />{echo}</div>}
       </div>
     </>
+  );
+}
+
+// Dans une sous-page, sur l'iPhone Duo plié : le retour monte en haut de la barre, sous le pouce.
+// Il touche la pastille de la page (cachée par src/duo.css) : même retour, un cran à la fois, et la page retrouve sa place (src/lib/mouvement.ts).
+function RetourBarre() {
+  const barre = useBarreDuo();
+  const [vers, setVers] = useState<string | null>(null);
+  useEffect(() => {
+    if (!barre) return;
+    const defile = document.querySelector(".defile");
+    if (!defile) return;
+    const lire = () => setVers(defile.querySelector(".retour, .retour-agenda")?.textContent?.trim() ?? null);
+    lire();
+    const o = new MutationObserver(lire);
+    o.observe(defile, { childList: true, subtree: true });
+    return () => o.disconnect();
+  }, [barre]);
+  if (!barre || vers === null) return null;
+  return (
+    <button type="button" className="retour-barre" aria-label={vers ? `Retour : ${vers}` : "Retour"} onClick={() => document.querySelector<HTMLElement>(".defile :is(.retour, .retour-agenda)")?.click()}>
+      <ChevronLeft size={24} strokeWidth={2.2} />
+    </button>
   );
 }

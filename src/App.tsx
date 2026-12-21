@@ -5,7 +5,9 @@ import { UnMessage } from "./components/UnMessage";
 import { DUREE_MESSAGE } from "./lib/messages";
 import { BoutonEcho } from "./components/BoutonEcho";
 import { ChampRecherche, ResultatsRecherche } from "./components/Recherche";
-import { Search } from "pulsoicon-react";
+import { Plus, Search } from "pulsoicon-react";
+import { createPortal } from "react-dom";
+import { useFente } from "./lib/duo";
 import { ecouterVoix, type Ecoute } from "./lib/voix";
 import { vibrer } from "./lib/gestes";
 import { FeuilleTache } from "./components/FeuilleTache";
@@ -42,7 +44,8 @@ import { EVT_PHOTO } from "./lib/echo/discussions";
 // Un lien d'invitation (#rejoindre=…) ouvre l'accueil : le code est lu à part (src/lib/invitation.ts).
 // Une notification peut ouvrir une partie d'un module (#cuisine/semaine) : la page est le module (src/lib/ouverture.ts).
 const depuisAdresse = () => (codeDuLien(location.hash) ? "" : location.hash.slice(1).split("/")[0]) || "aujourdhui";
-const BORDS_MESSAGE = { bottom: "calc(env(safe-area-inset-bottom, 0px) + 17px)", left: "14px", right: "calc(env(safe-area-inset-right, 0px) + 84px)" };
+// --msg-d / --msg-g : posés seulement sur l'iPhone Duo plié, où la capsule devient une barre (src/duo.css).
+const BORDS_MESSAGE = { bottom: "calc(env(safe-area-inset-bottom, 0px) + 17px)", left: "var(--msg-g, 14px)", right: "var(--msg-d, calc(env(safe-area-inset-right, 0px) + 84px))" };
 const BASE = [{ id: "aujourdhui", libelle: "Aujourd'hui" }, { id: "reglages", libelle: "Réglages" }];
 
 const ASTUCE_FOIS = "echo-astuce-fois";
@@ -199,6 +202,16 @@ export default function App() {
   const dCourt = now.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
   const salut = now.getHours() < 5 ? "Bonne nuit" : now.getHours() < 18 ? "Bonjour" : "Bonsoir";
 
+  // Les boutons du haut de page. Sur l'iPhone Duo plié, ils se posent dans la barre (src/duo.css), avec un + pour la journée.
+  const fente = useFente();
+  const outils = <>
+    {vue.id === "aujourdhui" && taches && <ResumeMatin taches={liste} noms={noms} proprio={proprio} now={now} modules={actifs} />}
+    {/* La place d'un module dans l'en-tête : il y pose un petit bouton (« Au magasin » pour Cuisine). */}
+    <span id="entete-module" />
+    {fente && vue.id === "aujourdhui" && taches && <button type="button" className="pilule-entete" onClick={() => ouvrir(null, { titre: "", jour: auJour(0, now), heure: "", qui: proprio, repete: "", niveau: null })}><Plus size={17} strokeWidth={2.4} />Ajouter une tâche</button>}
+    <button type="button" className="loupe-ouvrir" aria-label="Chercher dans Echo" onClick={() => setRecherche("")}><Search size={20} strokeWidth={2} /></button>
+  </>;
+
   return (
     <>
       <MenuGlissant
@@ -216,10 +229,7 @@ export default function App() {
               <h1 className="page-titre" key={vue.id}>{vue.libelle}</h1>
             </div>
             <div className="entete-droite">
-              {vue.id === "aujourdhui" && taches && <ResumeMatin taches={liste} noms={noms} proprio={proprio} now={now} modules={actifs} />}
-              {/* La place d'un module dans l'en-tête : il y pose un petit bouton (« Au magasin » pour Cuisine). */}
-              <span id="entete-module" />
-              <button type="button" className="loupe-ouvrir" aria-label="Chercher dans Echo" onClick={() => setRecherche("")}><Search size={20} strokeWidth={2} /></button>
+              {fente ? createPortal(outils, fente) : outils}
               <a className="duo" href="#reglages" aria-label={autreLa ? `${initialeDe(noms, proprio)} ${initialeDe(noms, autre(proprio))} : ${noms[proprio]} et ${noms[autre(proprio)]}, profils du foyer` : `${initialeDe(noms, proprio)} : ${noms[proprio]}, ton profil`} onClick={(e) => { e.preventDefault(); aller("reglages"); }}>
                 <i className={proprio}>{initialeDe(noms, proprio)}</i>{autreLa && " " /* « D S » : le nom lu commence par les lettres affichées (commande vocale) */}{autreLa && <i className={autre(proprio)}>{initialeDe(noms, autre(proprio))}</i>}
               </a>
