@@ -7,9 +7,11 @@
 // Qui peut l'appeler : un membre connecté d'un foyer, ou le code secret du foyer (voir ../_shared/garde.ts). Appels comptés,
 // et un plafond de dépense par jour : pour le foyer, et pour chaque membre (PART_PERSONNE).
 import Anthropic from "npm:@anthropic-ai/sdk@1.12.0";
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import { garder } from "../_shared/garde.ts";
-import { MAX_CONVERSATION, MAX_MESSAGES, MAX_PHOTO, MAX_PHRASE, MAX_RESULTAT, MAX_SITUATION, OUTILS_ECHO, RESERVE_PLAN, coutMicro, demandeTour, photoDe, tailleConversation } from "../_shared/echo-outils.ts";
+import { coutMicro } from "../_shared/cout.ts";
+import { arret, journalCout } from "../_shared/reponse.ts";
+import { MAX_CONVERSATION, MAX_MESSAGES, MAX_PHOTO, MAX_PHRASE, MAX_RESULTAT, MAX_SITUATION, OUTILS_ECHO, RESERVE_PLAN, demandeTour, photoDe, tailleConversation } from "../_shared/echo-outils.ts";
 
 const ORIGINES = ["https://dmeloz.github.io", "http://localhost:5173", "http://localhost:4173"];
 const MAX_TEXTE = 1000;
@@ -148,8 +150,9 @@ Deno.serve(async (req) => {
       system: CONSIGNE,
       messages: [{ role: "user", content: `${situation}\n\nLa phrase :\n${texte}` }],
     });
-    if (reponse.stop_reason === "refusal") return repondre({ erreur: "refus" }, 422, origine);
-    if (reponse.stop_reason === "max_tokens") return repondre({ erreur: "lecture" }, 502, origine);
+    journalCout("echo-phrase", reponse.model, reponse.usage);
+    const fin = arret(reponse.stop_reason);
+    if (fin) return repondre({ erreur: fin }, fin === "refus" ? 422 : 502, origine);
     const brut = reponse.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
     return repondre(nettoyer(JSON.parse(brut), proprio), 200, origine);
   } catch (e) {
@@ -176,7 +179,7 @@ const budgetJour = (source: "membre" | "code") => {
 };
 // Chacun son plafond (V2, AS4) : un membre utilise au plus cette part du budget des membres, l'autre garde toujours le reste.
 const PART_PERSONNE = 0.6;
-// Le coût d'un tour : coutMicro (../_shared/echo-outils.ts), au prix du modèle qui a vraiment répondu.
+// Le coût d'un tour : coutMicro (../_shared/cout.ts), au prix du modèle qui a vraiment répondu.
 
 
 function base() {
@@ -238,6 +241,7 @@ async function tourAgent(d: DemandeAgent, source: "membre" | "code", qui: string
   const demande = demandeTour(situation, messages, outils, { sansPlan: reste < RESERVE_PLAN });
   const noterCout = async (modele: string | undefined, usage: Parameters<typeof coutMicro>[1]) => {
     const micro = coutMicro(modele ?? demande.model, usage);
+    journalCout("echo-agent", modele ?? demande.model, usage);
     const [{ error: errNote }, sienne] = await Promise.all([
       db.rpc("noter_depense_echo", { p_source: source, p_micro: micro }),
       membre ? db.rpc("noter_depense_echo_de", { p_qui: qui, p_micro: micro }) : Promise.resolve({ error: null }),
@@ -270,8 +274,8 @@ async function tourAgent(d: DemandeAgent, source: "membre" | "code", qui: string
             const r = await flux.finalMessage();
             compte = true;
             await noterCout(r.model, r.usage);
-            if (r.stop_reason === "refusal") ligne({ erreur: "refus" });
-            else if (r.stop_reason === "max_tokens") ligne({ erreur: "lecture" });
+            const fin = arret(r.stop_reason);
+            if (fin) ligne({ erreur: fin });
             else ligne({ fin: { content: r.content, stop_reason: r.stop_reason } });
           }
         } catch (e) {
@@ -288,8 +292,8 @@ async function tourAgent(d: DemandeAgent, source: "membre" | "code", qui: string
   try {
     const r = await client.beta.messages.create({ ...demande, messages: messages as Anthropic.Beta.BetaMessageParam[] });
     await noterCout(r.model, r.usage);
-    if (r.stop_reason === "refusal") return repondre({ erreur: "refus" }, 422, origine);
-    if (r.stop_reason === "max_tokens") return repondre({ erreur: "lecture" }, 502, origine);
+    const fin = arret(r.stop_reason);
+    if (fin) return repondre({ erreur: fin }, fin === "refus" ? 422 : 502, origine);
     return repondre({ content: r.content, stop_reason: r.stop_reason }, 200, origine);
   } catch (e) {
     const erreur = erreurDe(e);

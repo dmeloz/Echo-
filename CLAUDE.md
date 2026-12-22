@@ -1,6 +1,6 @@
 # Echo : ce qui ne se vérifie pas tout seul
 
-Les contrôles font foi : `npm run lint`, `npm test`, `npm run verifier`, `npm run build`, puis `npm run accessibilite`. Ce qu'ils tiennent n'est pas redit ici ; le contrat des modules est dans `src/modules/contrat.ts`.
+Les contrôles font foi : `npm run lint`, `npm test`, `npm run verifier`, `npm run paquets`, `npm run verrous`, `npm run build`, puis `npm run accessibilite`. Ce qu'ils tiennent n'est pas redit ici ; le contrat des modules est dans `src/modules/contrat.ts`.
 
 ## Modules et données
 - Pas de faux boutons : ce qui n'est pas construit est absent de l'écran, ou marqué « Pas encore construit ».
@@ -10,6 +10,7 @@ Les contrôles font foi : `npm run lint`, `npm test`, `npm run verifier`, `npm r
 - Budget : chaque montant est daté (une valeur « à partir de tel mois ») et aucun total n'est gardé ; un geste écrit dans les lignes, tout se recalcule. Les postes se lisent par `lirePostes()`.
 - Un nouvel outil d'Echo : `OUTILS_ECHO` (supabase/functions/_shared/echo-outils.ts), son exécutant dans `outils` du module, une phrase dans `essais/echo.essais.ts`, puis `npm run essais`.
 - Echo ne paie rien, ne change ni salaire ni charge ; il demande toujours ce qui coûte de l'argent ou efface.
+- Une nouvelle table naît fermée : la migration écrit ses `grant` et ses règles d'accès, puis `supabase/essais/verrous.sql` essaie d'y entrer depuis un autre foyer.
 - Mise en ligne côté serveur : la migration, puis la fonction Supabase (redéployée depuis `base-app-aujourdhui`), puis l'app. Les secrets restent dans Supabase, jamais dans l'app ni le dépôt.
 
 ## Interface (thème Givre lagon)

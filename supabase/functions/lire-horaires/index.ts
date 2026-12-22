@@ -3,10 +3,11 @@
 // Qui peut l'appeler : un membre connecté d'un foyer, ou le code secret du foyer (voir ../_shared/garde.ts). Appels comptés.
 import Anthropic from "npm:@anthropic-ai/sdk@1.12.0";
 import { garder } from "../_shared/garde.ts";
+import { arret, journalCout } from "../_shared/reponse.ts";
+import { CODES, nettoyer } from "./nettoyer.ts";
 
 const ORIGINES = ["https://dmeloz.github.io", "http://localhost:5173", "http://localhost:4173"];
 const MAX_IMAGE = 7_000_000; // caractères base64 (~5 Mo)
-const CODES = ["C1", "C2", "C3", "C4", "C5", "C6", "R", "VAC", "CHR", "AUTRE", "VIDE"] as const;
 const TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
 
 const SCHEMA = {
@@ -94,11 +95,11 @@ Deno.serve(async (req) => {
         ],
       }],
     });
-    if (reponse.stop_reason === "refusal") return repondre({ erreur: "refus" }, 422, origine);
-    if (reponse.stop_reason === "max_tokens") return repondre({ erreur: "lecture" }, 502, origine);
+    journalCout("lire-horaires", reponse.model, reponse.usage);
+    const fin = arret(reponse.stop_reason);
+    if (fin) return repondre({ erreur: fin }, fin === "refus" ? 422 : 502, origine);
     const texte = reponse.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
-    const lu = JSON.parse(texte);
-    return repondre({ ...lu, nbJours }, 200, origine);
+    return repondre(nettoyer(JSON.parse(texte), nbJours), 200, origine);
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError) return repondre({ erreur: "cle" }, 503, origine);
     if (e instanceof Anthropic.RateLimitError) return repondre({ erreur: "occupe" }, 429, origine);

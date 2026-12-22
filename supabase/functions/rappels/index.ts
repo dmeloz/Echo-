@@ -4,7 +4,7 @@
 // une notification test, demandée par un membre connecté pour son propre téléphone (une par minute au plus).
 // Les secrets (echo_cron et les clés d'envoi) sont fabriqués et gardés par le serveur, dans le coffre de la base :
 // jamais dans l'app ni dans le dépôt.
-import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.119.2";
 import webpush from "npm:web-push@3.6.7";
 import { aEnvoyer, AVANT_CONTRAT, JOURS_PERIME, messagePush, repasDu, SITE, type Abonne, type HorairesLus, type PapierLu, type RepasLu, type StockLu, type TacheLue } from "./quoi.ts";
 

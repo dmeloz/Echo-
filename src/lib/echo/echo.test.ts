@@ -7,7 +7,8 @@ vi.stubGlobal("navigator", {});
 import { db } from "../../data/db";
 import { plusJours } from "../dates";
 import type { Tache } from "../types";
-import { MAX_SITUATION, MAX_SOUVENIR, MAX_TOURS, MODELE_ECHO, MODELE_PLAN, OUTILS_ECHO, coutMicro, demandeTour, estPlan, outilsPourClaude, sansRienAVerifier } from "../../../supabase/functions/_shared/echo-outils";
+import { coutMicro } from "../../../supabase/functions/_shared/cout";
+import { MAX_SITUATION, MAX_SOUVENIR, MAX_TOURS, MODELE_ECHO, MODELE_PLAN, OUTILS_ECHO, demandeTour, estPlan, outilsPourClaude, sansRienAVerifier } from "../../../supabase/functions/_shared/echo-outils";
 import { etapeDe, executer, lancerEcho, retoucher, retouches, type Appeler, type Bloc, type Message, type Tour } from "./boucle";
 import { OUTILS_BASE, type ContexteEcho } from "./outils";
 import { nettoyerJournal } from "./journal";
@@ -90,7 +91,7 @@ describe("le choix du modèle", () => {
   it("le coût suit le vrai modèle, même avec un nom daté", () => {
     const u = { input_tokens: 1000, output_tokens: 1000, cache_read_input_tokens: 10000 };
     expect(coutMicro("claude-haiku-5-5-20261101", u)).toBe(Math.ceil(1000 * 0.1 + 1000 * 0.1 + 1000 * 0.5));
-    expect(coutMicro("claude-sonnet-5-5", u)).toBe(Math.ceil((1000 + 1000) * 2 + 1000 * 10));
+    expect(coutMicro("claude-sonnet-5-5", u)).toBe(Math.ceil(1000 * 2 + 10000 * 0.1 + 1000 * 10));
     expect(coutMicro("autre-modele", u)).toBeGreaterThan(coutMicro("claude-sonnet-5-5", u));
   });
 });
