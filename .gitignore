@@ -29,3 +29,6 @@ essais/accessibilite
 
 # Captures du contrôle de l iPhone Duo plié (npm run duo)
 essais/duo
+
+# Écrans avant / après (npm run captures)
+ecrans

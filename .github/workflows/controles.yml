@@ -39,3 +39,33 @@ jobs:
           node-version: 22
       - run: npm run paquets
       - run: npm run verrous
+
+  # Les écrans clés dans WebKit (le moteur de Safari), comparés à la branche visée : un tableau dans le résumé, les images à télécharger.
+  ecrans:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: avant
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci && npx vite build
+      - run: npm ci && npx vite build
+        working-directory: avant
+      - run: npx playwright install --with-deps webkit
+      # La version en ligne peut planter dans WebKit : la proposition qui la répare ne doit pas être bloquée pour autant.
+      - run: npm run captures -- prendre avant ecrans/avant
+        continue-on-error: true
+      - run: npm run captures -- prendre . ecrans/apres
+      - run: npm run captures -- comparer ecrans/avant ecrans/apres ecrans/differences
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ecrans
+          path: ecrans
+          retention-days: 14

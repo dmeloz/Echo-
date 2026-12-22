@@ -2,6 +2,8 @@
 
 Les contrôles font foi : `npm run lint`, `npm test`, `npm run verifier`, `npm run paquets`, `npm run verrous`, `npm run build`, puis `npm run accessibilite` et `npm run duo`. Ce qu'ils tiennent n'est pas redit ici ; le contrat des modules est dans `src/modules/contrat.ts`.
 
+Une nouvelle fonction commence par sa fiche en français simple (« Ce que ça doit faire », `.github/pull_request_template.md`), puis les tests, puis le code. Sur chaque proposition, le travail « ecrans » montre les écrans changés dans WebKit : les regarder avant de demander la mise en ligne.
+
 ## Modules et données
 - Pas de faux boutons : ce qui n'est pas construit est absent de l'écran, ou marqué « Pas encore construit ».
 - Synchro : `fusion: true` (src/sync/genres.ts) seulement si chaque champ a un sens seul (un article, une corvée, un papier de la Maison, montant compris), jamais si les champs vont ensemble (un repas et ses ingrédients, un poste ou une dépense du Budget).

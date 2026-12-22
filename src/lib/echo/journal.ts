@@ -25,5 +25,16 @@ export function nettoyerJournal(x: unknown): LigneJournal | null {
   return { id, quand, par: txt(o.par, 40), demande: txt(o.demande, 1000), action, outil: txt(o.outil, 40), ...(annule ? { annule } : {}), ...(o.seul === true ? { seul: true as const } : {}), ...(o.source === "photo" || o.source === "voix" ? { source: o.source } : {}) };
 }
 
+// Ce qu'Echo a fait depuis hier matin, pour le résumé du matin : les plus récentes d'abord, sans ce qui a été annulé.
+// Chacun des deux le lit chez soi, à l'ouverture du résumé : rien n'est envoyé (Dany ne veut pas de notification pour ça).
+export function faitDepuisHier(lignes: LigneJournal[], now = new Date(), max = 3): { lignes: string[]; reste: number } {
+  const hier = new Date(now); hier.setDate(hier.getDate() - 1); hier.setHours(0, 0, 0, 0);
+  const faites = lignes.filter((l) => !l.annule && l.quand >= hier.getTime() && l.quand <= now.getTime()).sort((a, b) => b.quand - a.quand);
+  return {
+    lignes: faites.slice(0, max).map((l) => l.action + (l.par ? ` (demandé par ${l.par})` : "")),
+    reste: Math.max(0, faites.length - max),
+  };
+}
+
 // Le journal garde 90 jours : au démarrage, les lignes plus vieilles s'en vont (et partent aussi du foyer).
 export const DUREE_JOURNAL = 90 * 86400_000;
