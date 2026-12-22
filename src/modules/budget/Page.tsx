@@ -2,6 +2,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { ChevronLeft, ChevronRight, FileUp, Plus, QrCode, Users } from "pulsoicon-react";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { DansLaBarre } from "../../components/DansLaBarre";
 import { useEnteteModule } from "../../lib/duo";
 import { db } from "../../data/db";
 import { lirePostes } from "./calendrier";
@@ -815,9 +816,11 @@ export function PageBudget({ noms, proprio, now }: ContexteModule) {
           <span className="vues-goutte" aria-hidden="true" />
           {PARTIES.map((p) => <button key={p} type="button" role="tab" aria-selected={partie === p} onClick={() => { vibrer(4); poserReglage("budgetPartie", p); }}>{NOM_PARTIE[p]}</button>)}
         </div>
+        <DansLaBarre>
         <button type="button" className="rond-horaires budget-nous" aria-label={aRendre ? `Entre nous : ${chf(aRendre)} francs à rendre` : "Entre nous"} onClick={() => setEntreNous(true)}>
           <Users size={19} strokeWidth={1.8} />{aRendre > 0 && <i key={aRendre} aria-hidden="true" />}
         </button>
+        </DansLaBarre>
       </div>
       {/* key : la partie se redessine au changement de mois (le lot « Mouvement » la fait alors glisser du bon côté).
           Un Fragment, pour que ses blocs restent des enfants directs de la page (l'arrivée en cascade). Les feuilles restent en dehors. */}

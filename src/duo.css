@@ -52,3 +52,12 @@ html.duo-rail.rail-left .barre-bas { left: calc(var(--rail) + 10px); right: max(
 html.duo-rail.rail-left .astuce { display: none; }
 html.duo-rail.rail-left .menu { padding-right: max(28px, calc(env(safe-area-inset-right, 0px) + 20px)); }
 html.duo-rail.rail-left .feuille, html.duo-rail.rail-left .bandeau-maj, html.duo-rail.rail-left .resume, html.duo-rail.rail-left .gouts { left: calc(var(--rail) + 8px); right: max(8px, env(safe-area-inset-right, 0px)); }
+
+/* Paysage plié : il ne reste que 466 pt de haut. Aujourd'hui passe en deux colonnes : à gauche la phrase du jour, « En premier », l'ajout et le reste ;
+   à droite « Ensuite », qui se voit sans défiler. Une grille : la dernière rangée (1fr) prend ce que la liste a de plus long, sans étirer la gauche. */
+@media (orientation: landscape) {
+  html.duo-rail main.cadre:has(> .cadre > .journee), html.duo-rail main.cadre > .cadre:has(> .journee) { max-width: none; }
+  html.duo-rail main.cadre > .cadre:has(> .journee) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(24, auto) 1fr; gap: 0 12px; align-items: start; }
+  html.duo-rail main.cadre > .cadre:has(> .journee) > * { grid-column: 1; margin-bottom: 12px; }
+  html.duo-rail main.cadre > .cadre:has(> .journee) > .journee { grid-column: 2; grid-row: 1 / -1; }
+}

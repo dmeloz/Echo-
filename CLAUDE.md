@@ -1,6 +1,6 @@
 # Echo : ce qui ne se vérifie pas tout seul
 
-Les contrôles font foi : `npm run lint`, `npm test`, `npm run verifier`, `npm run paquets`, `npm run verrous`, `npm run build`, puis `npm run accessibilite`. Ce qu'ils tiennent n'est pas redit ici ; le contrat des modules est dans `src/modules/contrat.ts`.
+Les contrôles font foi : `npm run lint`, `npm test`, `npm run verifier`, `npm run paquets`, `npm run verrous`, `npm run build`, puis `npm run accessibilite` et `npm run duo`. Ce qu'ils tiennent n'est pas redit ici ; le contrat des modules est dans `src/modules/contrat.ts`.
 
 ## Modules et données
 - Pas de faux boutons : ce qui n'est pas construit est absent de l'écran, ou marqué « Pas encore construit ».
@@ -21,6 +21,7 @@ Les contrôles font foi : `npm run lint`, `npm test`, `npm run verifier`, `npm r
 - Mouvement : seulement `transform`, `translate`, `scale`, `opacity` ; ce qui s'en va part plus vite (`--m-sortie`) ; suivre « Réduire les animations » ; `will-change` seulement pendant un geste ; pas d'animation sans fin sur un écran au repos ; le verre (flou) seulement sur ce qui flotte. Ne jamais compter sur la vibration pour dire quelque chose.
 - Sous-page : pastille `.retour`, fermeture sur l'événement `echo-retour`, flèches avec `data-va="avant"` / `"apres"`, une `key` sur ce qui change de jour ou de mois ; ne pas remettre la page en haut au retour.
 - États : une page vide a un pictogramme, un titre et une phrase pour commencer (jamais « Aucun élément ») ; un chargement montre un squelette ; une erreur dit le geste qui débloque.
+- iPhone Duo plié : la capsule devient une barre dans la colonne de l'heure (`src/duo.css`, `src/lib/duo.ts`) ; un bouton du haut de page va dans `.entete-droite` ou `#entete-module`, le rond d'un module dans `<DansLaBarre>`, et ils la rejoignent seuls. Les nombres viennent du vrai téléphone : ne pas les changer sans essai réel.
 - Langue : tutoiement, phrases courtes, dates en clair (« demain », « jeudi »), un bouton dit ce qu'il fait, les mêmes noms partout, « Tu as fait… » sur son propre téléphone.
 
 ## Guides web (Modern Web Guidance)

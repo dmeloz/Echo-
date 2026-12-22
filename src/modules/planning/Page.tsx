@@ -4,7 +4,8 @@ import { PhotoPourEcho } from "../../components/PhotoPourEcho";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { createPortal } from "react-dom";
-import { useEnteteModule, useBarreDuo } from "../../lib/duo";
+import { useEnteteModule } from "../../lib/duo";
+import { DansLaBarre } from "../../components/DansLaBarre";
 import { auJour, heureFr, libelleJour, minutes } from "../../lib/dates";
 import { autre, type Personne, type Tache } from "../../lib/types";
 import { ajouter, changerHeure, changerHoraire, deplacer, deplacerTout } from "../../data/actions";
@@ -42,7 +43,6 @@ type Apercu = Pick<Tache, "titre" | "jour" | "heure" | "qui" | "evt">;
 // Il lit les mêmes tâches que l'accueil (celles qui ont un jour, et une heure si on veut).
 export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: ContexteModule) {
   const entete = useEnteteModule();
-  const barre = useBarreDuo();
   const toutes = useTaches();
   const choix = useReglage<string>("planningVue", "jour");
   const vue: Vue = choix === "semaine" || choix === "mois" ? choix : "jour";
@@ -143,7 +143,7 @@ export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: Conte
           ))}
         </div>
         {/* Sur l'iPhone Duo plié, le rond rejoint les autres boutons dans la barre. */}
-        {barre && entete ? createPortal(rondHoraires, entete) : rondHoraires}
+        <DansLaBarre>{rondHoraires}</DansLaBarre>
       </div>
       {/* V2 (AG7) : de qui on regarde les choses, avec la même goutte de verre que les vues. */}
       <div className="vues vues-qui" role="group" aria-label="Montrer les choses de" style={{ "--i": FILTRES_QUI.indexOf(filtreQui), "--n": FILTRES_QUI.length } as React.CSSProperties}>
