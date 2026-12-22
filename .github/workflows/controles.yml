@@ -28,6 +28,7 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run accessibilite
+      - run: npm run duo
 
   surete:
     runs-on: ubuntu-latest

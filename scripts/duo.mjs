@@ -77,6 +77,8 @@ try {
     };
     const voir = async (ecran) => { await page.waitForTimeout(500); await page.screenshot({ path: `${DOSSIER}/${cas.nom}-${ecran}.png` }); if (duo) await sousLaColonne(ecran); };
 
+    // Un clic qui n'aboutit pas (barre absente, bouton caché) devient une faute de ce cas : les fautes déjà notées restent lisibles.
+    try {
     // Premier lancement : le prénom, puis on laisse de côté la connexion et le guide.
     await page.goto(adresse, { waitUntil: "networkidle" });
     await page.getByPlaceholder("Ton prénom").fill("Dany");
@@ -99,7 +101,6 @@ try {
       if (!etat.entete) dire("les boutons du haut de page ont quitté l'en-tête");
       await voir("aujourdhui");
       console.log(`✓ ${cas.nom} : capsule ordinaire`);
-      await contexte.close();
       continue;
     }
 
@@ -176,7 +177,14 @@ try {
     }
 
     console.log(`${fautes.some((f) => f.startsWith(cas.nom)) ? "✗" : "✓"} ${cas.nom} : ${etat.barre.length} boutons dans la barre`);
-    await contexte.close();
+    } catch (e) {
+      dire(`le contrôle s'est arrêté : ${String(e?.message ?? e).split("\n")[0]}`);
+      console.log(`✗ ${cas.nom}`);
+    } finally {
+      // Plus de réécriture en cours quand le contexte se ferme : une requête encore en route ne fait pas échouer le contrôle.
+      await page.unrouteAll({ behavior: "ignoreErrors" }).catch(() => {});
+      await contexte.close();
+    }
   }
 } finally {
   await navigateur.close();
