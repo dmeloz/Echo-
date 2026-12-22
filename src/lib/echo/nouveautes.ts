@@ -4,6 +4,14 @@ export interface Nouveaute { jour: string; titre: string; points: string[] }
 
 export const NOUVEAUTES: Nouveaute[] = [
   {
+    jour: "2026-12-23", titre: "Un document devient des rendez-vous",
+    points: [
+      "Agenda, « Ajouter depuis un document » : une photo, un PDF ou le texte d'un mail. Echo relève les dates, tu vérifies la liste, et rien n'est ajouté avant ton toucher.",
+      "Il te montre ce qui est à vérifier, déjà passé ou déjà dans l'Agenda. « Annuler » retire tout d'un coup.",
+      "Mes horaires : la fiche peut aussi venir d'un PDF ou d'une photo déjà prise.",
+    ],
+  },
+  {
     jour: "2026-12-22", titre: "Plus lisible, et un Echo plus sobre",
     points: [
       "Le résumé du matin dit ce qu'Echo a fait depuis hier, pour vous deux. Rien ne sonne : ça se lit quand tu l'ouvres.",

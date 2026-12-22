@@ -1156,6 +1156,20 @@ button.jour-repas:active { background: rgb(255 255 255 / .55); }
 .lieu-ticket.aucun { background: transparent; color: var(--discret); border-style: dashed; }
 .lieu-ticket:disabled { opacity: .4; }
 .ticket-pied { position: sticky; bottom: calc(env(safe-area-inset-bottom) + 12px); display: flex; padding-right: 76px; }
+/* .defile garde 150 px libres en bas pour la capsule : sans ce retrait, le bouton flotterait au milieu de la liste. */
+.reglage-page > .ticket-pied { bottom: -134px; }
+/* L'import d'un document dans l'Agenda : les mêmes lignes que le ticket, qui s'ouvrent pour être corrigées. */
+.doc-texte { display: flex; flex-direction: column; align-items: flex-start; gap: var(--e4); padding: 14px; }
+.doc-texte .champ { width: 100%; }
+.liste-ticket .doc-ligne { flex-wrap: wrap; }
+.doc-nom { border: 0; background: none; padding: 4px 0; min-height: 44px; font: inherit; color: inherit; text-align: left; justify-content: center; }
+.ticket-nom .doc-doute { color: var(--urgent); font-weight: 600; }
+.doc-qui { flex: none; min-height: 44px; }
+.doc-qui:disabled { opacity: .4; }
+.doc-champs { flex-basis: 100%; display: flex; flex-direction: column; gap: var(--e3); padding-bottom: 6px; scroll-margin-bottom: 8px; }
+.doc-champs p { margin: 0; font-size: calc(14 * var(--px)); color: var(--discret); overflow-wrap: anywhere; }
+.doc-champs .echo-retouches .puce { min-height: 44px; }
+.doc-champs .puce input { min-height: 28px; }
 /* Le mode Cuisiner (V2, CU6 et CU7) : l'étape en cours en gros, les autres atténuées ; les minuteurs restent en haut. */
 .minuteurs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--e3); position: sticky; top: calc(env(safe-area-inset-top) + 8px); z-index: 3; }
 .minuteurs li { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; border-radius: var(--r3); background: #fff; box-shadow: 0 6px 18px var(--ombre); }

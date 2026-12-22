@@ -1,6 +1,5 @@
 import { Pastilles } from "../../components/Pastille";
 import { Sparkles } from "pulsoicon-react";
-import { PhotoPourEcho } from "../../components/PhotoPourEcho";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { createPortal } from "react-dom";
@@ -19,6 +18,7 @@ import { CODES, heuresDe, phraseDe, type Code, type Horaire } from "../../lib/ho
 import { aHorairesFixes } from "../../lib/fixes";
 import { joursIcloud, sansDoublons } from "../../lib/doublons";
 import { VueMois } from "./Mois";
+import { BoutonDocument, PageDocument } from "./Document";
 import { PageHoraires } from "../horaires/PageHoraires";
 import { ChoixCode } from "../horaires/Feuille";
 import { CalendarClock, Check, ChevronLeft, Plus } from "pulsoicon-react";
@@ -46,7 +46,7 @@ export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: Conte
   const toutes = useTaches();
   const choix = useReglage<string>("planningVue", "jour");
   const vue: Vue = choix === "semaine" || choix === "mois" ? choix : "jour";
-  const [sousPage, setSousPage] = useState(false); // « Mes horaires » : une sous-page de l'Agenda
+  const [sousPage, setSousPage] = useState<"" | "horaires" | "document">(""); // « Mes horaires » et « Ajouter depuis un document » : des sous-pages de l'Agenda
   const [jour, setJour] = useState(() => auJour(0, now));
   const [refusees, setRefusees] = useState<string[]>([]);
   const jours = joursAVenir(now);
@@ -116,18 +116,20 @@ export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: Conte
   const pasInterne = useRef<(() => boolean) | null>(null);
   useEffect(() => {
     if (!sousPage) return;
-    const retour = (e: Event) => { if ((e as CustomEvent).detail === "debut" || !pasInterne.current?.()) setSousPage(false); };
+    const retour = (e: Event) => { if ((e as CustomEvent).detail === "debut" || !pasInterne.current?.()) setSousPage(""); };
     addEventListener("echo-retour", retour);
     return () => removeEventListener("echo-retour", retour);
   }, [sousPage]);
   if (sousPage) return (
     <>
-      <button type="button" className="retour-agenda" onClick={() => { if (!pasInterne.current?.()) setSousPage(false); }}><ChevronLeft size={18} strokeWidth={2} animated={false} /> Agenda</button>
-      <PageHoraires noms={noms} proprio={proprio} now={now} aller={() => {}} ouvrir={ouvrir} retour={pasInterne} />
+      <button type="button" className="retour-agenda" onClick={() => { if (!pasInterne.current?.()) setSousPage(""); }}><ChevronLeft size={18} strokeWidth={2} animated={false} /> Agenda</button>
+      {sousPage === "horaires"
+        ? <PageHoraires noms={noms} proprio={proprio} now={now} aller={() => {}} ouvrir={ouvrir} retour={pasInterne} />
+        : <PageDocument noms={noms} proprio={proprio} now={now} retour={pasInterne} onHoraires={() => setSousPage("horaires")} onFini={(j) => { setSousPage(""); if (j) setJour(j); }} />}
     </>
   );
 
-  const rondHoraires = <button type="button" className="rond-horaires" aria-label="Mes horaires" onClick={() => setSousPage(true)}><CalendarClock size={19} strokeWidth={1.8} /></button>;
+  const rondHoraires = <button type="button" className="rond-horaires" aria-label="Mes horaires" onClick={() => setSousPage("horaires")}><CalendarClock size={19} strokeWidth={1.8} /></button>;
 
   return (
     <>
@@ -188,6 +190,7 @@ export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: Conte
         ? <VueJour key={jourVu} taches={visibles} jour={jourVu} today={today} now={now} noms={noms} ouvrir={ouvrir} travail={travail.get(jourVu)} travailIcloud={dIcloud.has(jourVu)} travailAutre={travailAutre.get(jourVu)} nomAutre={nomAutre} proprio={proprio} aller={aller} creer={creer}
             apercu={apercu} onApercuHeure={(h) => lu && setAjuste((a) => ({ ...a, heure: [lu.heure, h] }))} />
         : <VueSemaine taches={visibles} jours={jours} today={today} now={now} noms={noms} proprio={proprio} lautre={lautre} travail={travail} travailAutre={travailAutre} nomAutre={nomAutre} onJour={choisirJour} porte={porte} apercu={apercu} horaires={horaires} />}
+      <BoutonDocument onOuvrir={() => setSousPage("document")} />
       </>}
     </>
   );
@@ -349,7 +352,6 @@ function VueJour({ taches, jour, today, now, noms, ouvrir, travail, travailIclou
       )}
       {faites.length > 0 && <details className="faites"><summary>{faites.length} fait{faites.length > 1 ? "s" : ""}</summary><ul className="sans-heure">{faites.map(ligne)}</ul></details>}
       {/* Une lettre, un flyer, une carte de rendez-vous : Echo liste les dates qu'il y lit, et on choisit (V2, AS1). */}
-      {jour >= today && <PhotoPourEcho>Ajouter depuis une photo (lettre, flyer, carte de rendez-vous)</PhotoPourEcho>}
       {/* L'astuce du geste : montrée tant qu'on ne l'a pas fermée, puis plus jamais. */}
       {!aideVue && avecHeure.length > 0 && (
         <p className="aide-champ aide-fermable">Garde le doigt sur une chose à heure puis glisse vers le haut ou le bas pour changer son heure. <button type="button" className="bouton-texte" onClick={() => poserReglage("agendaAideVue", true)}>Compris</button></p>

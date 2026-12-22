@@ -1,10 +1,10 @@
-import { Camera, ChevronLeft, ChevronRight, KeyRound } from "pulsoicon-react";
+import { Camera, ChevronLeft, ChevronRight, FileUp, KeyRound } from "pulsoicon-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { auJour } from "../../lib/dates";
 import { vibrer } from "../../lib/gestes";
 import { bilanMois, classeCode, CODES, ENTETES, nomMois, CODES_COURANTS, CODES_RARES, decalageLundi, heuresDe, joursDuMois, lireSuite, moisDe, moisVoisin, type Code } from "../../lib/horaires";
-import { ErreurLecture, lireFiche, preparerPhoto, propositions } from "../../lib/lecture";
+import { ErreurLecture, lireFiche, preparerDocument, propositions } from "../../lib/lecture";
 import type { Personne } from "../../lib/types";
 import { poserHoraire, remplirHoraires } from "../../data/actions";
 import { poserReglage, useHoraires, useReglage } from "../../data/hooks";
@@ -27,6 +27,7 @@ export function VueHoraires({ proprio, now, moisDepart, onFini }: { proprio: Per
   const codeEcho = useReglage<string>("codeEcho", "");
   const relie = !!useReglage<unknown>("foyer", null); // relié au foyer : la session suffit, pas besoin du code
   const photo = useRef<HTMLInputElement>(null);
+  const fichierChoisi = useRef<HTMLInputElement>(null); // une photo déjà prise, ou le PDF reçu par mail
   const tous = useHoraires();
   const miens = tous.filter((h) => h.qui === proprio);
   const parJour = new Map(miens.map((h) => [h.jour, h.code]));
@@ -80,26 +81,26 @@ export function VueHoraires({ proprio, now, moisDepart, onFini }: { proprio: Per
     });
   };
 
-  const prendrePhoto = () => {
+  const ouvrirChamp = (champ: { current: HTMLInputElement | null }) => {
     if (!nomFiche.trim() || (!codeEcho.trim() && !relie)) { setReglagesPhoto(true); return; }
-    photo.current?.click();
+    champ.current?.click();
   };
   const lirePhoto = async (fichier: File | undefined) => {
     if (!fichier) return;
     setLit(true);
     try {
-      const { data, type } = await preparerPhoto(fichier);
+      const { data, type } = await preparerDocument(fichier);
       const l = await lireFiche({ data, type, nom: nomFiche.trim(), mois, code: codeEcho.trim() });
-      if (!l.ligne_trouvee) { toast(`Je n'ai pas trouvé « ${nomFiche} » sur la photo. Vérifie ton nom, ou reprends la photo avec toute la fiche.`, { duration: 7000 }); return; }
+      if (!l.ligne_trouvee) { toast(`Je n'ai pas trouvé « ${nomFiche} » sur la fiche. Vérifie ton nom, ou reprends-la en entier.`, { duration: 7000 }); return; }
       const p = propositions(l, mois);
-      if (!p.length) { toast("Je n'ai lu aucun jour sur cette photo. Reprends-la bien à plat.", { duration: 6000 }); return; }
+      if (!p.length) { toast("Je n'ai lu aucun jour sur cette fiche. Vérifie le mois, ou reprends-la bien à plat.", { duration: 6000 }); return; }
       vibrer(12);
       setApercu({ jours: new Map(p.map((x) => [x.jour, { code: x.code, sur: x.sur }])), remarque: l.remarque, concorde: l.mois_concorde });
     } catch (e) {
-      toast(e instanceof ErreurLecture ? e.message : "La photo n'a pas pu être préparée. Réessaie.", { duration: 7000 });
+      toast(e instanceof ErreurLecture ? e.message : "La fiche n'a pas pu être préparée. Réessaie.", { duration: 7000 });
     } finally {
       setLit(false);
-      if (photo.current) photo.current.value = "";
+      for (const c of [photo.current, fichierChoisi.current]) if (c) c.value = "";
     }
   };
   const valider = () => {
@@ -123,7 +124,7 @@ export function VueHoraires({ proprio, now, moisDepart, onFini }: { proprio: Per
 
       {apercu ? (
         <div className="apercu-photo" role="status">
-          <b>Lu sur ta photo : {apercu.jours.size} jour{apercu.jours.size > 1 ? "s" : ""}</b>
+          <b>Lu sur ta fiche : {apercu.jours.size} jour{apercu.jours.size > 1 ? "s" : ""}</b>
           <span>
             {aVerifier.length ? `À vérifier (cases en pointillés) : le ${aVerifier.join(", ")}. ` : "Tout était net. "}
             Touche un jour pour le corriger, puis enregistre.
@@ -137,12 +138,16 @@ export function VueHoraires({ proprio, now, moisDepart, onFini }: { proprio: Per
         </div>
       ) : (
         <>
-          <button type="button" className={`bouton-photo${lit ? " lit" : ""}`} onClick={prendrePhoto} disabled={lit}>
+          <button type="button" className={`bouton-photo${lit ? " lit" : ""}`} onClick={() => ouvrirChamp(photo)} disabled={lit}>
             <Camera size={22} strokeWidth={1.9} play={lit} />
             <span><b>{lit ? "Echo lit ta fiche…" : "Prendre la fiche en photo"}</b>
               <small>{lit ? "Ça prend environ une demi-minute." : `Echo trouve ta ligne et remplit ${nomMois(mois).split(" ")[0].toLowerCase()}.`}</small></span>
           </button>
           <input ref={photo} type="file" accept="image/*" capture="environment" hidden onChange={(e) => lirePhoto(e.target.files?.[0])} />
+          <button type="button" className="bouton-texte gauche photo-module" disabled={lit} onClick={() => ouvrirChamp(fichierChoisi)}>
+            <FileUp size={17} strokeWidth={1.9} autoAnimated={false} />Choisir une photo ou un PDF
+          </button>
+          <input ref={fichierChoisi} type="file" accept="image/*,application/pdf" hidden tabIndex={-1} onChange={(e) => lirePhoto(e.target.files?.[0])} />
           <p className="bilan-mois">
             {b.travail || b.vacances || b.repos
               ? <>{b.travail} jour{b.travail > 1 ? "s" : ""} de travail{b.heures ? ` (${String(b.heures).replace(".", ",")} h)` : ""}{b.vacances ? `, ${b.vacances} de vacances` : ""}{b.repos ? `, ${b.repos} de repos` : ""}.</>

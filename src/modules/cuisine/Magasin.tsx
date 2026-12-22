@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useEcranAllume, vibrer } from "../../lib/gestes";
 import { cocherArticle, rangerFaits } from "./actions";
-import { Coche } from "./Courses";
+import { Coche } from "../../components/Coche";
 import { db } from "../../data/db";
 import { poserReglage, useReglage } from "../../data/hooks";
 import { cleDe, dansLOrdre, magasinHabituel, magasinsConnus, nettoyerOrdres, nomMagasin, ordreAppris, parRayon, type Article, type Rayon } from "./donnees";
