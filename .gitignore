@@ -26,3 +26,6 @@ dist-atelier
 
 # Captures et rapport du contrôle d accessibilité (npm run accessibilite)
 essais/accessibilite
+
+# Captures du contrôle de l iPhone Duo plié (npm run duo)
+essais/duo

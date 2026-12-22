@@ -1,5 +1,6 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { BookOpen, Clock, Snowflake } from "pulsoicon-react";
+import { DansLaBarre } from "../../components/DansLaBarre";
 import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { db } from "../../data/db";
 import { poserReglage } from "../../data/hooks";
@@ -86,7 +87,7 @@ export function PageCuisine(ctx: ContexteModule) {
               <button key={p.id} type="button" role="tab" aria-selected={partie === p.id} onClick={() => { vibrer(4); setLieu(null); setPartie(p.id); }}>{p.nom}</button>
             ))}
           </div>
-          <button type="button" className="rond-horaires" aria-label="Livre de recettes" onClick={() => setLivre(true)}><BookOpen size={19} strokeWidth={1.8} /></button>
+          <DansLaBarre><button type="button" className="rond-horaires" aria-label="Livre de recettes" onClick={() => setLivre(true)}><BookOpen size={19} strokeWidth={1.8} /></button></DansLaBarre>
         </div>
       )}
       {partie === "courses" && <Courses {...ctx} courses={courses} onMagasin={() => setMagasin(true)} onTicket={setTicket} />}

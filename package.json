@@ -13,6 +13,7 @@
     "paquets": "node scripts/paquets.mjs",
     "verrous": "node scripts/verrous.mjs",
     "accessibilite": "node scripts/accessibilite.mjs",
+    "duo": "node scripts/duo.mjs",
     "atelier": "ATELIER=1 VITE_APP=app.html vite build && node scripts/atelier-page.mjs",
     "essais": "vitest run --config vitest.essais.config.ts"
   },
