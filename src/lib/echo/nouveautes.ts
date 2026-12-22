@@ -4,6 +4,14 @@ export interface Nouveaute { jour: string; titre: string; points: string[] }
 
 export const NOUVEAUTES: Nouveaute[] = [
   {
+    jour: "2026-12-22", titre: "Plus sûr, et des lectures mieux vérifiées",
+    points: [
+      "Photo de tes horaires : chaque case est contrôlée, et une case lue de deux façons t'est montrée comme incertaine.",
+      "Budget : une QR-facture avec l'ancien format d'adresse affiche un avis, car ta banque peut la refuser.",
+      "Les données du foyer ont des verrous de plus, essayés automatiquement avant chaque mise en ligne.",
+    ],
+  },
+  {
     jour: "2026-12-14", titre: "Couleurs, vie à deux et iPad",
     points: [
       "Le turquoise est seulement la couleur de Sarah ; ce qui avance est gris foncé. Partout, un état se dit pareil : « Bientôt », « C'est le moment » ou « Dépassé ». Le Budget n'a plus de rouge : une enveloppe trop dépensée dit « X de plus que prévu ».",

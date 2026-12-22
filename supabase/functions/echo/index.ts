@@ -9,8 +9,9 @@
 import Anthropic from "npm:@anthropic-ai/sdk@1.12.0";
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import { garder } from "../_shared/garde.ts";
+import { coutMicro } from "../_shared/cout.ts";
 import { arret, journalCout } from "../_shared/reponse.ts";
-import { MAX_CONVERSATION, MAX_MESSAGES, MAX_PHOTO, MAX_PHRASE, MAX_RESULTAT, MAX_SITUATION, OUTILS_ECHO, RESERVE_PLAN, coutMicro, demandeTour, photoDe, tailleConversation } from "../_shared/echo-outils.ts";
+import { MAX_CONVERSATION, MAX_MESSAGES, MAX_PHOTO, MAX_PHRASE, MAX_RESULTAT, MAX_SITUATION, OUTILS_ECHO, RESERVE_PLAN, demandeTour, photoDe, tailleConversation } from "../_shared/echo-outils.ts";
 
 const ORIGINES = ["https://dmeloz.github.io", "http://localhost:5173", "http://localhost:4173"];
 const MAX_TEXTE = 1000;
@@ -178,7 +179,7 @@ const budgetJour = (source: "membre" | "code") => {
 };
 // Chacun son plafond (V2, AS4) : un membre utilise au plus cette part du budget des membres, l'autre garde toujours le reste.
 const PART_PERSONNE = 0.6;
-// Le coût d'un tour : coutMicro (../_shared/echo-outils.ts), au prix du modèle qui a vraiment répondu.
+// Le coût d'un tour : coutMicro (../_shared/cout.ts), au prix du modèle qui a vraiment répondu.
 
 
 function base() {

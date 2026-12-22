@@ -19,7 +19,8 @@ import { lancerEcho, type Appeler, type ResultatEcho, type Tour } from "../src/l
 import type { Action, ContexteEcho } from "../src/lib/echo/outils";
 import { ADRESSE_ECHO } from "../src/lib/assistant";
 import { MODULES, outilsEcho } from "../src/modules/registre";
-import { coutMicro, demandeTour } from "../supabase/functions/_shared/echo-outils";
+import { coutMicro } from "../supabase/functions/_shared/cout";
+import { demandeTour } from "../supabase/functions/_shared/echo-outils";
 
 const cle = process.env.ANTHROPIC_API_KEY;
 const jeton = process.env.ECHO_JETON;

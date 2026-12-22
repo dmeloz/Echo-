@@ -1,5 +1,5 @@
 // Ce que toutes les fonctions d'IA font d'une réponse de Claude : dire si elle est utilisable, et noter ce qu'elle a coûté.
-import { coutMicro } from "./echo-outils.ts";
+import { coutMicro } from "./cout.ts";
 
 // L'erreur à rendre à l'app, ou null si la réponse est entière. « schema_enforcement_failed » (modèles à partir de 5.6) : la réponse
 // ne suit pas la forme demandée ; comme une réponse coupée, elle ne se lit pas et aucun de ses outils ne se lance.
