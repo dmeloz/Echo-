@@ -95,6 +95,7 @@ export function ScanFacture({ onQuitter }: { onQuitter: () => void }) {
           <input id="qr-montant" name="montant" className="saisie" inputMode="decimal" defaultValue={lue.c !== null ? (lue.c / 100).toFixed(2) : ""} placeholder={lue.monnaie === "EUR" ? "Facture en euros : écris le montant en francs" : "Montant libre : écris-le"} maxLength={12} enterKeyHint="next" aria-invalid={!!refus} aria-describedby={refus ? "qr-refus" : undefined} />
           <label className="lab" htmlFor="qr-echeance">À payer pour le</label>
           <input id="qr-echeance" name="echeance" className="saisie" type="date" defaultValue={plusJours(today, 30)} min={today} />
+          {lue.ancienne && <p className="aide-champ" role="status">Cette facture a l'ancien format d'adresse : ta banque peut la refuser. Si c'est le cas, demande une nouvelle facture à {lue.creancier}.</p>}
           {lue.message && <p className="aide-champ">Message de la facture : {lue.message}</p>}
           <p className="aide-champ">La date n'est pas dans le code : 30 jours par défaut, change-la si la facture en dit une autre. Echo te la rappelle ; il ne paie rien.</p>
           {refus && <p className="aide-champ danger" id="qr-refus" role="alert">{refus}</p>}

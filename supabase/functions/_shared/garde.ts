@@ -3,7 +3,7 @@
 // 2. Sinon, le code secret du foyer (secret ECHO_CODE), pour un téléphone pas encore relié au foyer.
 // Chaque appel est compté : par personne, et en tout pour le code (une fuite du code ne peut pas vider le crédit).
 // La limite « en tout » ne touche que le code : un inconnu ne peut pas bloquer les membres du foyer.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 
 export interface Limites { parPersonne: number; tous: number }
 // source : un membre du foyer, ou le code (pour séparer les budgets : le code ne peut pas épuiser celui des membres).

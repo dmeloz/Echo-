@@ -1,0 +1,40 @@
+name: Contrôles
+
+# Sur chaque proposition (pull request) : les mêmes contrôles que la mise en ligne, sans rien publier.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: controles-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run verifier
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run accessibilite
+
+  surete:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run paquets
+      - run: npm run verrous

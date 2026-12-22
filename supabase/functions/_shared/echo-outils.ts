@@ -348,19 +348,21 @@ export const genreDe = (nom: string): GenreOutil | undefined => OUTILS_ECHO.find
 // Haiku aussi quand le budget du jour est presque épuisé.
 export const MODELE_ECHO = "claude-haiku-5-5";
 export const MODELE_PLAN = "claude-sonnet-5-5";
-// Prix en dollars par million de jetons (entrée, sortie). Le cache lu coûte un dixième de l'entrée, le cache écrit 1,25 fois.
-const PRIX: Record<string, { entree: number; sortie: number }> = {
-  [MODELE_ECHO]: { entree: 0.1, sortie: 0.5 },
-  [MODELE_PLAN]: { entree: 2, sortie: 10 },
+// Prix en dollars par million de jetons (entrée, cache relu, sortie ; relevés en décembre 2026). Le cache écrit coûte 1,25 fois l'entrée.
+// Opus lit les photos de tickets et d'horaires.
+const PRIX: Record<string, { entree: number; cache: number; sortie: number }> = {
+  [MODELE_ECHO]: { entree: 0.1, cache: 0.01, sortie: 0.5 },
+  [MODELE_PLAN]: { entree: 2, cache: 0.1, sortie: 10 },
+  "claude-opus-5-5": { entree: 4, cache: 0.2, sortie: 20 },
 };
 // L'API peut répondre avec un nom daté (« claude-haiku-5-5-2026… ») : on compare le début.
 // Un modèle inconnu (repli après un refus) est compté au prix le plus haut possible.
 export const prixDe = (modele: string) =>
-  Object.entries(PRIX).find(([nom]) => modele.startsWith(nom))?.[1] ?? { entree: 5, sortie: 25 };
+  Object.entries(PRIX).find(([nom]) => modele.startsWith(nom))?.[1] ?? { entree: 5, cache: 0.5, sortie: 25 };
 // Le coût d'un tour en micro-dollars (dollars le million = micro-dollars le jeton). Le même calcul sert au serveur et aux essais.
 export function coutMicro(modele: string, u: { input_tokens?: number | null; output_tokens?: number | null; cache_creation_input_tokens?: number | null; cache_read_input_tokens?: number | null }) {
   const p = prixDe(modele);
-  return Math.ceil(((u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) * 1.25 + (u.cache_read_input_tokens ?? 0) * 0.1) * p.entree + (u.output_tokens ?? 0) * p.sortie);
+  return Math.ceil(((u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) * 1.25) * p.entree + (u.cache_read_input_tokens ?? 0) * p.cache + (u.output_tokens ?? 0) * p.sortie);
 }
 // Un tour de Sonnet coûte au plus environ 0,10 $ : en dessous de ce reste dans le budget du jour, Echo organise avec Haiku.
 export const RESERVE_PLAN = 100_000;

@@ -10,6 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "verifier": "node scripts/verifier-ui.mjs",
+    "paquets": "node scripts/paquets.mjs",
+    "verrous": "node scripts/verrous.mjs",
     "accessibilite": "node scripts/accessibilite.mjs",
     "atelier": "ATELIER=1 VITE_APP=app.html vite build && node scripts/atelier-page.mjs",
     "essais": "vitest run --config vitest.essais.config.ts"

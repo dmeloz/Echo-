@@ -26,6 +26,8 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run verifier
+      - run: npm run paquets -- --hors-ligne
+      - run: npm run verrous
       - run: npm run build
         env:
           BASE: /${{ github.event.repository.name }}/

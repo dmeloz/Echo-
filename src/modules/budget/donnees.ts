@@ -475,8 +475,9 @@ export const resteAPayer = (lignes: APayer[]) => lignes.filter((l) => !l.paye).s
 
 // La QR-facture suisse (V2, BU4) : le texte du code QR (« Swiss Payments Code », une valeur par ligne) donne le créancier, le montant
 // et le message. Echo note la facture dans « À payer » et la rappelle : il ne paie jamais, et ne garde pas l'IBAN.
+// ancienne : une adresse y est écrite à l'ancienne façon (type « K ») ; depuis le 14 novembre 2026, les banques peuvent refuser ce paiement (SIX).
 // null : ce n'est pas une QR-facture. c null : montant libre (à écrire) ou facture en euros.
-export interface QrFacture { creancier: string; c: number | null; monnaie: "CHF" | "EUR"; message: string }
+export interface QrFacture { creancier: string; c: number | null; monnaie: "CHF" | "EUR"; message: string; ancienne: boolean }
 export function lireQrFacture(texte: string): QrFacture | null {
   const l = texte.replace(/\r\n?/g, "\n").split("\n").map((x) => x.trim());
   if (l[0] !== "SPC" || !/^02\d\d$/.test(l[1] ?? "") || l.length < 28 || !/^(CH|LI)[0-9A-Z]{19}$/.test((l[3] ?? "").replace(/\s/g, "").toUpperCase())) return null;
@@ -484,7 +485,7 @@ export function lireQrFacture(texte: string): QrFacture | null {
   const monnaie = l[19] === "EUR" ? "EUR" : l[19] === "CHF" ? "CHF" : null;
   if (!creancier || !monnaie) return null;
   const montant = /^\d{1,9}(\.\d{1,2})?$/.test(l[18] ?? "") ? Math.round(Number(l[18]) * 100) : null;
-  return { creancier, c: monnaie === "CHF" && montant !== null && montant > 0 && montant <= MAX ? montant : null, monnaie, message: (l[29] ?? "").replace(/\s+/g, " ").slice(0, 80) };
+  return { creancier, c: monnaie === "CHF" && montant !== null && montant > 0 && montant <= MAX ? montant : null, monnaie, message: (l[29] ?? "").replace(/\s+/g, " ").slice(0, 80), ancienne: l[4] === "K" || l[20] === "K" };
 }
 
 /* ---------- Le point du mois : ce qui a été dépensé, ce qui reste, ce qui a changé ---------- */

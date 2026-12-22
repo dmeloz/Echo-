@@ -1002,12 +1002,15 @@ describe("les chiffres et la phrase « par jour »", () => {
     expect(autresAVenir(postes, [], "2026-11-30", 5)).toEqual([]);
   });
   it("lit une QR-facture suisse : créancier, montant, message ; rien d'autre n'est gardé (V2, BU4)", () => {
-    const qr = (x: { montant?: string; monnaie?: string; iban?: string; tete?: string } = {}) => [
-      x.tete ?? "SPC", "0200", "1", x.iban ?? "CH4431999123000889012", "S", "Cabinet  Dentaire Exemple", "Rue du Lac", "12", "1000", "Ville", "CH",
-      "", "", "", "", "", "", "", x.montant ?? "199.95", x.monnaie ?? "CHF", "S", "Client Exemple", "Chemin", "3", "1000", "Ville", "CH",
+    const qr = (x: { montant?: string; monnaie?: string; iban?: string; tete?: string; adresse?: string; payeur?: string } = {}) => [
+      x.tete ?? "SPC", "0200", "1", x.iban ?? "CH4431999123000889012", x.adresse ?? "S", "Cabinet  Dentaire Exemple", "Rue du Lac", "12", "1000", "Ville", "CH",
+      "", "", "", "", "", "", "", x.montant ?? "199.95", x.monnaie ?? "CHF", x.payeur ?? "S", "Client Exemple", "Chemin", "3", "1000", "Ville", "CH",
       "QRR", "210000000003139471430009017", "Contrôle annuel", "EPD", "",
     ].join("\r\n");
-    expect(lireQrFacture(qr())).toEqual({ creancier: "Cabinet Dentaire Exemple", c: 19_995, monnaie: "CHF", message: "Contrôle annuel" });
+    expect(lireQrFacture(qr())).toEqual({ creancier: "Cabinet Dentaire Exemple", c: 19_995, monnaie: "CHF", message: "Contrôle annuel", ancienne: false });
+    // L'ancien format d'adresse (type K), chez l'un ou l'autre : lue quand même, et signalée.
+    expect(lireQrFacture(qr({ adresse: "K" }))).toMatchObject({ creancier: "Cabinet Dentaire Exemple", c: 19_995, ancienne: true });
+    expect(lireQrFacture(qr({ payeur: "K" }))).toMatchObject({ ancienne: true });
     // Montant libre, ou facture en euros : le montant reste à écrire.
     expect(lireQrFacture(qr({ montant: "" }))).toMatchObject({ c: null, monnaie: "CHF" });
     expect(lireQrFacture(qr({ monnaie: "EUR" }))).toMatchObject({ c: null, monnaie: "EUR" });
