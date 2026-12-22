@@ -54,6 +54,15 @@ function inconnusDe(specs, permis) {
   });
 }
 
+// Lancer un paquet sans l'installer, et « npm create x » qui télécharge et lance create-x.
+const LANCER = new Set(["exec", "x", "dlx"]);
+const CREER = new Set(["create", "init", "innit"]);
+const paquetCree = (nom) => {
+  const [, portee, reste = ""] = /^(@[^/@]+)\/?(.*)$/.exec(nom) ?? [];
+  if (!portee) return `create-${nom}`;
+  return !reste || reste.startsWith("@") ? `${portee}/create${reste}` : `${portee}/create-${reste}`;
+};
+
 export function juger(outil, entree, { permis = lirePermis, branche = brancheDe, dossier = process.cwd() } = {}) {
   const supabase = /^mcp__.*supabase.*__/i.test(outil);
   if ((supabase || outil === "Bash") && JSON.stringify(supabase ? entree : entree.command ?? "").includes(KORAHOME) && (supabase || /supabase|psql|curl|wget|fetch|postgres/i.test(entree.command)))
@@ -76,17 +85,18 @@ export function juger(outil, entree, { permis = lirePermis, branche = brancheDe,
       const ou = c2 > 0 && c2 < sous ? join(m[c2 + 1].startsWith("/") ? "/" : ici, m[c2 + 1]) : ici;
       if (jugerPush(m.slice(sous), () => { try { return branche(ou); } catch { return ""; } })) return ["deny", "Pousser sur cette branche met l'app en ligne sans contrôle : passer par une proposition (pull request)."];
     }
-    const npm = m.findIndex((x) => /(^|\/)npm$/.test(x));
+    const npm = m.findIndex((x) => /(^|\/)(npm|pnpm|yarn|bun)$/.test(x));
     let specs = null;
     if (npm >= 0 && npm <= 4) {
       const reste = [];
       for (let i = npm + 1; i < m.length; i++) {
-        if (/^\d?>|^</.test(m[i]) || m[i] === "--") break;
+        if (/^\d?>|^</.test(m[i]) || (m[i] === "--" && !LANCER.has(reste[0]))) break;
         if (AVEC_VALEUR.has(m[i])) i++; else if (!m[i].startsWith("-")) reste.push(m[i]);
       }
-      const global = m.some((x) => x === "-g" || x === "--global" || x === "--prefix");
+      const global = m.some((x) => x === "-g" || x === "--global");
       if (INSTALLER.has(reste[0]) && !global) specs = reste.slice(1);
-      else if ((reste[0] === "exec" || reste[0] === "x") && reste[1]) specs = OUTILS_NPX.has(reste[1].replace(/(.)@.*$/, "$1")) ? [] : [reste[1]];
+      else if (CREER.has(reste[0]) && reste[1]) specs = [paquetCree(reste[1])];
+      else if (LANCER.has(reste[0]) && reste[1]) specs = OUTILS_NPX.has(reste[1].replace(/(.)@.*$/, "$1")) ? [] : [reste[1]];
     }
     const npx = m.findIndex((x) => EXECUTER.has(x));
     if (npx >= 0 && npx <= 4) {

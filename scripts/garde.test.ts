@@ -36,9 +36,9 @@ describe("les interdits des agents", () => {
     expect(tous(bash, ok)).toEqual(attendu(undefined, ok));
   });
   it("un paquet inconnu est arrêté avant de s'installer, un paquet de la liste passe", () => {
-    const l = ["npm install react-codeshift", "cd x && npm i -D @types/nimporte@1.0.0", "npm add react faux-paquet", "npm i react@npm:faux-paquet", "npm --save install faux", "npm in faux", "sudo npm install faux", "npx -y faux", "npm exec faux", "npm install constructor", "npm i github:moi/faux"];
+    const l = ["npm install react-codeshift", "cd x && npm i -D @types/nimporte@1.0.0", "npm add react faux-paquet", "npm i react@npm:faux-paquet", "npm --save install faux", "npm in faux", "sudo npm install faux", "npx -y faux", "npm exec faux", "npm install constructor", "npm i github:moi/faux", "npm exec -- faux", "npm --prefix x i faux", "npm create faux", "npm init @faux", "pnpm add faux", "yarn add faux", "pnpm dlx faux"];
     expect(tous(bash, l)).toEqual(attendu("deny", l));
-    const ok = ["npm install", "npm ci", "npm install react@19.3.1 @types/node 2>&1 | tail -3", "npm i -g npm", "npm run build", "npx vitest run", "npx -y modern-web-guidance@1.0.4 search \"view transitions\"", "npx playwright install chromium"];
+    const ok = ["npm install", "npm ci", "npm install react@19.3.1 @types/node 2>&1 | tail -3", "npm i -g npm", "npm init -y", "npm exec -- vitest run", "npm run paquets -- --hors-ligne", "npm run build", "npx vitest run", "npx -y modern-web-guidance@1.0.4 search \"view transitions\"", "npx playwright install chromium"];
     expect(tous(bash, ok)).toEqual(attendu(undefined, ok));
   });
   it("la liste des paquets cassée n'éteint pas les autres interdits", () => {
