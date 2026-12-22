@@ -85,7 +85,7 @@
   --c-vac: #f08a2c; --c-vac-t: #fff;
   --c-rare: #7a5bd1; --c-rare-t: #fff;
   --c-conge: #c2367f; --c-conge-t: #fff;
-  color-scheme: light;
+  color-scheme: only light; /* un seul thème : le navigateur ne doit pas l'assombrir de lui-même */
 }
 /* Sur iPhone et iPad, la taille du texte choisie dans Réglages > Luminosité et affichage (Dynamic Type) arrive par cette police système :
    17 px à la taille normale. Le reste de la page garde Figtree (body). */
@@ -583,6 +583,8 @@ details.faites summary { padding: 6px 4px; color: var(--discret); }
 .resume-bloc ul { list-style: none; display: flex; flex-direction: column; gap: 3px; }
 .resume-bloc li { display: grid; grid-template-columns: minmax(52px, auto) 1fr; gap: 10px; }
 .resume-bloc li span { color: var(--discret); font-variant-numeric: tabular-nums; }
+.resume-bloc .resume-echo li { display: block; }
+.resume-bloc .resume-note { color: var(--discret); font-size: var(--t-petit); }
 .resume-vide { color: var(--discret); }
 .resume-fin { color: var(--discret); text-align: center; padding: 4px 0 8px; opacity: 0; animation: resume-bloc var(--m-apparition) var(--douce) forwards; }
 .resume-pied { flex: none; display: flex; gap: 8px; justify-content: center; padding: 12px 16px 16px; }
@@ -1351,13 +1353,15 @@ ol.recette-lue { gap: 8px; }
    le verre devient opaque et les bords plus nets. Le reste du style ne change pas. */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   :root { --verre: #fbfdfe; --verre-fort: #ffffff; --bord: rgb(18 40 58 / .14); }
-  .g, .capsule, .loupe-ouvrir, .barre-bas, .message, .resume, .feuille { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  :root *, :root *::before, :root *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .nd .bv-pied { background: var(--fond); }
   .lumiere { display: none; }
 }
 /* Le même verre opaque, choisi dans Réglages → Données et app (« Verre plus opaque ») : Safari sur iPhone
    ne transmet pas « Réduire la transparence », ce réglage le remplace (src/lib/verre.ts). */
 :root[data-verre="opaque"] { --verre: #fbfdfe; --verre-fort: #ffffff; --bord: rgb(18 40 58 / .14); }
-:root[data-verre="opaque"] :is(.g, .capsule, .loupe-ouvrir, .barre-bas, .message, .resume, .feuille) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+:root[data-verre="opaque"] *, :root[data-verre="opaque"] *::before, :root[data-verre="opaque"] *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+:root[data-verre="opaque"] .nd .bv-pied { background: var(--fond); }
 :root[data-verre="opaque"] .lumiere { display: none; }
 @media (prefers-contrast: more) {
   :root { --discret: #3d4c59; --trait: rgb(18 40 58 / .22); }

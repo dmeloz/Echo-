@@ -4,6 +4,14 @@ export interface Nouveaute { jour: string; titre: string; points: string[] }
 
 export const NOUVEAUTES: Nouveaute[] = [
   {
+    jour: "2026-12-22", titre: "Plus lisible, et un Echo plus sobre",
+    points: [
+      "Le résumé du matin dit ce qu'Echo a fait depuis hier, pour vous deux. Rien ne sonne : ça se lit quand tu l'ouvres.",
+      "En haut de la page, ce qui défile s'efface mieux sous l'heure. « Verre plus opaque » enlève maintenant tous les flous, et l'iPhone n'assombrit plus Echo de lui-même.",
+      "Echo répond plus simplement, sans compliments, et dit en mots quand il n'est pas sûr.",
+    ],
+  },
+  {
     jour: "2026-12-22", titre: "Plus sûr, et des lectures mieux vérifiées",
     points: [
       "Photo de tes horaires : chaque case est contrôlée, et une case lue de deux façons t'est montrée comme incertaine.",

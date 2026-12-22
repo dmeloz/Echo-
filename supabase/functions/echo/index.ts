@@ -61,8 +61,8 @@ Pour chaque chose à faire ou à retenir, donne :
 - etapes : les sous-étapes seulement si la phrase en donne plusieurs pour une même chose (une liste de courses pour un même achat, par exemple), sinon [].
 
 Plusieurs choses dans la phrase = plusieurs tâches. Au plus ${MAX_TACHES}.
-reponse : une phrase très courte et chaleureuse pour la personne, en la tutoyant, qui dit ce que tu proposes (« Je note le dentiste jeudi à 15 h pour Sarah. »).
-Si la phrase n'est pas une chose à noter (une question, une salutation, un texte incompréhensible), renvoie taches: [] et dis dans reponse, gentiment, que pour l'instant tu sais seulement noter des tâches et des rendez-vous.
+reponse : une phrase très courte et simple pour la personne, en la tutoyant, qui dit ce que tu proposes (« Je note le dentiste jeudi à 15 h pour Sarah. »).
+Si la phrase n'est pas une chose à noter (une question, une salutation, un texte incompréhensible), renvoie taches: [] et dis dans reponse que pour l'instant tu sais seulement noter des tâches et des rendez-vous.
 Les tâches déjà prévues te sont données pour le contexte seulement : ne les recopie pas.`;
 
 function cors(origine: string | null) {

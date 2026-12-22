@@ -1,4 +1,4 @@
-import { CalendarDays, LayoutGrid, Handshake, ListChecks, Moon, Sunrise, User, Volume2, X } from "pulsoicon-react";
+import { CalendarDays, History, LayoutGrid, Handshake, ListChecks, Moon, Sunrise, User, Volume2, X } from "pulsoicon-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { auJour } from "../lib/dates";
@@ -6,6 +6,8 @@ import { construireResume, texteLu, type SectionResume } from "../lib/resume";
 import { meteo, phraseMeteo, type Meteo } from "../lib/meteo";
 import type { Noms, Personne, Tache } from "../lib/types";
 import type { Module } from "../modules/contrat";
+import { db } from "../data/db";
+import { faitDepuisHier } from "../lib/echo/journal";
 import { poserReglage, useHoraires, useReglage } from "../data/hooks";
 import { sansDoublons } from "../lib/doublons";
 
@@ -29,6 +31,7 @@ export function ResumeMatin({ taches: toutes, noms, proprio, now, modules = [] }
   const fermer = useRef<HTMLButtonElement>(null);
   const bouton = useRef<HTMLButtonElement>(null);
   useEffect(() => () => clearTimeout(sortie.current), []);
+  const [echo, setEcho] = useState<ReturnType<typeof faitDepuisHier> | null>(null); // ce qu'Echo a fait depuis hier (le matin seulement)
   const [dits, setDits] = useState<DitModule[] | null>(null); // null : pas encore lu
   const today = auJour(0, now);
   const lu = luLe === today;
@@ -49,6 +52,15 @@ export function ResumeMatin({ taches: toutes, noms, proprio, now, modules = [] }
     return () => { document.documentElement.classList.remove("feuille-ouverte"); removeEventListener("keydown", touche); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ouvert]);
+
+  // Le journal d'Echo, partagé au foyer, lu à l'ouverture. Le soir, le résumé parle de demain : il n'a rien à y faire.
+  useEffect(() => {
+    if (!ouvert || soir) { setEcho(null); return; }
+    let vivant = true;
+    const hier = new Date(); hier.setDate(hier.getDate() - 1); hier.setHours(0, 0, 0, 0);
+    db.echo_journal.where("quand").aboveOrEqual(hier.getTime()).toArray().then((l) => { if (vivant) setEcho(faitDepuisHier(l)); }).catch(() => {});
+    return () => { vivant = false; };
+  }, [ouvert, soir]);
 
   // Ce que les modules allumés ont à dire (champ « matin » du contrat) : 2 phrases au plus chacun, lues à l'ouverture.
   const parlent = modules.filter((m) => m.matin && m.etat === "construit");
@@ -96,7 +108,7 @@ export function ResumeMatin({ taches: toutes, noms, proprio, now, modules = [] }
     if (!parle()) return;
     if (speechSynthesis.speaking) { speechSynthesis.cancel(); setLecture(false); return; }
     // Comme à l'écran : la phrase de fin seulement une fois que les modules ont parlé.
-    const u = new SpeechSynthesisUtterance(texteLu({ ...r, phrase: sansProfite(r.phrase), fin: dits === null ? "" : r.fin }, modulesDits.map((d) => `${d.libelle} : ${d.phrases.join(" ")}`)));
+    const u = new SpeechSynthesisUtterance(texteLu({ ...r, phrase: sansProfite(r.phrase), fin: dits === null ? "" : r.fin }, modulesDits.map((d) => `${d.libelle} : ${d.phrases.join(" ")}`), echo?.lignes.length ? `Echo a fait depuis hier : ${echo.lignes.join(" ; ")}.` : ""));
     u.lang = "fr-FR";
     u.onend = () => setLecture(false);
     setLecture(true);
@@ -148,6 +160,17 @@ export function ResumeMatin({ taches: toutes, noms, proprio, now, modules = [] }
               </section>
             ))}
             {lautre && bloc(lautre, soi.length + modulesDits.length)}
+            {/* Ce qu'Echo a fait, pour les deux : après les journées, et rien du tout s'il n'a rien fait. */}
+            {dits !== null && echo && echo.lignes.length > 0 && (
+              <section className="resume-bloc" style={{ animationDelay: `${120 + (r.sections.length + modulesDits.length) * 45}ms` }}>
+                <span className="resume-icone" aria-hidden="true"><History size={18} strokeWidth={1.8} /></span>
+                <div>
+                  <h3>Ce qu'Echo a fait depuis hier</h3>
+                  <ul className="resume-echo">{echo.lignes.map((l, k) => <li key={k}>{l}</li>)}</ul>
+                  <p className="resume-note">{echo.reste > 0 ? `Et ${echo.reste} autre${echo.reste > 1 ? "s" : ""}. ` : ""}Tout est dans Réglages → Echo.</p>
+                </div>
+              </section>
+            )}
             {/* Il se termine : une phrase de fin, une fois que les modules ont parlé (elle ne saute pas au-dessus d'eux). */}
             {dits !== null && (r.sections.length > 0 || modulesDits.length > 0) && <p className="resume-fin" style={{ animationDelay: `${120 + (r.sections.length + modulesDits.length) * 45}ms` }}>{r.fin}</p>}
             {!r.sections.length && dits !== null && !dits.length && <p className="resume-vide">{soir ? "Rien d'écrit pour demain. Note une chose avec l'étoile si elle te vient ce soir." : "Rien d'écrit pour aujourd'hui. Note une chose en bas de l'accueil quand elle te vient."}</p>}

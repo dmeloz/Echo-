@@ -94,9 +94,9 @@ export function construireResume(taches: Tache[], noms: Noms, proprio: Personne,
   return { salut, phrase, sections, fin: `C'est tout pour ${quand}.` };
 }
 
-// Ce qu'on entend avec « Écouter », dans l'ordre de l'écran : soi, puis ce que disent les modules (le commun), puis l'autre, puis la fin.
-export function texteLu(r: Resume, modules: string[] = []): string {
+// Ce qu'on entend avec « Écouter », dans l'ordre de l'écran : soi, puis ce que disent les modules (le commun), puis l'autre, ce qu'Echo a fait, puis la fin.
+export function texteLu(r: Resume, modules: string[] = [], echo = ""): string {
   const soi = r.sections.filter((s) => s.id !== "autre").map((s) => s.dit);
   const lautre = r.sections.filter((s) => s.id === "autre").map((s) => s.dit);
-  return [r.salut, r.phrase, ...soi, ...modules, ...lautre, r.fin].filter(Boolean).join(" ");
+  return [r.salut, r.phrase, ...soi, ...modules, ...lautre, echo, r.fin].filter(Boolean).join(" ");
 }

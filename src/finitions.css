@@ -121,8 +121,10 @@ html[data-sens="droite"] .arrivee > .agenda-barre, html[data-sens="gauche"] .arr
 
 /* 10. Le haut de la page : ce qui défile s'efface en arrivant sous l'heure, au lieu d'être coupé net (comme autour de la capsule). */
 .scene::before { content: ""; position: absolute; z-index: 2; top: 0; left: 0; right: 0; height: calc(env(safe-area-inset-top, 0px) + 20px); pointer-events: none;
-  background: color-mix(in srgb, var(--fond) 40%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
-  -webkit-mask-image: linear-gradient(#000 30%, transparent); mask-image: linear-gradient(#000 30%, transparent); }
+  background: color-mix(in srgb, var(--fond) 72%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  -webkit-mask-image: linear-gradient(#000 45%, transparent); mask-image: linear-gradient(#000 45%, transparent); }
+/* Ce qu'on vise (un champ au clavier, un rayon ouvert d'un geste) s'arrête sous la bande du haut et au-dessus de la capsule, jamais caché dessous. */
+.defile { scroll-padding-block: calc(env(safe-area-inset-top, 0px) + 20px) calc(env(safe-area-inset-bottom, 0px) + 140px); }
 
 @media (prefers-reduced-motion: reduce) {
   .vues-goutte, .page-titre, .mois-grille, .grille-mois { animation: none !important; }
