@@ -88,6 +88,35 @@ try {
 
   await aller("planning"); await lire("agenda");
 
+  // Ajouter depuis un document : le bouton demande un code ou un foyer, et le serveur est remplacé par une réponse écrite ici.
+  await page.evaluate(() => new Promise((ok, non) => {
+    const o = indexedDB.open("echo");
+    o.onerror = () => non(o.error);
+    o.onsuccess = () => {
+      const t = o.result.transaction("reglages", "readwrite");
+      t.objectStore("reglages").put({ cle: "codeEcho", valeur: "essai" });
+      t.oncomplete = () => { o.result.close(); ok(); };
+      t.onerror = () => non(t.error);
+    };
+  }));
+  const dans = (n) => new Date(matin.getTime() + n * 86400_000).toISOString().slice(0, 10);
+  const ligneLue = { genre: "rendez_vous", fin: "", jusquau: "", lieu: "", note: "", sur: true };
+  await page.route("**/functions/v1/lire-agenda", (r) => r.fulfill({ headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, json: { ecartees: 1, fiche_horaires: false, remarque: "", lignes: [
+    { ...ligneLue, titre: "Sortie d'automne", jour: dans(-20), heure: "" },
+    { ...ligneLue, titre: "Contrôle chez le dentiste", jour: dans(9), heure: "14:30", fin: "15:15", lieu: "Rue du Lac 3, Renens", note: "Apporter la carte d'assurance" },
+    { ...ligneLue, titre: "Rendre le formulaire", genre: "a_faire", jour: dans(12), heure: "", sur: false },
+    { ...ligneLue, titre: "Camp de ski", jour: dans(40), jusquau: dans(44), heure: "08:00" },
+  ] } }));
+  await page.reload({ waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /^Ajouter depuis un document/ }).click();
+  await lire("agenda-document");
+  await page.locator("#doc-texte").fill("Rendez-vous chez le dentiste");
+  await page.getByRole("button", { name: "Lire ce texte" }).click();
+  await page.getByRole("button", { name: /^Rendre le formulaire/, expanded: false }).click();
+  await lire("agenda-document-lu");
+  await page.getByRole("button", { name: "Ajouter 3 à l'Agenda" }).click();
+  if (!await page.locator("[data-sonner-toast]", { hasText: "3 ajoutés" }).waitFor({ timeout: 5000 }).then(() => true, () => false)) fautes.push("agenda-document-lu · « Ajouter » n'a pas confirmé l'ajout des 3 lignes");
+
   // Cuisine avec une vraie liste, pour lire aussi les lignes d'articles.
   await aller("cuisine"); await page.waitForTimeout(800); await fermerInvites();
   const champ = page.locator("#ajout-courses");

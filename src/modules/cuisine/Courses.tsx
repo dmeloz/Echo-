@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { useEnteteModule } from "../../lib/duo";
 import { toast } from "sonner";
 import { initialeDe, poserReglage, useReglage } from "../../data/hooks";
+import { Coche } from "../../components/Coche";
 import { trembler, vibrer } from "../../lib/gestes";
 import { usePorter } from "../../lib/porter";
 import type { Noms } from "../../lib/types";
@@ -13,8 +14,6 @@ import { ajouterArticles, ajouterBasiques, changerArticle, cocherArticle, ranger
 import { MAX_BASIQUES, RAYONS, cleDe, lireArticles, listeEnTexte, nettoyerBasiques, parRayon, type Article, type LectureTicket, type Rayon } from "./donnees";
 import { PhotoTicket } from "./Ticket";
 
-// La coche qui se dessine (gardée à la main, comme dans le reste de l'app).
-export const Coche = () => <svg className="coche-trait" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>;
 
 // Qui a ajouté l'article : l'initiale de la personne, ou E quand Echo a remis un achat habituel.
 export function Auteur({ a, noms }: { a: Article; noms: Noms }) {

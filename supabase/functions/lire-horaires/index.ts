@@ -1,14 +1,13 @@
-// Lit une photo de la fiche d'horaires et renvoie les codes d'une personne, jour par jour.
+// Lit une photo (ou le PDF) de la fiche d'horaires et renvoie les codes d'une personne, jour par jour.
 // La clé Anthropic reste ici (secret ANTHROPIC_API_KEY) : elle n'est jamais dans l'app.
 // Qui peut l'appeler : un membre connecté d'un foyer, ou le code secret du foyer (voir ../_shared/garde.ts). Appels comptés.
 import Anthropic from "npm:@anthropic-ai/sdk@1.12.0";
+import { MAX_JETONS, blocDocument } from "../_shared/document.ts";
 import { garder } from "../_shared/garde.ts";
 import { arret, journalCout } from "../_shared/reponse.ts";
 import { CODES, nettoyer } from "./nettoyer.ts";
 
 const ORIGINES = ["https://dmeloz.github.io", "http://localhost:5173", "http://localhost:4173"];
-const MAX_IMAGE = 7_000_000; // caractères base64 (~5 Mo)
-const TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
 
 const SCHEMA = {
   type: "object",
@@ -31,7 +30,7 @@ const SCHEMA = {
   },
 };
 
-const CONSIGNE = (nom: string, mois: string, nbJours: number, premier: string) => `Tu lis la photo d'une fiche d'horaires de cuisine (tableau Excel imprimé).
+const CONSIGNE = (nom: string, mois: string, nbJours: number, premier: string) => `Tu lis la photo ou le PDF d'une fiche d'horaires de cuisine (tableau Excel imprimé). S'il y a plusieurs pages ou plusieurs mois, lis seulement ce qui concerne le mois demandé.
 Chaque ligne est un employé (numéro et NOM Prénom), chaque jour a deux cases : AM (matin) et PM (après-midi). Les colonnes portent le jour de la semaine et le numéro du jour.
 Le titre de la feuille peut être faux ou barré : fie-toi aux en-têtes des colonnes.
 
@@ -70,8 +69,8 @@ Deno.serve(async (req) => {
   let corps: { image?: string; type?: string; nom?: string; mois?: string };
   try { corps = await req.json(); } catch { return repondre({ erreur: "requete" }, 400, origine); }
   const { image, type, nom, mois } = corps;
-  if (typeof image !== "string" || !image || image.length > MAX_IMAGE) return repondre({ erreur: "image" }, 400, origine);
-  if (!TYPES.includes(type as typeof TYPES[number])) return repondre({ erreur: "image" }, 400, origine);
+  const bloc = blocDocument(image, type);
+  if (!bloc) return repondre({ erreur: "image" }, 400, origine);
   if (typeof nom !== "string" || nom.trim().length < 2 || nom.length > 60) return repondre({ erreur: "nom" }, 400, origine);
   if (typeof mois !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(mois)) return repondre({ erreur: "mois" }, 400, origine);
 
@@ -80,20 +79,17 @@ Deno.serve(async (req) => {
   const premier = new Date(Date.UTC(a, m - 1, 1)).toLocaleDateString("fr-FR", { weekday: "long", timeZone: "UTC" });
 
   const client = new Anthropic();
+  const messages = [{ role: "user" as const, content: [bloc, { type: "text" as const, text: CONSIGNE(nom.trim(), mois, nbJours, premier) }] }];
   try {
+    if (bloc.type === "document" && (await client.beta.messages.countTokens({ model: "claude-opus-5-5", messages })).input_tokens > MAX_JETONS)
+      return repondre({ erreur: "gros" }, 413, origine);
     const reponse = await client.beta.messages.create({
       model: "claude-opus-5-5",
       max_tokens: 16000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
       output_config: { effort: "high", format: { type: "json_schema", schema: SCHEMA } },
-      messages: [{
-        role: "user",
-        content: [
-          { type: "image", source: { type: "base64", media_type: type as typeof TYPES[number], data: image } },
-          { type: "text", text: CONSIGNE(nom.trim(), mois, nbJours, premier) },
-        ],
-      }],
+      messages,
     });
     journalCout("lire-horaires", reponse.model, reponse.usage);
     const fin = arret(reponse.stop_reason);

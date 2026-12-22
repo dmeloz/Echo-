@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { libelleJour } from "../../lib/dates";
 import { vibrer } from "../../lib/gestes";
-import { Coche } from "./Courses";
+import { Coche } from "../../components/Coche";
 import { LIEUX, montant, type LectureTicket, type Rangement } from "./donnees";
 import { ErreurTicket, dejaRange, jourDuTicket, lireTicket, rangerTicket } from "./ticket";
 

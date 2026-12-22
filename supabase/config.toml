@@ -20,3 +20,6 @@ verify_jwt = false
 
 [functions.trajet]
 verify_jwt = false
+
+[functions.lire-agenda]
+verify_jwt = false

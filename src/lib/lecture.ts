@@ -15,6 +15,7 @@ const MESSAGES: Record<string, string> = {
   cle: "La lecture par photo n'est pas encore branchée (la clé de l'IA manque côté serveur).",
   image: "La photo n'a pas pu être lue. Reprends-la bien à plat, avec toute la fiche.",
   nom: "Écris ton nom tel qu'il est sur la fiche.",
+  gros: "Ce PDF est trop long. Garde seulement les pages utiles (20 au plus), ou prends-les en photo.",
   refus: "La photo n'a pas pu être lue. Essaie avec une autre photo.",
   occupe: "Le service est très demandé. Réessaie dans une minute.",
   lecture: "La lecture n'a pas abouti. Réessaie avec une photo plus nette.",
@@ -33,6 +34,18 @@ export async function preparerPhoto(fichier: File): Promise<{ data: string; type
   bitmap.close();
   const url = toile.toDataURL("image/jpeg", 0.88);
   return { data: url.slice(url.indexOf(",") + 1), type: "image/jpeg" };
+}
+
+// Un PDF part tel quel ; tout le reste est traité comme une photo. 5 Mo au plus, comme sur le serveur.
+const MAX_PDF = 5_000_000;
+export const estPdf = (f: File) => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+export async function preparerDocument(fichier: File): Promise<{ data: string; type: string }> {
+  if (!estPdf(fichier)) return preparerPhoto(fichier);
+  if (fichier.size > MAX_PDF) throw new ErreurLecture("Ce PDF est trop lourd (5 Mo au plus). Garde seulement les pages utiles, ou prends-les en photo.");
+  const o = new Uint8Array(await fichier.arrayBuffer());
+  let s = "";
+  for (let i = 0; i < o.length; i += 0x8000) s += String.fromCharCode(...o.subarray(i, i + 0x8000));
+  return { data: btoa(s), type: "application/pdf" };
 }
 
 export async function lireFiche(p: { data: string; type: string; nom: string; mois: string; code: string }): Promise<Lecture> {

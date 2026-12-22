@@ -8,7 +8,7 @@ import { auJour, plusJours } from "../../lib/dates";
 import { useEcranAllume, vibrer } from "../../lib/gestes";
 import type { ContexteModule } from "../contrat";
 import { cocherEtape, finirBatch } from "./actions";
-import { Coche } from "./Courses";
+import { Coche } from "../../components/Coche";
 import { besoins, boites, duree, usageProbable, utilises, type Servi, type Usage } from "./donnees";
 import { ErreurSemaine, preparerBatch, repasDuBatch, versTravail } from "./semaineEcho";
 

@@ -55,7 +55,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci && npx vite build
+      # Une vieille branche visée peut ne pas contenir l'app : rien à construire, donc rien à comparer.
       - run: npm ci && npx vite build
+        if: hashFiles('avant/package.json') != ''
         working-directory: avant
       - run: npx playwright install --with-deps webkit
       # La version en ligne peut planter dans WebKit : la proposition qui la répare ne doit pas être bloquée pour autant.
