@@ -19,7 +19,7 @@ import { changerCompteAPayer, changerValeur, choisirFin, cocherCharge, commencer
 import { ScanFacture } from "./ScanFacture";
 import { Releve } from "./Releve";
 import { FeuilleCategories, FeuilleChanger, FeuilleDebut, FeuilleDepense, FeuillePoste, FeuilleSolde, FeuilleTreizieme, type Nouveau } from "./Feuilles";
-import {
+import { FIN_LSV, aUnCanal, nomCanal, parCanal,
   PART_PLAISIR, questionsDuPoint, type Pour, aRemplir, chfRond, parJour, resteDuMois, autresAVenir, clotureAnnee, debutAccepte, debutDuMois, estTreizieme, avances, avancee, avecTickets, bilan, bornes, chf, debutBudget, duA, estTicket, dernierSolde, duMois, enveloppes, jourLong, moisDe, nomMois, parMois, periode, plusMoisB, pointDuMois, resteAPayer, chargesFixes, chercher, frequentes, OUVRIR_DEPENSE, type Payeur, finsAChoisir, soldeEstime, estPayee, toutesCategories, tropVite, enveloppesTropPetites, valeurDe, vivants,
   type APayer, type Avenir, type Bilan, type Categorie, type CompteSolde, type Depense, type Enveloppe, type Poste, type Solde,
 } from "./donnees";
@@ -521,7 +521,7 @@ function bulles(postes: Poste[], mois: string): Bulle[] {
   return liste.sort((a, b) => b.c - a.c || a.nom.localeCompare(b.nom));
 }
 
-function Charges({ postes, b, mois, noms, proprio, ouvrir, onChacun, onNouveau, onGroupe, today }: Vue & { onChacun: (p: Personne) => void; onNouveau: (n: Nouveau) => void; onGroupe: (g: string) => void; today: string }) {
+function Charges({ postes, b, mois, noms, proprio, ouvrir, onChacun, onNouveau, onGroupe, onCanaux, today }: Vue & { onChacun: (p: Personne) => void; onNouveau: (n: Nouveau) => void; onGroupe: (g: string) => void; onCanaux: () => void; today: string }) {
   const liste = bulles(postes, mois);
   // Les charges fixes du mois en cours, à cocher quand elles sont payées (le solde estimé des comptes en tient compte).
   const fixes = mois === moisDe(today) ? [...chargesFixes(postes, mois, "commun"), ...chargesFixes(postes, mois, "facture")] : [];
@@ -572,7 +572,7 @@ function Charges({ postes, b, mois, noms, proprio, ouvrir, onChacun, onNouveau, 
             return (
               <li key={p.id} className={ok ? "fait" : ""}><div className="corvee">
                 <button type="button" className="coche" aria-pressed={ok} aria-label={`${p.nom} : payé`} onClick={() => { vibrer(ok ? 4 : 12); cocherCharge(p.id, mois, !ok); }}>{ok && <Coche />}</button>
-                <button type="button" className="stock-ligne" onClick={() => ouvrir(p.id)}><b>{p.nom}<small>{NOM_COMPTE[p.compte ?? "commun"]}</small></b><span className="compte">{chf(parMois(p, mois) ?? 0)}</span></button>
+                <button type="button" className="stock-ligne" onClick={() => ouvrir(p.id)}><b>{p.nom}<small>{NOM_COMPTE[p.compte ?? "commun"]}{p.canal ? `, ${nomCanal(p.canal)}` : ""}</small></b><span className="compte">{chf(parMois(p, mois) ?? 0)}</span></button>
               </div></li>
             );
           })}</ul>
@@ -589,6 +589,7 @@ function Charges({ postes, b, mois, noms, proprio, ouvrir, onChacun, onNouveau, 
           </button>
         ))}
       </div>
+      {postes.some((p) => aUnCanal(p) && (parMois(p, mois) ?? 0) > 0) && <button type="button" className="bouton-texte" onClick={onCanaux}>Comment chaque charge se paie</button>}
     </>
   );
 }
@@ -619,6 +620,29 @@ function Chacun({ postes, b, mois, noms, proprio, ouvrir, qui, onRetour, onNouve
         <button type="button" className="bouton-texte gauche" onClick={() => onNouveau({ sorte: "perso", qui })}>Ajouter une charge perso</button>
       </section>
       <section className="g liste-stock budget-liste"><span className="lab">Pour le foyer</span><ul>{siens.filter((p) => p.sorte === "virement").map((p) => ligne(p, "− "))}</ul></section>
+    </>
+  );
+}
+
+/* ---------- Comment chaque charge se paie (eBill, prélèvement, QR…), à la demande ---------- */
+
+function Canaux({ postes, mois, noms, proprio, ouvrir, today, onRetour }: Pick<Vue, "postes" | "mois" | "noms" | "proprio" | "ouvrir"> & { today: string; onRetour: () => void }) {
+  return (
+    <>
+      <button type="button" className="retour-agenda" onClick={onRetour}><ChevronLeft size={18} strokeWidth={2} animated={false} /> Charges</button>
+      <p className="phrase"><b>Comment chaque charge se paie.</b> Touche une ligne pour le noter ou le changer.</p>
+      {parCanal(postes, mois).map((g) => (
+        <section key={g.canal ?? "rien"} className="g liste-stock budget-liste">
+          <span className="lab">{g.canal ? nomCanal(g.canal) : "Pas encore noté"}</span>
+          <ul>{g.postes.map((p) => (
+            <li key={p.id}><button type="button" className="stock-ligne" onClick={() => ouvrir(p.id)}>
+              <b>{p.nom}<small>{p.qui ? (p.qui === proprio ? "Ta charge perso" : `Charge perso de ${noms[p.qui]}`) : p.compte === "facture" ? "Compte facture" : "Compte commun"}</small></b>
+              <span className="compte">{chf(valeurDe(p, mois) ?? 0)}{p.rythme === "an" ? " par an" : ""}</span>
+            </button></li>
+          ))}</ul>
+          {g.canal === "lsv" && <p className="aide-champ">{today <= FIN_LSV ? "Les banques suisses arrêtent le prélèvement LSV le 30 septembre 2028. D'ici là, demande à chaque entreprise de passer à eBill ou à une QR-facture." : "Les banques suisses ont arrêté le prélèvement LSV le 30 septembre 2028 : vérifie comment ces charges se paient maintenant."} Le prélèvement de PostFinance (CH-DD) continue.</p>}
+        </section>
+      ))}
     </>
   );
 }
@@ -722,6 +746,7 @@ export function PageBudget({ noms, proprio, now }: ContexteModule) {
   const [enveloppe, setEnveloppe] = useState<string | null>(null);
   const [recherche, setRecherche] = useState(false);
   const [releve, setReleve] = useState(false);
+  const [canaux, setCanaux] = useState(false);
   const [gererCats, setGererCats] = useState(false);
   const [debut, setDebut] = useState<string | null>(null);
   const [treizieme, setTreizieme] = useState<Personne | null>(null);
@@ -732,14 +757,15 @@ export function PageBudget({ noms, proprio, now }: ContexteModule) {
   const [scan, setScan] = useState(false);
   const hautAvantScan = useRef(0);
   const ouvrirScan = () => { hautAvantScan.current = document.querySelector(".defile")?.scrollTop ?? 0; setScan(true); };
-  // Le relevé s'ouvre en haut ; au retour, le Budget revient où il était (comme le scan).
+  // Le relevé et « Comment chaque charge se paie » s'ouvrent en haut ; au retour, le Budget revient où il était (comme le scan).
   const hautAvantReleve = useRef(0);
+  const ouvrirCanaux = () => { hautAvantReleve.current = document.querySelector(".defile")?.scrollTop ?? 0; setCanaux(true); };
   const ouvrirReleve = () => { hautAvantReleve.current = document.querySelector(".defile")?.scrollTop ?? 0; setReleve(true); };
   useLayoutEffect(() => {
     const page = document.querySelector(".defile");
-    if (releve) page?.scrollTo(0, 0);
+    if (releve || canaux) page?.scrollTo(0, 0);
     else if (hautAvantReleve.current) { page?.scrollTo(0, hautAvantReleve.current); hautAvantReleve.current = 0; }
-  }, [releve]);
+  }, [releve, canaux]);
   useEffect(() => { document.querySelector(".defile")?.scrollTo(0, 0); }, [partie, chacun, entreNous, point, cloture, decalage, enveloppe, recherche]);
   // Le scan s'ouvre en haut ; quand on le quitte, le Budget revient où il était.
   useLayoutEffect(() => {
@@ -748,7 +774,7 @@ export function PageBudget({ noms, proprio, now }: ContexteModule) {
     else if (hautAvantScan.current) { page?.scrollTo(0, hautAvantScan.current); hautAvantScan.current = 0; }
   }, [scan]);
   // Le geste « retour » de l'app (glisser vers la droite) ferme le détail de chacun.
-  useEffect(() => { const retour = () => { setChacun(null); setGroupe(null); setEntreNous(false); setPoint(false); setCloture(null); setEnveloppe(null); setRecherche(false); }; window.addEventListener("echo-retour", retour); return () => window.removeEventListener("echo-retour", retour); }, []);
+  useEffect(() => { const retour = () => { setChacun(null); setGroupe(null); setEntreNous(false); setCanaux(false); setPoint(false); setCloture(null); setEnveloppe(null); setRecherche(false); }; window.addEventListener("echo-retour", retour); return () => window.removeEventListener("echo-retour", retour); }, []);
 
   // Le même tableau tant que la base n'a pas changé (les calculs gardés en mémoire, comme la clôture, en dépendent).
   const depenses = useMemo(() => donnees ? avecTickets(donnees.depenses, donnees.tickets, debutBudget(donnees.postes)) : [], [donnees]);
@@ -780,6 +806,7 @@ export function PageBudget({ noms, proprio, now }: ContexteModule) {
   if (enveloppe) return <><DetailEnveloppe {...vue} cat={enveloppe} depenses={depenses} categories={categories} today={today} onRetour={() => setEnveloppe(null)} onDepense={setFeuilleDep} onNouveau={setNouveau} />{feuilles}</>;
   if (cloture) return <><ClotureAnnee postes={postes} depenses={depenses} categories={categories} annee={cloture} today={today} onRetour={() => setCloture(null)} />{feuilles}</>;
   if (point) return <><PointDuMois postes={postes} mois={mois} noms={noms} proprio={proprio} depenses={depenses} categories={categories} apayer={apayer} today={today} onRetour={() => setPoint(false)} onCategorie={setEnveloppe} />{feuilles}</>;
+  if (canaux) return <><Canaux {...vue} today={today} onRetour={() => setCanaux(false)} />{feuilles}</>;
   if (entreNous) return <><EntreNous depenses={depenses} categories={categories} noms={noms} proprio={proprio} onRetour={() => setEntreNous(false)} onDepense={(d) => setFeuilleDep({ depense: d })} />{feuilles}</>;
   if (chacun) return <><Chacun {...vue} qui={chacun} onRetour={() => setChacun(null)} onNouveau={setNouveau} onTreizieme={() => setTreizieme(chacun)} />{feuilles}</>;
   if (groupe) return (
@@ -825,7 +852,7 @@ export function PageBudget({ noms, proprio, now }: ContexteModule) {
       {/* key : la partie se redessine au changement de mois (le lot « Mouvement » la fait alors glisser du bon côté).
           Un Fragment, pour que ses blocs restent des enfants directs de la page (l'arrivée en cascade). Les feuilles restent en dehors. */}
       <Fragment key={mois}>
-      {partie === "charges" ? <Charges {...vue} today={today} onChacun={setChacun} onNouveau={setNouveau} onGroupe={setGroupe} />
+      {partie === "charges" ? <Charges {...vue} today={today} onChacun={setChacun} onNouveau={setNouveau} onGroupe={setGroupe} onCanaux={ouvrirCanaux} />
         : partie === "comptes" ? <Comptes {...vue} soldes={soldes} depenses={depenses} apayer={apayer} today={today} onSolde={setSolde} onNouveau={setNouveau} onGroupe={setGroupe} />
         : <Mois {...vue} depenses={depenses} categories={categories} apayer={apayer} today={today} onChacun={setChacun} onPartie={(p) => poserReglage("budgetPartie", p)} onPoint={() => setPoint(true)} onEnveloppe={setEnveloppe} onDepense={setFeuilleDep} onChercher={() => setRecherche(true)} onScanner={ouvrirScan} onReleve={ouvrirReleve} onDebut={setDebut} onCloture={setCloture} />}
       </Fragment>

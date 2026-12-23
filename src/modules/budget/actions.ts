@@ -97,7 +97,7 @@ export async function recalculerVirements(mois: string, par?: Personne): Promise
   toast("Virements recalculés selon les salaires", annuler(() => db.budget_postes.bulkPut([cibles[0]!, cibles[1]!])));
   return true;
 }
-export const changerPoste = (id: string, x: Partial<Pick<Poste, "nom" | "compte" | "note" | "echeance" | "groupe" | "partage">>) => db.budget_postes.update(id, x);
+export const changerPoste = (id: string, x: Partial<Pick<Poste, "nom" | "compte" | "note" | "echeance" | "groupe" | "partage" | "canal">>) => db.budget_postes.update(id, x);
 // Arrêter un poste à partir d'un mois : il reste dans les mois d'avant.
 export async function arreterPoste(p: Poste, mois: string) {
   await db.budget_postes.update(p.id, { fin: mois });

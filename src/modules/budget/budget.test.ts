@@ -9,7 +9,7 @@ vi.stubGlobal("localStorage", { getItem: (k: string) => stock.get(k) ?? null, se
 
 import { db } from "../../data/db";
 import { GENRES } from "../../sync/genres";
-import { ajouterAPayer, ajouterCategorie, ajouterTreizieme, demarrerMois, ajouterDepense, ajouterPoste, arreterPoste, changerCompteAPayer, choisirFin, cocherCharge, renommerCategorie, retirerCategorie, changerValeur, modifierDepense, commencer, estPaye, marquerPaye, noterSolde, payer, recalculerVirements, rembourser, retirerDerniereValeur, voirPoint, noterReleve } from "./actions";
+import { ajouterAPayer, ajouterCategorie, ajouterTreizieme, demarrerMois, ajouterDepense, ajouterPoste, arreterPoste, changerCompteAPayer, changerPoste, choisirFin, cocherCharge, renommerCategorie, retirerCategorie, changerValeur, modifierDepense, commencer, estPaye, marquerPaye, noterSolde, payer, recalculerVirements, rembourser, retirerDerniereValeur, voirPoint, noterReleve } from "./actions";
 import {
   DEPART, aRemplir, aUnPartage, avancee, avances, avecTickets, bilan, debutBudget, depenseDuTicket, duA, echeancesDu, bornes, changer, chf, cleCategorie, dernierSolde, duMois, effets, enveloppes, historique, lireMontant, moisDe, nettoyerAPayer, nettoyerCategorie, nettoyerDepense, nettoyerPoste,
   nettoyerSolde, nettoyerPointVu, questionsDuPoint, nomMois, parMois, periode, plusMoisB, posteRempli, proposerVirements, toutesCategories, valeurDe, type Depense, type Poste,
@@ -17,7 +17,7 @@ import {
 import { budget } from "./index";
 import { OUTILS_BUDGET } from "./outilsEcho";
 import { lirePostes } from "./calendrier";
-import { PART_PLAISIR, autresAVenir, chfRond, lireQrFacture, resteDuMois, clotureAnnee, poserDebuts, alertesBudget, chercher, frequentes, enveloppesTropPetites, finsAChoisir, matinBudget, pointDuMois, projection, soldeEstime, tropVite } from "./donnees";
+import { PART_PLAISIR, parCanal, autresAVenir, chfRond, lireQrFacture, resteDuMois, clotureAnnee, poserDebuts, alertesBudget, chercher, frequentes, enveloppesTropPetites, finsAChoisir, matinBudget, pointDuMois, projection, soldeEstime, tropVite } from "./donnees";
 import type { Action, ContexteEcho } from "../../lib/echo/outils";
 
 // Un foyer d'essai (des chiffres ronds, pas ceux d'un vrai foyer).
@@ -1105,5 +1105,31 @@ describe("V2 : le relevé de la banque (BU7)", () => {
     toast.mockClear();
     expect(await noterReleve({ compte: "commun", charges: [], factures: [], depenses: [] }, now)).toBe(0);
     expect(toast).not.toHaveBeenCalled();
+  });
+});
+
+describe("comment chaque charge se paie", () => {
+  const listes = [
+    poste({ id: "Loyer", sorte: "foyer", compte: "commun" }, 180_000), poste({ id: "Salle", sorte: "perso", qui: "moi", canal: "lsv" }, 5_000),
+    poste({ id: "Assurance", sorte: "foyer", compte: "facture", rythme: "an", canal: "ebill" }, 60_000), poste({ id: "Courses", sorte: "foyer", compte: "commun", cat: "courses" }, 80_000),
+    poste({ id: "Salaire", sorte: "revenu", qui: "moi" }, 500_000), poste({ id: "Vide", sorte: "foyer", compte: "commun" }, 0),
+  ];
+  it("range les charges fixes par façon de payer : les prélèvements LSV d'abord, ce qui reste à noter à la fin", () => {
+    expect(parCanal(listes, "2026-12").map((g) => [g.canal, g.postes.map((p) => p.id)])).toEqual([["lsv", ["Salle"]], ["ebill", ["Assurance"]], [null, ["Loyer"]]]);
+  });
+  it("laisse de côté une charge arrêtée", () => {
+    expect(parCanal([{ ...listes[1], fin: "2026-12" }], "2026-12")).toEqual([]);
+  });
+  it("garde une façon de payer connue après la synchro, jette une inconnue, et ne change aucun total", () => {
+    expect(nettoyerPoste(listes[2])?.canal).toBe("ebill");
+    expect(nettoyerPoste({ ...listes[2], canal: "pigeon" })).not.toHaveProperty("canal");
+    expect(bilan(listes, "2026-12")).toEqual(bilan(listes.map(({ canal: _c, ...p }) => p), "2026-12"));
+  });
+  it("se note et s'efface sur le poste, sans toucher aux montants", async () => {
+    await db.budget_postes.put(listes[0]);
+    await changerPoste("Loyer", { canal: "permanent" });
+    expect(await db.budget_postes.get("Loyer")).toEqual({ ...listes[0], canal: "permanent" });
+    await changerPoste("Loyer", { canal: undefined });
+    expect((await db.budget_postes.get("Loyer"))?.canal).toBeUndefined();
   });
 });
