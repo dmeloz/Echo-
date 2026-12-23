@@ -4,6 +4,13 @@ export interface Nouveaute { jour: string; titre: string; points: string[] }
 
 export const NOUVEAUTES: Nouveaute[] = [
   {
+    jour: "2026-12-23", titre: "Comment chaque charge se paie",
+    points: [
+      "Budget, Charges : touche une charge pour noter si elle se paie par eBill, ordre permanent, QR-facture, TWINT, carte ou prélèvement (LSV).",
+      "« Comment chaque charge se paie », en bas des Charges, les range par façon de payer. Les prélèvements LSV passent en premier : les banques les arrêtent le 30 septembre 2028.",
+    ],
+  },
+  {
     jour: "2026-12-23", titre: "Un document devient des rendez-vous",
     points: [
       "Agenda, « Ajouter depuis un document » : une photo, un PDF ou le texte d'un mail. Echo relève les dates, tu vérifies la liste, et rien n'est ajouté avant ton toucher.",

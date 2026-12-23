@@ -91,9 +91,11 @@ export interface Valeur { des: string; c: number; une?: boolean; quand: number; 
 // fins : pour une enveloppe (ou la part du plaisir), ce qui a été choisi à la fin d'un mois pour son reste (clé : le mois fini).
 // payes : pour une charge du foyer, le jour où elle a été cochée « payée », par mois.
 // debuts : sur la Part du plaisir seulement, le jour où un mois a été démarré à la main (clé : le mois).
+// canal : comment la charge se paie (eBill, prélèvement LSV…), si on l'a noté. Une étiquette : aucun calcul ne la lit.
 // partage : pour une charge du foyer, la part payée par « moi », en pour cent (50 = moitié-moitié). Absent : selon les salaires (V2, BU1).
+export type Canal = "ebill" | "permanent" | "qr" | "twint" | "carte" | "lsv";
 export interface Poste {
-  id: string; nom: string; sorte: Sorte; qui?: Personne; compte?: Compte; rythme: Rythme; partage?: number;
+  id: string; nom: string; sorte: Sorte; qui?: Personne; compte?: Compte; rythme: Rythme; partage?: number; canal?: Canal;
   groupe?: string; cat?: string; note?: string; echeance?: string; valeurs: Valeur[]; fin?: string; cree: number;
   fins?: Record<string, Fin>; payes?: Record<string, string>; debuts?: Record<string, string>;
 }
@@ -408,6 +410,18 @@ export function dernierSolde(soldes: Solde[], compte: CompteSolde): Solde | null
 // Une charge est comptée comme sortie quand elle est cochée « payée », ou de toute façon une fois son mois passé.
 export const chargesFixes = (postes: Poste[], mois: string, compte: Compte) =>
   postes.filter((p) => p.sorte === "foyer" && !p.cat && p.rythme === "mois" && (p.compte ?? "commun") === compte && (parMois(p, mois) ?? 0) > 0);
+// Une charge fixe a une façon de se payer ; une enveloppe (« Courses ») est faite de dépenses, un virement n'est pas une facture.
+export const aUnCanal = (p: Poste) => (p.sorte === "foyer" && !p.cat) || p.sorte === "perso";
+export const CANAUX: Array<[Canal, string]> = [["ebill", "eBill"], ["permanent", "Ordre permanent"], ["qr", "QR-facture"], ["twint", "TWINT"], ["carte", "Carte"], ["lsv", "Prélèvement (LSV)"]];
+export const nomCanal = (c: Canal) => CANAUX.find(([id]) => id === c)![1];
+// Le dernier jour du prélèvement LSV⁺/BDD dans les banques suisses (SIX). Celui de PostFinance (CH-DD) continue.
+export const FIN_LSV = "2028-09-30";
+// Les charges fixes d'un mois, rangées par façon de payer : les prélèvements d'abord (il faudra les changer), puis celles qui restent à noter, à la fin.
+export function parCanal(postes: Poste[], mois: string): Array<{ canal: Canal | null; postes: Poste[] }> {
+  const charges = postes.filter((p) => aUnCanal(p) && (parMois(p, mois) ?? 0) > 0).sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+  const ordre: Array<Canal | null> = ["lsv", ...CANAUX.map(([id]) => id).filter((id) => id !== "lsv"), null];
+  return ordre.map((canal) => ({ canal, postes: charges.filter((p) => (p.canal ?? null) === canal) })).filter((g) => g.postes.length > 0);
+}
 export const estPayee = (p: Poste, mois: string) => !!p.payes?.[mois];
 
 // Le solde d'un compte aujourd'hui, estimé à partir du dernier solde noté et de ce qu'Echo sait depuis :
@@ -756,6 +770,7 @@ export function nettoyerPoste(x: unknown): Poste | null {
     rythme: o.rythme === "an" ? "an" : "mois", ...(txt(o.groupe, 40).trim() ? { groupe: txt(o.groupe, 40).trim() } : {}), ...(txt(o.cat, 40) ? { cat: txt(o.cat, 40) } : {}),
     ...(txt(o.note, 200) ? { note: txt(o.note, 200) } : {}), ...(/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(echeance) ? { echeance } : {}),
     ...(sorte === "foyer" && Number.isInteger(o.partage) && (o.partage as number) >= 0 && (o.partage as number) <= 100 ? { partage: o.partage as number } : {}),
+    ...(CANAUX.some(([id]) => id === o.canal) ? { canal: o.canal as Canal } : {}),
     valeurs, ...(MOIS_ISO.test(fin) ? { fin } : {}), cree: nb(o.cree) ?? Date.now(),
     ...nettoyerFins(o.fins), ...nettoyerPayes(o.payes), ...(id === PART_PLAISIR ? nettoyerDebuts(o.debuts) : {}),
   };

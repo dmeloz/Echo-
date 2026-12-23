@@ -8,7 +8,7 @@ import { vibrer } from "../../lib/gestes";
 import type { Noms, Personne } from "../../lib/types";
 import { ajouterCategorie, ajouterDepense, ajouterTreizieme, demarrerMois, renommerCategorie, retirerCategorie, ajouterPoste, modifierDepense, retirerDepense, arreterPoste, changerPoste, changerValeur, noterSolde, recalculerVirements, retirerDerniereValeur } from "./actions";
 import {
-  AVANCE_MAX, CATS_BASE, DEBUT, JOURS_MIN, RETARD_MAX, aUnPartage, chf, debutAccepte, debutDuMois, periode, ecrire, effets, estTicket, jourLong, historique, lireMontant, nomMois, plusMoisB, proposerVirements, toutesCategories, valeurDe,
+  AVANCE_MAX, CANAUX, CATS_BASE, DEBUT, JOURS_MIN, RETARD_MAX, aUnCanal, aUnPartage, chf, debutAccepte, debutDuMois, periode, ecrire, effets, estTicket, jourLong, historique, lireMontant, nomMois, plusMoisB, proposerVirements, toutesCategories, valeurDe,
   type Categorie, type ChoixTreizieme, type Compte, type Frequente, type CompteSolde, type Depense, type Effet, type Payeur, type Poste, type Rythme, type Sorte,
 } from "./donnees";
 
@@ -136,6 +136,15 @@ export function FeuilleChanger({ poste, postes, mois, noms, proprio, onFermer }:
             {([["commun", "Compte commun"], ["facture", "Compte facture"]] as const).map(([id, nom]) =>
               <button key={id} type="button" className="puce" aria-pressed={(poste.compte ?? "commun") === id} onClick={() => { vibrer(4); changerPoste(poste.id, { compte: id }); }}>{nom}</button>)}
           </div>
+        </div>
+      )}
+      {aUnCanal(poste) && (
+        <div className="champ"><span className="lab">Comment ça se paie</span>
+          <div className="puces" role="group" aria-label="Comment ça se paie">
+            {CANAUX.map(([id, nom]) =>
+              <button key={id} type="button" className="puce" aria-pressed={poste.canal === id} onClick={() => { vibrer(4); changerPoste(poste.id, { canal: poste.canal === id ? undefined : id }); }}>{nom}</button>)}
+          </div>
+          <p className="aide-champ">C'est noté dès que tu touches.</p>
         </div>
       )}
       {poste.sorte === "foyer" && <Partage poste={poste} noms={noms} />}

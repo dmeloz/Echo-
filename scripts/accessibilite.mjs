@@ -129,6 +129,18 @@ try {
 
   await aller("maison"); await lire("maison");
   await aller("budget"); await lire("budget");
+  // Une charge payée par prélèvement, puis « Comment chaque charge se paie ».
+  await page.getByRole("button", { name: "Commencer" }).click();
+  await page.getByRole("tab", { name: "Charges" }).click();
+  await page.locator(".budget-bulle", { hasText: "Loyer" }).click();
+  await page.locator("#b-montant").fill("1800");
+  await page.getByRole("button", { name: "Prélèvement (LSV)" }).click();
+  await page.locator('.puce[aria-pressed="true"]', { hasText: "LSV" }).waitFor();
+  await lire("budget-charge", ".feuille");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await page.getByRole("button", { name: "Comment chaque charge se paie" }).click();
+  await page.getByText("30 septembre 2028").waitFor();
+  await lire("budget-canaux");
   await aller("reglages"); await lire("reglages");
 } finally {
   writeFileSync(`${DOSSIER}/rapport.json`, JSON.stringify(rapport, null, 1));
