@@ -1,0 +1,1 @@
+import{E as e,S as t}from"./db-CQ62lu4v.js";import{oa as n,sa as r}from"./index-ixjf-HFt.js";var i=e(t(),1);function a({children:e}){let t=n(),a=r();return t&&a?(0,i.createPortal)(e,a):e}export{a as t};
