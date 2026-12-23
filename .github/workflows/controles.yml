@@ -1,0 +1,73 @@
+name: Contrôles
+
+# Sur chaque proposition (pull request) : les mêmes contrôles que la mise en ligne, sans rien publier.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: controles-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run verifier
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run accessibilite
+      - run: npm run duo
+
+  surete:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run paquets
+      - run: npm run verrous
+
+  # Les écrans clés dans WebKit (le moteur de Safari), comparés à la branche visée : un tableau dans le résumé, les images à télécharger.
+  ecrans:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: avant
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci && npx vite build
+      # Une vieille branche visée peut ne pas contenir l'app : rien à construire, donc rien à comparer.
+      - run: npm ci && npx vite build
+        if: hashFiles('avant/package.json') != ''
+        working-directory: avant
+      - run: npx playwright install --with-deps webkit
+      # La version en ligne peut planter dans WebKit : la proposition qui la répare ne doit pas être bloquée pour autant.
+      - run: npm run captures -- prendre avant ecrans/avant
+        continue-on-error: true
+      - run: npm run captures -- prendre . ecrans/apres
+      - run: npm run captures -- comparer ecrans/avant ecrans/apres ecrans/differences
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ecrans
+          path: ecrans
+          retention-days: 14

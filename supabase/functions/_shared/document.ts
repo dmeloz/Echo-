@@ -1,0 +1,17 @@
+// Un document envoyé par l'app pour être lu : une photo ou un PDF, vérifié avant de partir chez Claude.
+// À part des fonctions pour que la photo d'horaires et l'import de l'Agenda aient la même porte d'entrée.
+import type Anthropic from "npm:@anthropic-ai/sdk@1.12.0";
+
+export const MAX_DOCUMENT = 7_000_000; // caractères base64 (~5 Mo)
+const IMAGES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
+// Un PDF léger peut cacher des centaines de pages, payées à la page : au-delà, on refuse avant de lire. Environ 20 pages.
+export const MAX_JETONS = 60_000;
+
+// Le bloc à donner à Claude, ou null si ce n'est ni une photo ni un vrai PDF de taille raisonnable.
+export function blocDocument(donnee: unknown, type: unknown): Anthropic.Beta.BetaImageBlockParam | Anthropic.Beta.BetaRequestDocumentBlock | null {
+  if (typeof donnee !== "string" || !donnee || donnee.length > MAX_DOCUMENT) return null;
+  // « JVBERi » : les premiers octets d'un PDF (« %PDF ») écrits en base64.
+  if (type === "application/pdf") return donnee.startsWith("JVBERi") ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: donnee } } : null;
+  const image = IMAGES.find((t) => t === type);
+  return image ? { type: "image", source: { type: "base64", media_type: image, data: donnee } } : null;
+}
