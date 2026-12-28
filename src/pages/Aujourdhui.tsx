@@ -87,6 +87,9 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
   // « Ensuite » peut montrer tout, seulement ce qui est pour soi, ou ce qui est pour l'autre (gardé sur le téléphone).
   const filtre = useReglage<Filtre>("filtreQui", "tout");
   const lautre = autre(proprio);
+  // « Plus tard » sur la ligne du foyer : elle revient deux semaines après (un téléphone seul par choix n'est pas harcelé).
+  const relierPlusTard = useReglage<number>("relierPlusTard", 0);
+  const direRelier = pasRelie && !!onRelier && now.getTime() - relierPlusTard > 14 * 86_400_000;
   const garde = (t: Tache) => filtre === "tout" || t.qui === "nous" || t.qui === (filtre === "moi" ? proprio : lautre);
   const resteTout = liste.slice(1);
   const reste = resteTout.filter(garde);
@@ -204,9 +207,10 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
       {ciel && <p className="ciel">{ciel}</p>}
       {/* Un téléphone hors du foyer garde tout pour lui : ça se dit ici, pas seulement dans les Réglages
           (audit du 28/12 : un nouveau téléphone est resté seul onze jours sans que personne le voie). */}
-      {pasRelie && onRelier && (
+      {direRelier && (
         <p className="autre-fait a-voir">Ce téléphone n'est pas relié au foyer : {noms[lautre]} ne voit pas ce que tu notes ici.{" "}
-          <button type="button" className="bouton-texte" onClick={onRelier}>Relier</button>
+          <button type="button" className="bouton-texte" onClick={onRelier}>Relier</button>{" "}
+          <button type="button" className="bouton-texte discret" onClick={() => poserReglage("relierPlusTard", now.getTime())}>Plus tard</button>
         </p>
       )}
       {parLautre.length > 0 && (

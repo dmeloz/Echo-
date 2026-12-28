@@ -3,7 +3,7 @@
 // La clé Anthropic reste ici (secret ANTHROPIC_API_KEY) : elle n'est jamais dans l'app. Le document n'est pas gardé.
 // Qui peut l'appeler : un membre connecté d'un foyer, ou le code secret du foyer (voir ../_shared/garde.ts). Appels comptés.
 import Anthropic from "npm:@anthropic-ai/sdk@1.12.0";
-import { MAX_CORPS, MAX_JETONS, blocDocument } from "../_shared/document.ts";
+import { MAX_CORPS, MAX_JETONS, blocDocument, lireBorne } from "../_shared/document.ts";
 import { garder } from "../_shared/garde.ts";
 import { arret, journalCout } from "../_shared/reponse.ts";
 import { GENRES, JOURS, MAX_LIGNES, nettoyer } from "./nettoyer.ts";
@@ -76,13 +76,12 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors(origine) });
   if (req.method !== "POST") return repondre({ erreur: "methode" }, 405, origine);
 
-  // La photo est reçue en entier AVANT toute réponse, même un refus : sinon le refus n'arrive pas à l'app,
-  // qui attend jusqu'à la coupure du serveur (vu le 28/12/2026 sur lire-ticket, même garde ici).
-  // Sans taille annoncée (envoi en morceaux), rien n'est lu : l'app envoie toujours un corps de taille connue.
-  const taille = Number(req.headers.get("content-length") ?? NaN);
-  if (!Number.isFinite(taille) || taille > MAX_CORPS) { await req.body?.cancel().catch(() => {}); return repondre({ erreur: "gros" }, Number.isFinite(taille) ? 413 : 411, origine); }
-  let recu: string;
-  try { recu = await req.text(); } catch { return repondre({ erreur: "requete" }, 400, origine); }
+  // Ni session ni code : refus tout de suite, sans rien lire (l'app ne l'envoie plus dans ce cas).
+  if (!req.headers.get("authorization") && !req.headers.get("x-echo-code")) { await req.body?.cancel().catch(() => {}); return repondre({ erreur: "code" }, 401, origine); }
+  // Le document est reçu en entier avant toute autre réponse, même un refus (voir lireBorne).
+  let recu: string | null;
+  try { recu = await lireBorne(req, MAX_CORPS); } catch { return repondre({ erreur: "requete" }, 400, origine); }
+  if (recu === null) return repondre({ erreur: "gros" }, 413, origine);
 
   const g = await garder(req, "lire-agenda", { parPersonne: 15, tous: 40 });
   if (!g.ok) return repondre({ erreur: g.erreur }, g.statut, origine);
