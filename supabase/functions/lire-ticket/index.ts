@@ -7,9 +7,16 @@ import { arret, journalCout } from "../_shared/reponse.ts";
 
 const ORIGINES = ["https://dmeloz.github.io", "http://localhost:5173", "http://localhost:4173"];
 const MAX_IMAGE = 7_000_000; // caractères base64 (~5 Mo)
+const MAX_CORPS = MAX_IMAGE + 100_000; // la photo, plus la liste de courses
 const TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
 const LIEUX = ["frigo", "congelateur", "placard", "maison", "aucun"] as const;
 const MAX_LIGNES = 80, MAX_COURSES = 80;
+// La fonction est coupée par le serveur vers 150 secondes, sans réponse lisible pour l'app. La lecture par l'IA s'arrête donc avant,
+// réessais compris, pour répondre « long » : l'app peut alors le dire et proposer deux photos.
+const DELAI_LECTURE = 100_000;
+const DELAI_CORPS = 40_000; // l'envoi de la photo, au plus
+const DELAI_TOTAL = 130_000; // envoi + lecture : sous la coupure du serveur (150 s) et sous l'attente de l'app (140 s)
+const MAX_VIDE = 4 * MAX_CORPS;
 
 const SCHEMA = {
   type: "object",
@@ -108,17 +115,55 @@ function nettoyer(lu: unknown, courses: string[]) {
   };
 }
 
+// Le corps de la demande, lu morceau par morceau : la taille annoncée par l'en-tête ne fait pas foi (elle peut manquer).
+// Trop gros : le reste est reçu sans être gardé, pour que le refus arrive, puis coupé au-delà de MAX_VIDE. Trop lent : coupé.
+async function recevoir(req: Request): Promise<string | { erreur: "image" | "requete" | "long" }> {
+  const lecteur = req.body?.getReader();
+  if (!lecteur) return { erreur: "requete" };
+  let lent = false;
+  const minuteur = setTimeout(() => { lent = true; lecteur.cancel().catch(() => {}); }, DELAI_CORPS);
+  const morceaux: Uint8Array[] = [];
+  let taille = 0;
+  try {
+    for (;;) {
+      const { done, value } = await lecteur.read();
+      if (done) break;
+      taille += value.length;
+      if (taille <= MAX_CORPS) morceaux.push(value);
+      else { morceaux.length = 0; if (taille > MAX_VIDE) { await lecteur.cancel().catch(() => {}); break; } }
+    }
+  } catch { return { erreur: lent ? "long" : "requete" }; }
+  finally { clearTimeout(minuteur); }
+  if (lent) return { erreur: "long" };
+  if (taille > MAX_CORPS) return { erreur: "image" };
+  const tout = new Uint8Array(taille);
+  let ou = 0;
+  for (const m of morceaux) { tout.set(m, ou); ou += m.length; }
+  return new TextDecoder().decode(tout);
+}
+
 Deno.serve(async (req) => {
   const origine = req.headers.get("origin");
   if (req.method === "OPTIONS") return new Response(null, { headers: cors(origine) });
   if (req.method !== "POST") return repondre({ erreur: "methode" }, 405, origine);
+
+  // La photo est reçue en entier AVANT toute réponse, même un refus. Le 28/12/2026, un téléphone qui n'était plus dans le foyer
+  // a été refusé pendant que sa photo de 2 Mo arrivait encore : le refus n'est jamais parvenu à l'app, qui a attendu 160 s
+  // jusqu'à la coupure du serveur (503 vide), sans que l'IA ait été appelée.
+  const depart = Date.now();
+  const recu = await recevoir(req);
+  if (typeof recu !== "string") {
+    console.warn("[lire-ticket]", `corps ${recu.erreur}`, `${Date.now() - depart} ms`);
+    return repondre({ erreur: recu.erreur }, recu.erreur === "image" ? 413 : recu.erreur === "long" ? 408 : 400, origine);
+  }
 
   const g = await garder(req, "lire-ticket", { parPersonne: 15, tous: 40 });
   if (!g.ok) return repondre({ erreur: g.erreur }, g.statut, origine);
   if (!Deno.env.get("ANTHROPIC_API_KEY")) return repondre({ erreur: "cle" }, 503, origine);
 
   let corps: { image?: string; type?: string; courses?: unknown };
-  try { corps = await req.json(); } catch { return repondre({ erreur: "requete" }, 400, origine); }
+  try { corps = JSON.parse(recu); } catch { return repondre({ erreur: "requete" }, 400, origine); }
+  if (!corps || typeof corps !== "object") return repondre({ erreur: "requete" }, 400, origine);
   const { image, type } = corps;
   if (typeof image !== "string" || !image || image.length > MAX_IMAGE) return repondre({ erreur: "image" }, 400, origine);
   if (!TYPES.includes(type as typeof TYPES[number])) return repondre({ erreur: "image" }, 400, origine);
@@ -127,6 +172,9 @@ Deno.serve(async (req) => {
     .map((c) => texte(c, 60)).filter(Boolean))];
 
   const client = new Anthropic();
+  const debut = Date.now();
+  // Le délai couvre tout (les réessais du SDK et l'arrivée de la réponse), et le temps pris par l'envoi de la photo en est retiré.
+  const limite = AbortSignal.timeout(Math.max(5_000, Math.min(DELAI_LECTURE, DELAI_TOTAL - (debut - depart))));
   try {
     const reponse = await client.beta.messages.create({
       model: "claude-opus-5-5",
@@ -141,13 +189,16 @@ Deno.serve(async (req) => {
           { type: "text", text: CONSIGNE(courses) },
         ],
       }],
-    });
+    }, { signal: limite });
     journalCout("lire-ticket", reponse.model, reponse.usage);
     const fin = arret(reponse.stop_reason);
     if (fin) return repondre({ erreur: fin }, fin === "refus" ? 422 : 502, origine);
     const brut = reponse.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
     return repondre(nettoyer(JSON.parse(brut), courses), 200, origine);
   } catch (e) {
+    // Une ligne dans les journaux pour savoir pourquoi (jamais le contenu de la photo).
+    console.warn("[lire-ticket]", e instanceof Anthropic.APIError ? `${e.status ?? "sans réponse"} ${e.name}` : e instanceof Error ? e.name : "erreur", `${Date.now() - debut} ms`, `photo ${image.length} car.`);
+    if (limite.aborted || e instanceof Anthropic.APIConnectionTimeoutError) return repondre({ erreur: "long" }, 504, origine);
     if (e instanceof Anthropic.AuthenticationError) return repondre({ erreur: "cle" }, 503, origine);
     if (e instanceof Anthropic.RateLimitError) return repondre({ erreur: "occupe" }, 429, origine);
     if (e instanceof Anthropic.BadRequestError) return repondre({ erreur: "image" }, 400, origine);
