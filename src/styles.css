@@ -1152,6 +1152,12 @@ button.jour-repas:active { background: rgb(255 255 255 / .55); }
 .ticket-nom b i { font-style: normal; font-weight: 500; color: var(--discret); }
 .ticket-nom span { font-size: calc(13 * var(--px)); color: var(--discret); font-variant-numeric: tabular-nums; }
 .liste-ticket .non .ticket-nom b { color: var(--discret); text-decoration: line-through; }
+.liste-combien { display: flex; flex-direction: column; }
+.ligne-combien { display: flex; align-items: center; gap: var(--e5); min-height: 58px; padding: 6px 0; }
+.ligne-combien + .ligne-combien { border-top: 1px solid var(--trait); }
+.ligne-combien label { flex: 1; min-width: 0; font-size: calc(16 * var(--px)); font-weight: 600; line-height: 1.25; }
+.ligne-combien input { flex: none; width: 9.5em; min-height: 44px; padding: 8px 12px; border: 1px solid var(--trait); border-radius: var(--r2); background: var(--fond); font-size: max(1rem, 1em); text-align: right; }
+.ligne-combien input::placeholder { color: var(--discret); }
 .lieu-ticket { flex: none; min-height: 36px; white-space: nowrap; }
 .lieu-ticket.aucun { background: transparent; color: var(--discret); border-style: dashed; }
 .lieu-ticket:disabled { opacity: .4; }

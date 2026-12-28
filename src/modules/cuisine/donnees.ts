@@ -27,7 +27,8 @@ export interface Article { id: string; nom: string; qte: string; rayon: Rayon; p
 // Ce qu'Echo retient d'un produit : son rayon, et quand on l'a acheté (pour le remettre tout seul).
 // ou : dans quel magasin on l'achète, d'après les tickets (le nom de l'enseigne, et combien de fois).
 // base : un basique du foyer (coché dans « Vos basiques ») : il compte comme habituel dès le premier achat, sans attendre trois achats.
-export interface Habitude { cle: string; nom: string; qte: string; rayon: Rayon; achats: number[]; refus: number; pause?: number; ou?: Record<string, number>; base?: boolean }
+export interface Habitude { cle: string; nom: string; qte: string; rayon: Rayon; achats: number[]; refus: number; pause?: number; ou?: Record<string, number>; base?: boolean; format?: string }
+// format : comment ce produit s'achète d'habitude (« 6 x 1 L », « 10 », « 1 kg »), dit une fois après un ticket qui ne l'écrit pas.
 // Le repas du soir d'un jour. Quand Echo le propose : ses ingrédients, s'il vient du congélateur, la gamelle du midi.
 // propose = pas encore validé (la barre « Proposition d'Echo »).
 export interface Repas { jour: string; plat: string; ingredients?: Lu[]; duStock?: string[]; congele?: boolean; gamelle?: string; propose?: boolean }
@@ -199,7 +200,7 @@ export function habituelsDus(habitudes: Habitude[], courses: Article[], now: num
 // Après un achat : Echo s'en souvient (les huit derniers suffisent).
 export function apresAchat(h: Habitude | undefined, a: Article): Habitude {
   const achats = [...new Set([...(h?.achats ?? []), a.fait ?? Date.now()])].sort((x, y) => x - y).slice(-8);
-  return { cle: cleDe(a.nom), nom: a.nom, qte: a.qte, rayon: a.rayon, achats, refus: 0, ...(h?.ou ? { ou: h.ou } : {}), ...(h?.base ? { base: true } : {}) };
+  return { cle: cleDe(a.nom), nom: a.nom, qte: a.qte, rayon: a.rayon, achats, refus: 0, ...(h?.ou ? { ou: h.ou } : {}), ...(h?.base ? { base: true } : {}), ...(h?.format ? { format: h.format } : {}) };
 }
 // On retire un produit qu'Echo avait remis : il attend un tour de plus, et arrête au troisième refus.
 export function apresRefus(h: Habitude, now: number): Habitude {
@@ -332,7 +333,7 @@ export function nettoyerHabitude(x: unknown): Habitude | null {
     const nom = nomMagasin(m), fois = nb(n);
     return nom && fois !== null && fois >= 1 ? [[nom, Math.min(999, Math.round(fois))]] : [];
   }));
-  return { cle, nom, qte: txt(o.qte, 20), rayon: estRayon(o.rayon) ? o.rayon : "autre", achats, refus: Math.max(0, Math.min(9, nb(o.refus) ?? 0)), ...(pause ? { pause } : {}), ...(Object.keys(ou).length ? { ou } : {}), ...(o.base === true ? { base: true } : {}) };
+  return { cle, nom, qte: txt(o.qte, 20), rayon: estRayon(o.rayon) ? o.rayon : "autre", achats, refus: Math.max(0, Math.min(9, nb(o.refus) ?? 0)), ...(pause ? { pause } : {}), ...(Object.keys(ou).length ? { ou } : {}), ...(o.base === true ? { base: true } : {}), ...(txt(o.format, 20).trim() ? { format: txt(o.format, 20).trim() } : {}) };
 }
 export function nettoyerRepas(x: unknown): Repas | null {
   const o = obj(x), jour = txt(o.jour, 10), plat = txt(o.plat, 80).trim(), gamelle = txt(o.gamelle, 80).trim();
@@ -362,7 +363,8 @@ export function nettoyerGouts(x: unknown): Gouts | null {
 /* ---------- Le ticket de caisse (lu par photo) ---------- */
 
 export type Rangement = Lieu | "aucun"; // « aucun » = ne va pas au stock (sac, consigne…)
-export interface LigneTicket { nom: string; qte: string; prix: number; lieu: Rangement; jours: number; course: string; sur: boolean }
+// dit : la quantité vient de la personne (question « Combien ? »), pas du ticket ; Echo la retient pour la prochaine fois.
+export interface LigneTicket { nom: string; qte: string; prix: number; lieu: Rangement; jours: number; course: string; sur: boolean; dit?: boolean; place?: boolean; lu?: string }
 export interface LectureTicket { lisible: boolean; magasin: string; date: string; total: number; monnaie: "CHF" | "EUR"; lignes: LigneTicket[]; remarque: string }
 // Le ticket gardé : le magasin, le jour, le total et les prix (pour le budget, plus tard).
 export interface Ticket { id: string; magasin: string; date: string; total: number; monnaie: "CHF" | "EUR"; lignes: Array<{ nom: string; qte: string; prix: number }>; par: Personne; cree: number }
@@ -385,7 +387,10 @@ export function nettoyerLecture(x: unknown, courses: string[]): LectureTicket {
     const lieu: Rangement = LIEUX.find((k) => k.id === i.lieu)?.id ?? "aucun";
     const j = nb(i.jours);
     const course = typeof i.course === "string" && libres.delete(i.course) ? i.course : "";
-    return [{ nom, qte: txt(i.qte, 20).trim(), prix: prix(i.prix), lieu, jours: lieu === "frigo" && j !== null && Number.isInteger(j) && j > 0 && j <= 60 ? j : 0, course, sur: i.sur !== false }];
+    // Un produit relié à un article de la liste prend le nom de cet article : le mot de la maison, le même partout.
+    // Le nom de la liste devient celui du stock ; le ticket gardé montre toujours ce qui a été lu (lu).
+    const maison = course && course.length <= 40 ? course[0].toUpperCase() + course.slice(1) : nom;
+    return [{ nom: maison, ...(maison !== nom ? { lu: nom } : {}), qte: txt(i.qte, 20).trim(), prix: prix(i.prix), lieu, jours: lieu === "frigo" && j !== null && Number.isInteger(j) && j > 0 && j <= 60 ? j : 0, course, sur: i.sur !== false }];
   });
   return { lisible: o.lisible === true && lignes.length > 0, magasin: txt(o.magasin, 40).trim(), date: vraiJour(date) ? date : "", total: prix(o.total), monnaie: monnaie(o.monnaie), lignes,
     remarque: brutes.length > 80 ? "Ticket très long : seules les 80 premières lignes sont lues." : txt(o.remarque, 200).trim() };
