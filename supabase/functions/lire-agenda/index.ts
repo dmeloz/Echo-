@@ -76,8 +76,6 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors(origine) });
   if (req.method !== "POST") return repondre({ erreur: "methode" }, 405, origine);
 
-  // Ni session ni code : refus tout de suite, sans rien lire (l'app ne l'envoie plus dans ce cas).
-  if (!req.headers.get("authorization") && !req.headers.get("x-echo-code")) { await req.body?.cancel().catch(() => {}); return repondre({ erreur: "code" }, 401, origine); }
   // Le document est reçu en entier avant toute autre réponse, même un refus (voir lireBorne).
   let recu: string | null;
   try { recu = await lireBorne(req, MAX_CORPS); } catch { return repondre({ erreur: "requete" }, 400, origine); }

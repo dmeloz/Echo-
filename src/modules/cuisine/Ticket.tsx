@@ -49,8 +49,8 @@ export function PhotoTicket({ onLu, discret = false }: { onLu: (lu: LectureTicke
 const RANGEMENTS: Array<{ id: Rangement; nom: string }> = [...LIEUX, { id: "aucun", nom: "Pas au stock" }];
 
 // Ce qu'Echo a lu : on décoche ce qui est faux, on corrige l'endroit d'un toucher, puis « Ranger ».
-// onRange : ce qui suit un rangement réussi (le ticket pris quand tout était coché finit aussi les courses).
-export function ApercuTicket({ lu, now, onFini, onRange }: { lu: LectureTicket; now: Date; onFini: () => void; onRange?: () => void }) {
+// finir : le ticket pris quand tout était coché finit aussi les courses (un seul Annuler pour les deux).
+export function ApercuTicket({ lu, now, onFini, finir = false }: { lu: LectureTicket; now: Date; onFini: () => void; finir?: boolean }) {
   const [lignes, setLignes] = useState(() => lu.lignes.map((l, i) => ({ ...l, id: i, garde: true })));
   const [envoi, setEnvoi] = useState(false);
   const deja = useLiveQuery(() => dejaRange(lu), [lu], false);
@@ -68,7 +68,7 @@ export function ApercuTicket({ lu, now, onFini, onRange }: { lu: LectureTicket; 
   const suivant = (r: Rangement) => RANGEMENTS[(RANGEMENTS.findIndex((x) => x.id === r) + 1) % RANGEMENTS.length].id;
   const ranger = async () => {
     setEnvoi(true);
-    try { await rangerTicket(lu, gardees, now); vibrer(12); onRange?.(); onFini(); }
+    try { await rangerTicket(lu, gardees, now, finir); vibrer(12); onFini(); }
     catch { setEnvoi(false); toast("Pas enregistré. Libère un peu de place sur le téléphone, puis réessaie."); }
   };
   const tete = [lu.magasin, libelleJour(jourDuTicket(lu, now), now).toLowerCase(), lu.total ? montant(lu.total, lu.monnaie) : ""].filter(Boolean).join(", ");

@@ -75,7 +75,7 @@ export function PageCuisine(ctx: ContexteModule) {
     return () => removeEventListener("echo-ouvrir", ouvrir);
   }, []);
 
-  if (ticket) return <ApercuTicket lu={ticket} now={now} onFini={fermerTicket} onRange={finirApres ? () => { void rangerFaits(true); } : undefined} />;
+  if (ticket) return <ApercuTicket lu={ticket} now={now} onFini={fermerTicket} finir={finirApres} />;
   if (scanner) return <Suspense fallback={null}><Scanner onQuitter={fermerScanner} /></Suspense>;
   if (batch) return <PageBatch {...ctx} semaine={batch} onQuitter={fermerBatch} />;
   if (magasin && courses) return <Magasin courses={courses} onQuitter={() => setMagasin(false)} onTicket={(lu) => { setMagasin(false); ticketFinal(lu); }} />;
