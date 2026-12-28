@@ -6,6 +6,7 @@ import { VitePWA } from "vite-plugin-pwa";
 const atelier = !!process.env.ATELIER;
 // VITE_LABO=1 : la maquette interne (Cuisine refaite à part), avec sa propre base et sans foyer, publiée en page privée.
 const labo = !!process.env.VITE_LABO;
+// Des noms de fichiers fixes : la page privée se remplace sans tout relister.
 const base = atelier || labo ? "./" : process.env.BASE || "/";
 
 const maintenant = new Date();
@@ -15,7 +16,7 @@ const dateVersion = maintenant.toLocaleDateString("fr-FR", { day: "numeric", mon
 export default defineConfig({
   base,
   // ATELIER=1 : construit aussi l'atelier de design (outil de travail, publié à part), dans dist-atelier, sans mise en cache.
-  build: atelier ? { outDir: "dist-atelier", rollupOptions: { input: { index: "index.html", atelier: "atelier.html" } } } : labo ? { outDir: "dist-labo" } : {},
+  build: atelier ? { outDir: "dist-atelier", rollupOptions: { input: { index: "index.html", atelier: "atelier.html" } } } : labo ? { outDir: "dist-labo", rollupOptions: { output: { entryFileNames: "assets/[name].js", chunkFileNames: "assets/[name].js", assetFileNames: "assets/[name][extname]" } } } : {},
   define: {
     "import.meta.env.VITE_LABO": JSON.stringify(labo ? "1" : ""), // vide : le code de la maquette sort de la vraie app
     __DATE_VERSION__: JSON.stringify(dateVersion),
