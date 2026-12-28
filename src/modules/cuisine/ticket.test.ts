@@ -56,6 +56,22 @@ describe("ce qu'Echo a lu sur le ticket", () => {
 });
 
 describe("ranger le ticket", () => {
+  it("pris quand tout est coché, il finit aussi les courses, et un seul Annuler remet la liste comme avant", async () => {
+    await ajouterArticles([{ nom: "Lait", qte: "" }, { nom: "Riz", qte: "" }, { nom: "Pommes", qte: "" }], true);
+    // Lait et Pommes cochés au magasin ; Riz pas encore.
+    for (const a of await db.cuisine_courses.toArray()) if (a.nom !== "Riz") await db.cuisine_courses.update(a.id, { fait: NOW.getTime() - 60_000 });
+    const avant = (await db.cuisine_courses.toArray()).sort((a, b) => a.nom.localeCompare(b.nom));
+    const habitudesAvant = await db.cuisine_habitudes.toArray();
+    const lu = nettoyerLecture(brut, ["Riz", "Lait", "Pommes"]);
+    await rangerTicket(lu, lu.lignes, NOW, true);
+    expect(await db.cuisine_courses.count()).toBe(0);
+    expect((await db.cuisine_habitudes.get("lait"))?.achats.length).toBeGreaterThan(0);
+    expect(toast.mock.calls.at(-1)![0]).toMatch(/courses finies/);
+
+    await toast.mock.calls.at(-1)![1].action.onClick();
+    expect((await db.cuisine_courses.toArray()).sort((a, b) => a.nom.localeCompare(b.nom))).toEqual(avant);
+    expect(await db.cuisine_habitudes.toArray()).toEqual(habitudesAvant);
+  });
   it("remplit le stock, coche les courses, garde le ticket, et Annuler remet tout", async () => {
     await ajouterArticles([{ nom: "Lait", qte: "" }, { nom: "Riz", qte: "" }, { nom: "Pommes", qte: "" }], true);
     const lu = nettoyerLecture(brut, ["Lait", "Riz", "Pommes"]);

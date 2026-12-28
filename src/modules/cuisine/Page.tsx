@@ -39,6 +39,10 @@ export function PageCuisine(ctx: ContexteModule) {
   const [magasin, setMagasin] = useState(false);
   const [ticket, setTicket] = useState<LectureTicket | null>(null);
   const fermerTicket = useCallback(() => setTicket(null), []);
+  // Le ticket pris quand tout est coché finit aussi les courses, une fois rangé (audit du 28/12).
+  const [finirApres, setFinirApres] = useState(false);
+  const ticketFinal = (lu: LectureTicket) => { setFinirApres(true); setTicket(lu); };
+  const ticketSimple = (lu: LectureTicket) => { setFinirApres(false); setTicket(lu); };
   const [batch, setBatch] = useState<string | null>(null); // le lundi de la semaine dont on cuisine le batch
   const [livre, setLivre] = useState(false);
   // Du vendredi au dimanche, on prépare la semaine qui vient : la Semaine s'ouvre dessus (et s'en souvient au retour du batch).
@@ -71,10 +75,10 @@ export function PageCuisine(ctx: ContexteModule) {
     return () => removeEventListener("echo-ouvrir", ouvrir);
   }, []);
 
-  if (ticket) return <ApercuTicket lu={ticket} now={now} onFini={fermerTicket} />;
+  if (ticket) return <ApercuTicket lu={ticket} now={now} onFini={fermerTicket} finir={finirApres} />;
   if (scanner) return <Suspense fallback={null}><Scanner onQuitter={fermerScanner} /></Suspense>;
   if (batch) return <PageBatch {...ctx} semaine={batch} onQuitter={fermerBatch} />;
-  if (magasin && courses) return <Magasin courses={courses} onQuitter={() => setMagasin(false)} />;
+  if (magasin && courses) return <Magasin courses={courses} onQuitter={() => setMagasin(false)} onTicket={(lu) => { setMagasin(false); ticketFinal(lu); }} />;
   if (livre) return <Livre {...ctx} onQuitter={fermerLivre} />;
   return (
     <>
@@ -90,9 +94,9 @@ export function PageCuisine(ctx: ContexteModule) {
           <DansLaBarre><button type="button" className="rond-horaires" aria-label="Livre de recettes" onClick={() => setLivre(true)}><BookOpen size={19} strokeWidth={1.8} /></button></DansLaBarre>
         </div>
       )}
-      {partie === "courses" && <Courses {...ctx} courses={courses} onMagasin={() => setMagasin(true)} onTicket={setTicket} />}
+      {partie === "courses" && <Courses {...ctx} courses={courses} onMagasin={() => setMagasin(true)} onTicket={ticketSimple} onTicketFinal={ticketFinal} />}
       {partie === "semaine" && <><CeSoir {...ctx} versStock={() => setPartie("stock")} /><Semaine {...ctx} prochaine={prochaine} setProchaine={setProchaine} onBatch={setBatch} /></>}
-      {partie === "stock" && <Stock {...ctx} lieu={lieu} setLieu={setLieu} onTicket={setTicket} onScanner={() => setScanner(true)} />}
+      {partie === "stock" && <Stock {...ctx} lieu={lieu} setLieu={setLieu} onTicket={ticketSimple} onScanner={() => setScanner(true)} />}
       {aDemander && <PopupGouts {...ctx} onFini={() => poserReglage("cuisineGoutsVu", true)} />}
     </>
   );

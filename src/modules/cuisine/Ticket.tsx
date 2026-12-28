@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { libelleJour } from "../../lib/dates";
 import { vibrer } from "../../lib/gestes";
 import { Coche } from "../../components/Coche";
+import { db } from "../../data/db";
 import { LIEUX, montant, type LectureTicket, type Rangement } from "./donnees";
 import { ErreurTicket, dejaRange, jourDuTicket, lireTicket, rangerTicket } from "./ticket";
 
@@ -48,7 +49,8 @@ export function PhotoTicket({ onLu, discret = false }: { onLu: (lu: LectureTicke
 const RANGEMENTS: Array<{ id: Rangement; nom: string }> = [...LIEUX, { id: "aucun", nom: "Pas au stock" }];
 
 // Ce qu'Echo a lu : on décoche ce qui est faux, on corrige l'endroit d'un toucher, puis « Ranger ».
-export function ApercuTicket({ lu, now, onFini }: { lu: LectureTicket; now: Date; onFini: () => void }) {
+// finir : le ticket pris quand tout était coché finit aussi les courses (un seul Annuler pour les deux).
+export function ApercuTicket({ lu, now, onFini, finir = false }: { lu: LectureTicket; now: Date; onFini: () => void; finir?: boolean }) {
   const [lignes, setLignes] = useState(() => lu.lignes.map((l, i) => ({ ...l, id: i, garde: true })));
   const [envoi, setEnvoi] = useState(false);
   const deja = useLiveQuery(() => dejaRange(lu), [lu], false);
@@ -59,12 +61,14 @@ export function ApercuTicket({ lu, now, onFini }: { lu: LectureTicket; now: Date
   }, [onFini]);
 
   const gardees = lignes.filter((l) => l.garde);
-  const auStock = gardees.filter((l) => l.lieu !== "aucun").length, coches = gardees.filter((l) => l.course).length;
+  // Ce qui reste à cocher : un article déjà coché au magasin ne se coche pas une deuxième fois.
+  const aCocher = useLiveQuery(async () => new Set((await db.cuisine_courses.toArray()).filter((a) => !a.fait).map((a) => a.nom.replace(/\s+/g, " ").trim())), [], new Set<string>());
+  const auStock = gardees.filter((l) => l.lieu !== "aucun").length, coches = gardees.filter((l) => l.course && aCocher.has(l.course)).length;
   const changer = (id: number, x: Partial<(typeof lignes)[number]>) => setLignes((ls) => ls.map((l) => (l.id === id ? { ...l, ...x } : l)));
   const suivant = (r: Rangement) => RANGEMENTS[(RANGEMENTS.findIndex((x) => x.id === r) + 1) % RANGEMENTS.length].id;
   const ranger = async () => {
     setEnvoi(true);
-    try { await rangerTicket(lu, gardees, now); vibrer(12); onFini(); }
+    try { await rangerTicket(lu, gardees, now, finir); vibrer(12); onFini(); }
     catch { setEnvoi(false); toast("Pas enregistré. Libère un peu de place sur le téléphone, puis réessaie."); }
   };
   const tete = [lu.magasin, libelleJour(jourDuTicket(lu, now), now).toLowerCase(), lu.total ? montant(lu.total, lu.monnaie) : ""].filter(Boolean).join(", ");
@@ -82,7 +86,7 @@ export function ApercuTicket({ lu, now, onFini }: { lu: LectureTicket; now: Date
             <button type="button" className={`case${l.garde ? " cochee" : ""}`} role="checkbox" aria-checked={l.garde} aria-label={`Garder ${l.nom}`} onClick={() => changer(l.id, { garde: !l.garde })}>{l.garde && <Coche />}</button>
             <div className="ticket-nom">
               <b>{l.nom}{l.qte && <i> {l.qte}</i>}</b>
-              <span>{[l.prix ? montant(l.prix, lu.monnaie) : "", l.course && l.garde ? "coche « " + l.course + " »" : "", l.sur ? "" : "à vérifier"].filter(Boolean).join(", ")}</span>
+              <span>{[l.prix ? montant(l.prix, lu.monnaie) : "", l.course && l.garde && aCocher.has(l.course) ? "coche « " + l.course + " »" : "", l.sur ? "" : "à vérifier"].filter(Boolean).join(", ")}</span>
             </div>
             <button type="button" className={`puce lieu-ticket${l.lieu === "aucun" ? " aucun" : ""}`} disabled={!l.garde} aria-label={`Rangement de ${l.nom} : ${RANGEMENTS.find((r) => r.id === l.lieu)!.nom}. Toucher pour changer.`} onClick={() => changer(l.id, { lieu: suivant(l.lieu) })}>
               {RANGEMENTS.find((r) => r.id === l.lieu)!.nom}

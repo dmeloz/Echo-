@@ -3,6 +3,29 @@
 import type Anthropic from "npm:@anthropic-ai/sdk@1.12.0";
 
 export const MAX_DOCUMENT = 7_000_000; // caractères base64 (~5 Mo)
+export const MAX_CORPS = MAX_DOCUMENT + 100_000; // le document, plus les petits champs qui l'accompagnent
+
+// Lit le corps de la requête en entier AVANT toute réponse, même un refus : sinon le refus n'arrive pas à l'app,
+// qui attend jusqu'à la coupure du serveur (vu le 28/12/2026 sur lire-ticket). La lecture s'arrête au-delà de max
+// octets, même sans taille annoncée. Rend null si c'est trop gros.
+export async function lireBorne(req: Request, max: number): Promise<string | null> {
+  if (Number(req.headers.get("content-length") ?? 0) > max) { await req.body?.cancel().catch(() => {}); return null; }
+  const lecteur = req.body?.getReader();
+  if (!lecteur) return "";
+  const morceaux: Uint8Array[] = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await lecteur.read();
+    if (done) break;
+    n += value.length;
+    if (n > max) { await lecteur.cancel().catch(() => {}); return null; }
+    morceaux.push(value);
+  }
+  const tout = new Uint8Array(n);
+  let i = 0;
+  for (const m of morceaux) { tout.set(m, i); i += m.length; }
+  return new TextDecoder().decode(tout);
+}
 const IMAGES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
 // Un PDF léger peut cacher des centaines de pages, payées à la page : au-delà, on refuse avant de lire. Environ 20 pages.
 export const MAX_JETONS = 60_000;

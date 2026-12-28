@@ -31,14 +31,14 @@ import { finirOuverture, lireOuverture } from "../lib/ouverture";
 import { OUVRIR_DEPENSE } from "../modules/budget/donnees";
 import { aVenir } from "../lib/aVenir";
 
-interface Props { taches: Tache[]; noms: Noms; proprio: Personne; now: Date; modules: Module[]; onOuvrir: (t: Tache) => void; onAller: (id: string) => void; onCreer: () => void }
+interface Props { taches: Tache[]; noms: Noms; proprio: Personne; now: Date; modules: Module[]; onOuvrir: (t: Tache) => void; onAller: (id: string) => void; onCreer: () => void; pasRelie?: boolean; onRelier?: () => void }
 
 const VISIBLES = 3; // « Ensuite » : trois lignes au plus, le reste se déplie.
 
 // Accueil : une phrase, UNE chose mise en avant (en premier), la suite en calme, demain, la semaine. Les modules s'ouvrent par le menu glissant, pas d'ici.
 type Filtre = "tout" | "moi" | "autre";
 
-export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvrir, onAller, onCreer }: Props) {
+export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvrir, onAller, onCreer, pasRelie = false, onRelier }: Props) {
   // Le travail et les Repos d'iCloud ne sont pas montrés deux fois (lib/doublons) : Mes horaires passe devant.
   const { taches: sansDoubles, horaires } = sansDoublons(toutes, useHoraires());
   // Ce que l'autre me propose (V2, VD2) : une question en haut de l'accueil, pas encore une ligne de ma journée.
@@ -87,6 +87,9 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
   // « Ensuite » peut montrer tout, seulement ce qui est pour soi, ou ce qui est pour l'autre (gardé sur le téléphone).
   const filtre = useReglage<Filtre>("filtreQui", "tout");
   const lautre = autre(proprio);
+  // « Plus tard » sur la ligne du foyer : elle revient deux semaines après (un téléphone seul par choix n'est pas harcelé).
+  const relierPlusTard = useReglage<number>("relierPlusTard", 0);
+  const direRelier = pasRelie && !!onRelier && now.getTime() - relierPlusTard > 14 * 86_400_000;
   const garde = (t: Tache) => filtre === "tout" || t.qui === "nous" || t.qui === (filtre === "moi" ? proprio : lautre);
   const resteTout = liste.slice(1);
   const reste = resteTout.filter(garde);
@@ -202,6 +205,14 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
     <>
       <p className="phrase">{phrase}</p>
       {ciel && <p className="ciel">{ciel}</p>}
+      {/* Un téléphone hors du foyer garde tout pour lui : ça se dit ici, pas seulement dans les Réglages
+          (audit du 28/12 : un nouveau téléphone est resté seul onze jours sans que personne le voie). */}
+      {direRelier && (
+        <p className="autre-fait a-voir">Ce téléphone n'est pas relié au foyer : {noms[lautre]} ne voit pas ce que tu notes ici.{" "}
+          <button type="button" className="bouton-texte" onClick={onRelier}>Relier</button>{" "}
+          <button type="button" className="bouton-texte discret" onClick={() => poserReglage("relierPlusTard", now.getTime())}>Plus tard</button>
+        </p>
+      )}
       {parLautre.length > 0 && (
         <p className="autre-fait" key={`${parLautre[0].id}-${parLautre.length}`}>{deHier ? "Hier, " : ""}{noms[lautre]} a fait « {parLautre[0].titre} »{parLautre.length > 1 ? ` et ${parLautre.length - 1} autre${parLautre.length > 2 ? "s" : ""} chose${parLautre.length > 2 ? "s" : ""}` : ""}.{" "}
           {sansMerci.length > 0 ? <button type="button" className="bouton-texte" onClick={() => void direMerci(sansMerci, noms[lautre])}>Merci</button> : <small className="merci-dit">Merci dit.</small>}

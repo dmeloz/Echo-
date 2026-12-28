@@ -4,7 +4,7 @@ import { auJour, nouvelId, plusJours } from "../../lib/dates";
 import { preparerPhoto } from "../../lib/lecture";
 import type { Personne } from "../../lib/types";
 import { entetesIA } from "../../sync/client";
-import { cleDe, devinerRayon, lireQuantite, nettoyerLecture, nomMagasin, type Article, type Habitude, type LectureTicket, type LigneTicket, type Produit, type Ticket } from "./donnees";
+import { apresAchat, cleDe, devinerRayon, lireQuantite, nettoyerLecture, nomMagasin, type Article, type Habitude, type LectureTicket, type LigneTicket, type Produit, type Ticket } from "./donnees";
 
 // Le ticket de caisse en photo : la photo part vers la fonction « lire-ticket » du projet Supabase, qui la fait lire
 // par Claude (la photo n'est pas gardée). On vérifie la lecture à l'écran, puis « Ranger » remplit le stock,
@@ -26,10 +26,16 @@ export class ErreurTicket extends Error {}
 
 export async function lireTicket(fichier: File): Promise<LectureTicket> {
   if (!navigator.onLine) throw new ErreurTicket("Pas de connexion internet. La lecture du ticket a besoin du réseau.");
+  const code = String((await db.reglages.get("codeEcho"))?.valeur ?? "").trim();
+  // Ni relié au foyer ni code : le serveur refuserait. On le dit tout de suite, sans envoyer la photo.
+  if (!code && !(await db.reglages.get("foyer"))?.valeur) throw new ErreurTicket(MESSAGES.code);
   let photo: { data: string; type: string };
   try { photo = await preparerPhoto(fichier); } catch { throw new ErreurTicket("La photo n'a pas pu être préparée. Réessaie."); }
-  const courses = (await db.cuisine_courses.toArray()).filter((a) => !a.fait).map((a) => a.nom.replace(/\s+/g, " ").trim()).slice(0, 80);
-  const code = String((await db.reglages.get("codeEcho"))?.valeur ?? "").trim();
+  // La liste envoyée : ce qui reste à prendre, puis ce qui a été coché ces dernières heures (le ticket pris
+  // après avoir tout coché relie quand même chaque produit à son article, pour le magasin habituel).
+  const recent = Date.now() - 6 * 3600_000;
+  const courses = (await db.cuisine_courses.toArray()).filter((a) => !a.fait || a.fait > recent).sort((a, b) => Number(!!a.fait) - Number(!!b.fait))
+    .map((a) => a.nom.replace(/\s+/g, " ").trim()).slice(0, 80);
   let r: Response;
   try {
     r = await fetch(ADRESSE, { method: "POST", headers: await entetesIA(code), body: JSON.stringify({ image: photo.data, type: photo.type, courses }), signal: AbortSignal.timeout(140_000) });
@@ -61,9 +67,10 @@ export interface Bilan { stock: number; coches: number }
 
 // « Ranger » : les lignes gardées vont au stock (sauf « pas au stock »), leurs articles de la liste sont cochés,
 // et le ticket est gardé. Un produit déjà au même endroit n'est pas doublé : sa date est rafraîchie. Annuler remet tout.
-export async function rangerTicket(lu: LectureTicket, gardees: LigneTicket[], now = new Date()): Promise<Bilan> {
+// finir : le ticket pris quand tout était coché finit aussi les courses (comme « Courses finies »), et le même Annuler le défait.
+export async function rangerTicket(lu: LectureTicket, gardees: LigneTicket[], now = new Date(), finir = false): Promise<Bilan> {
   const jour = jourDuTicket(lu, now), quand = now.getTime();
-  const neufs: Produit[] = [], anciens: Produit[] = [], coches: Article[] = [];
+  const neufs: Produit[] = [], anciens: Produit[] = [], coches: Article[] = [], finis: Article[] = [];
   const appris = new Map<string, Habitude | undefined>(); // les habitudes touchées, comme elles étaient avant
   let ticket: Ticket | undefined;
   await db.transaction("rw", [db.cuisine_stock, db.cuisine_courses, db.cuisine_tickets, db.cuisine_habitudes, db.reglages], async () => {
@@ -110,13 +117,23 @@ export async function rangerTicket(lu: LectureTicket, gardees: LigneTicket[], no
       const ou = { ...h?.ou, [magasin]: (h?.ou?.[magasin] ?? 0) + 1 };
       await db.cuisine_habitudes.put(h ? { ...h, ou } : { cle, nom, qte: "", rayon: devinerRayon(nom), achats: [], refus: 0, ou });
     }
+    // Les articles pris quittent la liste et comptent comme achats (rangerFaits, dans la même transaction).
+    for (const a of finir ? await db.cuisine_courses.toArray() : []) {
+      if (!a.fait) continue;
+      const cle = cleDe(a.nom);
+      if (!appris.has(cle)) appris.set(cle, await db.cuisine_habitudes.get(cle));
+      await db.cuisine_habitudes.put(apresAchat(await db.cuisine_habitudes.get(cle), a));
+      await db.cuisine_courses.delete(a.id);
+      finis.push(a);
+    }
   });
   const t = ticket!;
-  const bouts = [neufs.length ? `${neufs.length} produit${neufs.length > 1 ? "s" : ""} au stock` : "", coches.length ? `${coches.length} article${coches.length > 1 ? "s" : ""} coché${coches.length > 1 ? "s" : ""}` : ""].filter(Boolean);
+  const bouts = [neufs.length ? `${neufs.length} produit${neufs.length > 1 ? "s" : ""} au stock` : "", coches.length ? `${coches.length} article${coches.length > 1 ? "s" : ""} coché${coches.length > 1 ? "s" : ""}` : "", finis.length ? "courses finies" : ""].filter(Boolean);
   toast(bouts.length ? `Ticket rangé : ${bouts.join(", ")}.` : "Ticket gardé.", { duration: 8000, action: { label: "Annuler", onClick: () => db.transaction("rw", db.cuisine_stock, db.cuisine_courses, db.cuisine_tickets, db.cuisine_habitudes, async () => {
     await db.cuisine_tickets.delete(t.id);
     for (const [cle, h] of appris) { if (h) await db.cuisine_habitudes.put(h); else await db.cuisine_habitudes.delete(cle); }
     await db.cuisine_stock.bulkDelete(neufs.map((p) => p.id));
+    await db.cuisine_courses.bulkPut(finis);
     for (const p of anciens) if (await db.cuisine_stock.get(p.id)) await db.cuisine_stock.put(p);
     // On ne décoche que ce que le ticket avait coché, et seulement si l'article est encore dans la liste.
     for (const a of coches) if ((await db.cuisine_courses.get(a.id))?.fait === quand) await db.cuisine_courses.update(a.id, { fait: null, faitPar: undefined });

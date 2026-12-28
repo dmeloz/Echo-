@@ -30,7 +30,9 @@ const rapport = {};
 
 const fermerInvites = async () => {
   for (const mot of ["Plus tard", "Passer"]) {
-    const b = page.locator("button:visible", { hasText: mot });
+    // Une fenêtre ouverte d'abord : un « Plus tard » de la page derrière elle ne se touche pas (ligne du foyer sur Aujourd'hui).
+    const fenetre = page.locator("[aria-modal=true] button:visible", { hasText: mot });
+    const b = (await fenetre.count()) ? fenetre : page.locator("button:visible", { hasText: mot });
     if (await b.count()) { await b.first().click(); await page.waitForTimeout(500); }
   }
 };

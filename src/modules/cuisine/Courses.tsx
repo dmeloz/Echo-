@@ -22,11 +22,11 @@ export function Auteur({ a, noms }: { a: Article; noms: Noms }) {
   return <i className={`av ${qui}`} role="img" aria-label={`${a.fait && a.faitPar ? "Coché" : "Ajouté"} par ${nom}`}>{qui === "echo" ? "E" : initialeDe(noms, qui)}</i>;
 }
 
-interface Props extends ContexteModule { courses: Article[] | undefined; onMagasin: () => void; onTicket: (lu: LectureTicket) => void }
+interface Props extends ContexteModule { courses: Article[] | undefined; onMagasin: () => void; onTicket: (lu: LectureTicket) => void; onTicketFinal: (lu: LectureTicket) => void }
 
 // Les courses : un champ pour écrire, puis une seule liste qui défile, rangée par rayon. Un rayon terminé sort de la liste.
 // Les pastilles en haut sautent au rayon (pratique au magasin, sans faire glisser des cartes).
-export function Courses({ noms, courses, onMagasin, onTicket }: Props) {
+export function Courses({ noms, courses, onMagasin, onTicket, onTicketFinal }: Props) {
   const [texte, setTexte] = useState("");
   const [ecoute, setEcoute] = useState(false);
   const [ouvert, setOuvert] = useState<string | null>(null);
@@ -123,7 +123,9 @@ export function Courses({ noms, courses, onMagasin, onTicket }: Props) {
               <svg className="sceau" width="56" height="56" viewBox="0 0 56 56" fill="none" aria-hidden="true"><circle cx="28" cy="28" r="24" pathLength={1} /><path d="M18 28.5l7 7 13-14" pathLength={1} /></svg>
               <h2>Tout est pris</h2>
               <p>Range les courses : Echo retient ce que vous achetez pour le remettre tout seul la prochaine fois.</p>
-              <div className="rangee centre"><button type="button" className="bouton" onClick={() => rangerFaits(true)}>Courses finies</button></div>
+              {/* Le ticket là où les courses finissent (audit du 28/12) : sans passer par le Stock. */}
+              <PhotoTicket onLu={onTicketFinal} />
+              <div className="rangee centre"><button type="button" className="bouton second" onClick={() => rangerFaits(true)}>Courses finies</button></div>
             </section>
           )}
 

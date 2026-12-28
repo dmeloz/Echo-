@@ -7,14 +7,15 @@ import { cocherArticle, rangerFaits } from "./actions";
 import { Coche } from "../../components/Coche";
 import { db } from "../../data/db";
 import { poserReglage, useReglage } from "../../data/hooks";
-import { cleDe, dansLOrdre, magasinHabituel, magasinsConnus, nettoyerOrdres, nomMagasin, ordreAppris, parRayon, type Article, type Rayon } from "./donnees";
+import { cleDe, dansLOrdre, magasinHabituel, magasinsConnus, nettoyerOrdres, nomMagasin, ordreAppris, parRayon, type Article, type LectureTicket, type Rayon } from "./donnees";
+import { PhotoTicket } from "./Ticket";
 
 // Le mode « Au magasin » : gros articles, un rayon à la fois, l'écran reste allumé.
 // On dit où l'on est (les magasins des tickets, ou un magasin ajouté à la main) : ce qui s'achète d'habitude ailleurs passe en bas,
 // et les rayons suivent l'ordre de ce magasin. Cet ordre s'apprend seul, sur ce téléphone : c'est l'ordre où l'on coche (V2, CU3).
 const DUREE_PART = 3000;
 
-export function Magasin({ courses, onQuitter }: { courses: Article[]; onQuitter: () => void }) {
+export function Magasin({ courses, onQuitter, onTicket }: { courses: Article[]; onQuitter: () => void; onTicket: (lu: LectureTicket) => void }) {
   const [choisi, setChoisi] = useState<Rayon | null>(null);
   const habitudes = useLiveQuery(() => db.cuisine_habitudes.toArray(), [], []);
   const ajoutes = useReglage<unknown>("cuisineMagasinsPlus", []);
@@ -69,10 +70,16 @@ export function Magasin({ courses, onQuitter }: { courses: Article[]; onQuitter:
 
   useEcranAllume();
 
-  const finir = async () => {
-    // L'ordre des rayons de ce magasin : retenu dès qu'on en a traversé au moins deux.
-    const appris = ou && new Set(passage.current).size > 1;
+  // L'ordre des rayons de ce magasin : retenu dès qu'on en a traversé au moins deux.
+  const apprendre = () => {
+    const appris = !!ou && new Set(passage.current).size > 1;
     if (appris) poserReglage("cuisineOrdreRayons", { ...ordres, [ou]: ordreAppris(passage.current, ordres[ou]) });
+    return appris;
+  };
+  // Finir par le ticket : l'ordre des rayons est retenu aussi ; les articles pris restent cochés pour que le ticket les relie.
+  const parTicket = (lu: LectureTicket) => { apprendre(); onTicket(lu); };
+  const finir = async () => {
+    const appris = apprendre();
     const n = await rangerFaits(true);
     onQuitter();
     toast(n ? `Courses rangées. Echo retient ce que vous achetez${appris ? `, et l'ordre de tes rayons chez ${ou}` : ""}.` : "Mode magasin fermé");
@@ -141,7 +148,9 @@ export function Magasin({ courses, onQuitter }: { courses: Article[]; onQuitter:
         <section className="g vide">
           <svg className="sceau" width="56" height="56" viewBox="0 0 56 56" fill="none" aria-hidden="true"><circle cx="28" cy="28" r="24" pathLength={1} /><path d="M18 28.5l7 7 13-14" pathLength={1} /></svg>
           <h2>{ailleurs.length ? `Tout est pris chez ${ou}` : "Tout est pris"}</h2>
-          <p>{ailleurs.length ? `Il reste ${ailleurs.length} article${ailleurs.length > 1 ? "s" : ""} à prendre ailleurs.` : "Tu peux ranger le téléphone."}</p>
+          <p>{ailleurs.length ? `Il reste ${ailleurs.length} article${ailleurs.length > 1 ? "s" : ""} à prendre ailleurs.` : "Le ticket de caisse remplit le stock d'un coup, sinon tu peux ranger le téléphone."}</p>
+          {/* Le ticket là où les courses finissent (audit du 28/12) : plus besoin de revenir, puis d'ouvrir le Stock. */}
+          {!ailleurs.length && <PhotoTicket onLu={parTicket} />}
         </section>
       )}
 
@@ -162,7 +171,7 @@ export function Magasin({ courses, onQuitter }: { courses: Article[]; onQuitter:
           </section>
         </>
       )}
-      <div className="rangee centre"><button type="button" className={`bouton${reste || ailleurs.length ? " second" : ""}`} onClick={finir}>Courses finies</button></div>
+      <div className="rangee centre"><button type="button" className="bouton second" onClick={finir}>Courses finies</button></div>
     </div>
   );
 }

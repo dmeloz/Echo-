@@ -56,6 +56,8 @@ export async function preparerDemande(aPrevoir: Besoin[], noms: Noms, semaine: s
 async function appeler(corps: unknown, messages: Record<string, string> = MESSAGES): Promise<any> {
   if (!navigator.onLine) throw new ErreurSemaine("Pas de connexion internet. Echo a besoin du réseau.");
   const code = String((await db.reglages.get("codeEcho"))?.valeur ?? "").trim();
+  // Ni relié au foyer ni code : le serveur refuserait. On le dit tout de suite.
+  if (!code && !(await db.reglages.get("foyer"))?.valeur) throw new ErreurSemaine(messages.code ?? MESSAGES.code);
   let r: Response;
   try {
     r = await fetch(ADRESSE, { method: "POST", headers: await entetesIA(code), body: JSON.stringify(corps), signal: AbortSignal.timeout(60_000) });

@@ -3,7 +3,7 @@
 // La clé Anthropic reste ici (secret ANTHROPIC_API_KEY) : elle n'est jamais dans l'app. Le document n'est pas gardé.
 // Qui peut l'appeler : un membre connecté d'un foyer, ou le code secret du foyer (voir ../_shared/garde.ts). Appels comptés.
 import Anthropic from "npm:@anthropic-ai/sdk@1.12.0";
-import { MAX_JETONS, blocDocument } from "../_shared/document.ts";
+import { MAX_CORPS, MAX_JETONS, blocDocument, lireBorne } from "../_shared/document.ts";
 import { garder } from "../_shared/garde.ts";
 import { arret, journalCout } from "../_shared/reponse.ts";
 import { GENRES, JOURS, MAX_LIGNES, nettoyer } from "./nettoyer.ts";
@@ -76,12 +76,18 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors(origine) });
   if (req.method !== "POST") return repondre({ erreur: "methode" }, 405, origine);
 
+  // Le document est reçu en entier avant toute autre réponse, même un refus (voir lireBorne).
+  let recu: string | null;
+  try { recu = await lireBorne(req, MAX_CORPS); } catch { return repondre({ erreur: "requete" }, 400, origine); }
+  if (recu === null) return repondre({ erreur: "gros" }, 413, origine);
+
   const g = await garder(req, "lire-agenda", { parPersonne: 15, tous: 40 });
   if (!g.ok) return repondre({ erreur: g.erreur }, g.statut, origine);
   if (!Deno.env.get("ANTHROPIC_API_KEY")) return repondre({ erreur: "cle" }, 503, origine);
 
   let corps: { document?: unknown; type?: unknown; texte?: unknown };
-  try { corps = await req.json(); } catch { return repondre({ erreur: "requete" }, 400, origine); }
+  try { corps = JSON.parse(recu); } catch { return repondre({ erreur: "requete" }, 400, origine); }
+  if (!corps || typeof corps !== "object") return repondre({ erreur: "requete" }, 400, origine);
   const colle = typeof corps.texte === "string" ? corps.texte.trim() : "";
   if (colle.length > MAX_TEXTE) return repondre({ erreur: "gros" }, 413, origine);
   const bloc = colle ? { type: "text" as const, text: `<document>\n${colle}\n</document>` } : blocDocument(corps.document, corps.type);

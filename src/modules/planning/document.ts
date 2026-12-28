@@ -25,13 +25,15 @@ const MESSAGES: Record<string, string> = {
 
 export async function lireDocument(source: File | string): Promise<DocumentLu> {
   if (!navigator.onLine) throw new ErreurLecture("Pas de connexion internet. La lecture a besoin du réseau.");
+  const code = String((await db.reglages.get("codeEcho"))?.valeur ?? "").trim();
+  // Ni relié au foyer ni code : le serveur refuserait. On le dit tout de suite, sans envoyer le document.
+  if (!code && !(await db.reglages.get("foyer"))?.valeur) throw new ErreurLecture(MESSAGES.code);
   let corps: object;
   if (typeof source === "string") corps = { texte: source };
   else {
     try { const d = await preparerDocument(source); corps = { document: d.data, type: d.type }; }
     catch (e) { throw e instanceof ErreurLecture ? e : new ErreurLecture("Ce fichier n'a pas pu être ouvert. Choisis une photo ou un PDF."); }
   }
-  const code = String((await db.reglages.get("codeEcho"))?.valeur ?? "").trim();
   let r: Response;
   try {
     r = await fetch(ADRESSE, { method: "POST", headers: await entetesIA(code), body: JSON.stringify(corps), signal: AbortSignal.timeout(150_000) });

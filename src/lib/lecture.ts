@@ -55,8 +55,11 @@ export async function lireFiche(p: { data: string; type: string; nom: string; mo
       method: "POST",
       headers: await entetesIA(p.code),
       body: JSON.stringify({ image: p.data, type: p.type, nom: p.nom, mois: p.mois }),
+      // Le serveur coupe vers 150 s sans réponse lisible : on n'attend pas plus.
+      signal: AbortSignal.timeout(150_000),
     });
-  } catch {
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "TimeoutError") throw new ErreurLecture("La lecture prend trop de temps. Réessaie avec une photo plus nette, ou une seule page.");
     throw new ErreurLecture("Pas de connexion. La lecture par photo a besoin d'internet.");
   }
   const corps = await r.json().catch(() => null);
