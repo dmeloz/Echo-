@@ -31,7 +31,9 @@ async function prendre(projet, sortie) {
     const adresse = `http://localhost:4319${serveur.config.base}`;
     const fermerInvites = async () => {
       for (const mot of ["Plus tard", "Passer"]) {
-        const bouton = page.locator("button:visible", { hasText: mot });
+        // Une fenêtre ouverte d'abord : un « Plus tard » de la page derrière elle ne se touche pas (ligne du foyer sur Aujourd'hui).
+        const fenetre = page.locator("[aria-modal=true] button:visible", { hasText: mot });
+        const bouton = (await fenetre.count()) ? fenetre : page.locator("button:visible", { hasText: mot });
         if (await bouton.count()) { await bouton.first().click(); await page.waitForTimeout(500); }
       }
     };
