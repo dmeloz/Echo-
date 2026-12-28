@@ -74,11 +74,11 @@ export function Reglages(props: { taches: Tache[]; noms: Noms; masques: string[]
       <h2 className="reglage-titre">{module?.libelle ?? TITRES[theme as Theme]}</h2>
       {module?.Reglages && <module.Reglages noms={noms} proprio={proprio} now={now} aller={() => {}} ouvrir={() => {}} />}
       {theme === "foyer" && <SectionFoyer noms={noms} proprio={proprio} onRelier={onRelier} />}
-      {theme === "echo" && <SectionEcho autre={noms[autre(proprio)]} />}
+      {theme === "echo" && <SectionEcho />}
       {theme === "notifications" && <SectionNotifications noms={noms} proprio={proprio} />}
       {theme === "agenda" && <><SectionMomentsLibres autre={noms[autre(proprio)]} /><SectionTrajets /><SectionIcloud relie={relie} /></>}
       {theme === "modules" && <SectionModules masques={masques} />}
-      {theme === "app" && <SectionApp taches={taches} onGuide={onGuide} toi={noms[proprio]} />}
+      {theme === "app" && <SectionApp taches={taches} onGuide={onGuide} />}
     </div>
   );
 }
@@ -220,8 +220,8 @@ function SectionModules({ masques }: { masques: string[] }) {
 }
 
 // Données et app : la sauvegarde, les exemples, tout effacer, l'affichage (verre plus opaque), le guide et les mises à jour.
-// La corbeille : ce qui a été effacé depuis moins de 30 jours, par qui et quand, avec « Remettre ».
-function Corbeille({ toi }: { toi: string }) {
+// La corbeille : ce qui a été effacé depuis moins de 30 jours, avec « Remettre » (sans dire qui l'a effacé).
+function Corbeille() {
   const effaces = useLiveQuery(() => db.corbeille.orderBy("quand").reverse().toArray(), [], []);
   const ilYA = (quand: number) => { const j = Math.floor((Date.now() - quand) / 86400_000); return j < 1 ? "aujourd'hui" : j === 1 ? "hier" : `il y a ${j} jours`; };
   const [enCours, setEnCours] = useState<string | null>(null);
@@ -242,7 +242,7 @@ function Corbeille({ toi }: { toi: string }) {
         <ul className="corbeille">
           {effaces.map((e) => (
             <li key={e.id}>
-              <span><b>{e.tache.titre}</b><small>Effacé {e.par ? `par ${e.par === toi ? "toi" : e.par}, ` : ""}{ilYA(e.quand)}</small></span>
+              <span><b>{e.tache.titre}</b><small>Effacé {ilYA(e.quand)}</small></span>
               <button className="bouton second" disabled={!!enCours} onClick={() => remettreIci(e.id)}>Remettre</button>
             </li>
           ))}
@@ -252,7 +252,7 @@ function Corbeille({ toi }: { toi: string }) {
   );
 }
 
-function SectionApp({ taches, onGuide, toi }: { taches: Tache[]; onGuide: () => void; toi: string }) {
+function SectionApp({ taches, onGuide }: { taches: Tache[]; onGuide: () => void }) {
   const [sur, setSur] = useState(false);
   const [occupe, setOccupe] = useState(false); // exemples ou « Tout effacer » en cours : pas de deuxième toucher
   const [opaque, setOpaque] = useState(verreOpaque);
@@ -294,7 +294,7 @@ function SectionApp({ taches, onGuide, toi }: { taches: Tache[]; onGuide: () => 
           }} disabled={occupe}>{occupe ? "Un instant…" : sur ? "Touche encore pour confirmer" : relie ? "Tout effacer, pour vous deux" : "Tout effacer"}</button>
         </div>
       </section>
-      <Corbeille toi={toi} />
+      <Corbeille />
       <section className="g reglages">
         <span className="lab">Affichage</span>
         <label className="module-ligne">
@@ -428,12 +428,12 @@ function SectionRappels({ relie }: { relie: boolean }) {
 }
 
 // L'assistant Echo (Claude, sur le serveur du foyer) : il regarde, prépare, et demande avant de changer quoi que ce soit.
-function SectionEcho({ autre: nomAutre }: { autre: string }) {
+function SectionEcho() {
   const code = useReglage<string>("codeEcho", "");
   return (<>
     <section className="g reglages">
       <span className="lab">L'assistant</span>
-      <InterrupteursEcho autre={nomAutre} />
+      <InterrupteursEcho />
       <label className="champ">Code Echo
         <input key={code} defaultValue={code} type="password" placeholder="Le code secret du foyer" autoComplete="off" onBlur={(e) => poserReglage("codeEcho", e.target.value.trim())} />
       </label>
@@ -460,7 +460,7 @@ function SectionMomentsLibres({ autre: nomAutre }: { autre: string }) {
 }
 
 // Les trois interrupteurs de l'assistant (aussi dans le parcours « Nouveau départ »).
-export function InterrupteursEcho({ autre: nomAutre }: { autre: string }) {
+export function InterrupteursEcho() {
   const actif = useReglage("assistantEcho", true);
   const seul = useReglage("echoSeul", false);
   const initiative = useReglage("echoInitiative", true);
@@ -474,7 +474,7 @@ export function InterrupteursEcho({ autre: nomAutre }: { autre: string }) {
       <input type="checkbox" role="switch" {...INTERRUPTEUR} className="interrupteur" checked={seul} disabled={!actif} onChange={() => poserReglage("echoSeul", !seul)} />
     </label>
     <label className="module-ligne">
-      <span><b>Echo prend l'initiative</b><small>Un petit mot le matin quand tu ouvres l'app, et un message quand {nomAutre} ajoute ou termine quelque chose. Tu le retrouves en touchant l'étoile Echo.</small></span>
+      <span><b>Echo prend l'initiative</b><small>Un petit mot le matin quand tu ouvres l'app. Tu le retrouves en touchant l'étoile Echo.</small></span>
       <input type="checkbox" role="switch" {...INTERRUPTEUR} className="interrupteur" checked={initiative} disabled={!actif} onChange={() => poserReglage("echoInitiative", !initiative)} />
     </label>
   </>);

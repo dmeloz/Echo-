@@ -40,7 +40,7 @@ function Detail({ c, noms, proprio, now, onFermer }: Pick<ContexteModule, "noms"
   const qui: QuiCorvee = c.qui === "moi" || c.qui === "elle" ? c.qui : "libre";
   const semaine = prisPar(c, now);
   const aide = qui === "libre" && semaine ? `Libre. Cette semaine, c'est ${semaine === proprio ? "toi" : noms[semaine]} (répartition de la semaine).`
-    : qui === "libre" ? (c.par ? `Libre : celui qui la fait la coche. La dernière fois, c'était ${c.par === proprio ? "toi" : noms[c.par]}.` : "Libre : celui qui la fait la coche, l'app retient qui.") : "";
+    : qui === "libre" ? "Libre : celui qui la fait la coche." : "";
   return (
     <div className="stock-plus corvee-plus">
       <span className="lab">Ça revient</span>

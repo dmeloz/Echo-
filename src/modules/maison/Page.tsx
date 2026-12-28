@@ -112,9 +112,8 @@ export function PageMaison(ctx: ContexteModule) {
   const p = parts(e);
 
   const ligne = (c: Corvee, sous: string) => <LigneCorvee key={c.id} c={c} sous={sous} ouvert={ouvert === c.id} onOuvrir={setOuvert} noms={noms} proprio={proprio} now={now} />;
-  // L'app retient qui l'a faite : « il y a 8 jours par Sarah ». Une corvée donnée à moi le dit.
-  const qui = (p?: Personne) => (p ? (p === proprio ? "toi" : noms[p]) : "");
-  const sousDue = (c: Corvee) => [pour(c, now) === proprio ? "pour toi" : c.piece, [depuis(c, now), c.fait && c.par ? `par ${qui(c.par)}` : ""].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+  // Une corvée donnée à moi le dit ; qui l'a faite la dernière fois ne se montre pas (Dany, 28/12/2026).
+  const sousDue = (c: Corvee) => [pour(c, now) === proprio ? "pour toi" : c.piece, depuis(c, now)].filter(Boolean).join(", ");
   const ajouter = () => { const lu = lireCorvee(texte); if (!lu) return; ajouterCorvees([lu]); setTexte(""); };
   // Plus tard : le jour où elle revient, ou « en pause jusqu'en avril » hors de sa saison.
   const plusTard = (c: Corvee) => (enPause(c, now) ? textePause(c, now) : libelleJour(jourDu(c, now), now).toLowerCase());
