@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarDays, Moon, Plus, Sun } from "pulsoicon-react";
+import { CalendarClock, CalendarDays, Moon, Plus } from "pulsoicon-react";
 import { useCallback, useEffect, useState } from "react";
 import { CartePremier } from "../components/CartePremier";
 import { LigneTache } from "../components/LigneTache";
@@ -24,12 +24,12 @@ import type { Module } from "../modules/contrat";
 import { tachesDuJour } from "../lib/journee";
 import { changementHoraire } from "../lib/changementHoraire";
 import { sansDoublons } from "../lib/doublons";
-import { JourLibre } from "../components/JourLibre";
+import { Prochain } from "../components/Prochain";
 import { PointDuSoir } from "../components/PointDuSoir";
 import { RAPPELS_DEFAUT, heureSoir, type Rappels } from "../data/rappels";
 import { finirOuverture, lireOuverture } from "../lib/ouverture";
 import { OUVRIR_DEPENSE } from "../modules/budget/donnees";
-import { aVenir } from "../lib/aVenir";
+import { prochainAVenir } from "../lib/aVenir";
 
 interface Props { taches: Tache[]; noms: Noms; proprio: Personne; now: Date; modules: Module[]; onOuvrir: (t: Tache) => void; onAller: (id: string) => void; onCreer: () => void; pasRelie?: boolean; onRelier?: () => void }
 
@@ -57,11 +57,9 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
   // Le panier « Ce soir » (V2, AU3) : rempli dans la journée, il attend le soir à part ; le point du soir le reprend.
   const panier = ouvertes.filter((t) => t.soir && !t.heure && t.jour === today);
   const liste = ouvertes.filter((t) => !panier.includes(t)).sort(tri);
-  // Journée libre : la carte du milieu montre déjà le prochain et « prendre de l'avance » ; les listes plus bas ne les répètent pas.
-  const av = !ouvertes.length ? aVenir(taches, now, proprio) : null;
-  // Rien à faire mais un rendez-vous plus tard aujourd'hui : la journée n'est pas « libre », elle est calme.
-  const rdvDuJour = av?.prochain?.jour === today ? av.prochain : null;
-  const dejaMontres = new Set([av?.prochain?.id, ...(av?.avance ?? []).map((t) => t.id)]);
+  // Rien à faire aujourd'hui : une seule ligne « Prochain » ; les listes plus bas ne la répètent pas.
+  const prochain = !ouvertes.length ? prochainAVenir(taches, now) : undefined;
+  const dejaMontres = new Set([prochain?.id]);
   const pourDemainTout = taches.filter((t) => !t.fait && t.jour === demain).sort(tri);
   const pourDemain = pourDemainTout.filter((t) => !dejaMontres.has(t.id));
   // Cette semaine : après demain, jusqu'à dans six jours (tâches et rendez-vous), dans l'ordre des jours.
@@ -270,17 +268,10 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
         <section className="g vide fini" aria-live="polite">
           <svg className="sceau" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" pathLength={1} /><path d="M15 24.5l6 6 12-13" pathLength={1} /></svg>
           <h2>Tout est fait</h2>
-          <p>{pourDemain.length ? "La journée est libre. Demain est juste en dessous." : av?.prochain || av?.avance.length ? "La journée est libre." : "La journée est libre. Rien ne presse pour demain non plus."}</p>
-          <JourLibre taches={taches} now={now} proprio={proprio} onOuvrir={onOuvrir} />
+          <p>{pourDemain.length ? "La journée est libre. Demain est juste en dessous." : "La journée est libre."}</p>
         </section>
-      ) : (
-        <section className="g vide">
-          <span className="vide-icone" aria-hidden="true"><Sun size={26} strokeWidth={1.5} /></span>
-          <h2>{rdvDuJour ? "Journée calme" : "Journée libre"}</h2>
-          <p>{rdvDuJour ? "Rien à faire, juste un rendez-vous. Ajoute une chose, ou dis-la à Echo avec l'étoile en bas." : "Rien n'est prévu aujourd'hui. Ajoute une chose, ou dis-la à Echo avec l'étoile en bas."}</p>
-          <JourLibre taches={taches} now={now} proprio={proprio} onOuvrir={onOuvrir} />
-        </section>
-      )}
+      ) : null}
+      {prochain && <Prochain t={prochain} now={now} onOuvrir={onOuvrir} />}
       {/* Ajouter sans passer par Echo : un bouton visible, sous la carte du moment. */}
       <button type="button" className="lt-ajout" onClick={onCreer}><Plus size={18} strokeWidth={2.4} />Ajouter une tâche</button>
 

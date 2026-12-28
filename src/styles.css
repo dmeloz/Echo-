@@ -1647,19 +1647,10 @@ label.rond-champ:focus-within { outline: 2px solid var(--accent); outline-offset
 @keyframes autre-arrive { from { opacity: 0; translate: 0 -6px; } }
 @media (prefers-reduced-motion: reduce) { .journee .taches > .tache, .autre-fait { animation: none; } }
 
-/* Journée libre : le prochain rendez-vous et « prendre de l'avance » (components/JourLibre). */
-.jour-libre { align-self: stretch; display: flex; flex-direction: column; gap: var(--e2); margin-top: var(--e4); text-align: left; animation: apparition var(--m-apparition) var(--douce) both; }
-.jl-prochain { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px var(--e3); min-height: 44px; padding: 10px 14px; border: 0; border-radius: var(--r2); background: rgb(255 255 255 / .7); color: var(--encre); text-align: left; }
-.jl-prochain .lab { grid-column: 1 / -1; }
-.jl-prochain b { font-size: calc(16 * var(--px)); overflow-wrap: anywhere; }
-.jl-prochain small, .jl-titre small { color: var(--discret); font-weight: 700; font-size: var(--t-petit); font-variant-numeric: tabular-nums; }
-.jl-lab { margin: var(--e3) 0 0 4px; }
-.jl-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.jl-liste li { display: flex; align-items: center; gap: var(--e2); }
-.jl-titre { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; gap: 1px; border: 0; background: none; padding: 6px 4px; text-align: left; color: var(--encre); font-size: calc(15 * var(--px)); }
-.jl-titre span { overflow-wrap: anywhere; }
-.jl-ramener { flex: none; min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--bleu-pale); color: var(--accent-texte); font-weight: 700; font-size: calc(14 * var(--px)); }
-@media (prefers-reduced-motion: reduce) { .jour-libre { animation: none; } }
+/* Rien à faire aujourd'hui : une seule ligne « Prochain » (components/Prochain). */
+button.ligne-journee.prochain { width: 100%; font: inherit; text-align: left; cursor: pointer; }
+.prochain small { display: block; color: var(--discret); font-weight: 700; font-size: var(--t-petit); font-variant-numeric: tabular-nums; }
+.prochain b { overflow-wrap: anywhere; }
 
 /* Le point du soir (components/PointDuSoir) : une carte calme, en haut de l'accueil, le soir seulement. */
 .point-soir { animation: apparition var(--m-apparition) var(--douce) both; }
