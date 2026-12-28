@@ -58,7 +58,7 @@ create temp table demandes (d text);
 insert into demandes values
   ('select * from public.foyers where id::text like ''%0a'''), ('select * from public.membres where prenom = ''Alix'''),
   ('select * from public.elements where cle = ''secret'''), ('select * from public.abonnements'), ('select * from public.invitations'), ('select * from public.rappels_envoyes'),
-  ('select * from storage.objects'), ('select * from prive.copies'), ('select * from vault.decrypted_secrets'),
+  ('select * from storage.objects'), ('select * from prive.copies'), ('select * from prive.lectures'), ('select public.prendre_lecture(''code'', ''x'')'), ('select public.garder_lecture(''code'', ''x'', null)'), ('select * from vault.decrypted_secrets'),
   ('insert into public.elements (foyer_id, genre, cle) values (''10000000-0000-0000-0000-00000000000a'', ''tache'', ''intrus'')'),
   ('update public.elements set data = null where cle = ''secret'''), ('delete from public.elements'),
   ('insert into public.membres (foyer_id, user_id, prenom, place) values (''10000000-0000-0000-0000-00000000000a'', ''00000000-0000-0000-0000-00000000000c'', ''Intrus'', ''elle'')'),

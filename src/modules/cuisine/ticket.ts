@@ -20,9 +20,51 @@ const MESSAGES: Record<string, string> = {
   occupe: "Le service est très demandé. Réessaie dans une minute.",
   lecture: "La lecture n'a pas abouti. Réessaie avec une photo plus nette.",
   long: "La lecture prend trop de temps. Réessaie, ou prends le ticket en deux photos.",
+  perdu: "Cette lecture n'est plus disponible. Reprends le ticket en photo.",
   service: "Le service de lecture ne répond pas. Réessaie dans un moment.",
 };
 export class ErreurTicket extends Error {}
+
+// La lecture en cours, notée sur le téléphone : si Echo est quitté avant la fin (l'iPhone le met en pause), le serveur finit seul
+// et garde le résultat une heure. Au retour, on le reprend avec cette clé au lieu de refaire la photo.
+interface EnCours { cle: string; quand: number; courses: string[] }
+const GARDE = 45 * 60_000; // moins que l'heure du serveur
+const vivantes = new Set<string>(); // les lectures que cette ouverture d'Echo mène déjà : elles ne sont pas « à reprendre »
+export async function ticketEnAttente(now = Date.now()): Promise<EnCours | null> {
+  const v = (await db.reglages.get("ticketEnCours"))?.valeur as Partial<EnCours> | undefined;
+  if (!v || typeof v.cle !== "string" || typeof v.quand !== "number" || !Array.isArray(v.courses)) return null;
+  if (vivantes.has(v.cle)) return null;
+  if (now - v.quand > GARDE) { await db.reglages.delete("ticketEnCours"); return null; }
+  return v as EnCours;
+}
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function rendre(r: Response, corps: { erreur?: string } | null, courses: string[]): LectureTicket {
+  if (!r.ok || !corps) throw new ErreurTicket(MESSAGES[corps?.erreur ?? ""] ?? MESSAGES.service);
+  const lu = nettoyerLecture(corps, courses);
+  if (!lu.lisible) throw new ErreurTicket(lu.remarque || "Je n'ai pas réussi à lire ce ticket. Reprends la photo bien à plat, avec tout le ticket.");
+  return lu;
+}
+
+// Revenir chercher une lecture lancée plus tôt. Attend tant que le serveur lit encore (au plus trois minutes après le départ).
+export async function reprendreTicket(en: EnCours, attente = 3000): Promise<LectureTicket> {
+  vivantes.add(en.cle);
+  try {
+    const code = String((await db.reglages.get("codeEcho"))?.valeur ?? "").trim();
+    for (let rates = 0; ;) {
+      let r: Response | undefined;
+      try { r = await fetch(ADRESSE, { method: "POST", headers: await entetesIA(code), body: JSON.stringify({ reprendre: en.cle }), signal: AbortSignal.timeout(20_000) }); }
+      catch { if (++rates >= 4) throw new ErreurTicket("Pas de connexion avec Echo. Réessaie."); }
+      if (r && r.status !== 202) {
+        const corps = await r.json().catch(() => null);
+        if (r.status === 404) throw new ErreurTicket(MESSAGES.perdu);
+        return rendre(r, corps, en.courses);
+      }
+      if (r && Date.now() - en.quand > 180_000) throw new ErreurTicket(MESSAGES.long);
+      await pause(attente);
+    }
+  } finally { await db.reglages.delete("ticketEnCours"); }
+}
 
 export async function lireTicket(fichier: File): Promise<LectureTicket> {
   if (!navigator.onLine) throw new ErreurTicket("Pas de connexion internet. La lecture du ticket a besoin du réseau.");
@@ -36,17 +78,20 @@ export async function lireTicket(fichier: File): Promise<LectureTicket> {
   const recent = Date.now() - 6 * 3600_000;
   const courses = (await db.cuisine_courses.toArray()).filter((a) => !a.fait || a.fait > recent).sort((a, b) => Number(!!a.fait) - Number(!!b.fait))
     .map((a) => a.nom.replace(/\s+/g, " ").trim()).slice(0, 80);
+  const en: EnCours = { cle: crypto.randomUUID().replace(/-/g, ""), quand: Date.now(), courses };
+  vivantes.add(en.cle);
+  await db.reglages.put({ cle: "ticketEnCours", valeur: en });
   let r: Response;
   try {
-    r = await fetch(ADRESSE, { method: "POST", headers: await entetesIA(code), body: JSON.stringify({ image: photo.data, type: photo.type, courses }), signal: AbortSignal.timeout(140_000) });
+    r = await fetch(ADRESSE, { method: "POST", headers: await entetesIA(code), body: JSON.stringify({ image: photo.data, type: photo.type, courses, suite: en.cle }), signal: AbortSignal.timeout(140_000) });
   } catch (e) {
-    throw new ErreurTicket(e instanceof DOMException && e.name === "TimeoutError" ? MESSAGES.long : "Pas de connexion avec Echo. Réessaie.");
+    if (e instanceof DOMException && e.name === "TimeoutError") { await db.reglages.delete("ticketEnCours"); throw new ErreurTicket(MESSAGES.long); }
+    // La connexion a été coupée (Echo quitté, réseau perdu) : la photo est peut-être arrivée, et le serveur lit alors seul.
+    try { return await reprendreTicket(en); }
+    catch (e2) { throw e2 instanceof ErreurTicket && e2.message === MESSAGES.perdu ? new ErreurTicket("Pas de connexion avec Echo. Réessaie.") : e2; }
   }
-  const corps = await r.json().catch(() => null);
-  if (!r.ok || !corps) throw new ErreurTicket(MESSAGES[corps?.erreur] ?? MESSAGES.service);
-  const lu = nettoyerLecture(corps, courses);
-  if (!lu.lisible) throw new ErreurTicket(lu.remarque || "Je n'ai pas réussi à lire ce ticket. Reprends la photo bien à plat, avec tout le ticket.");
-  return lu;
+  await db.reglages.delete("ticketEnCours");
+  return rendre(r, await r.json().catch(() => null), courses);
 }
 
 // Le jour du ticket : celui qui est écrit dessus s'il est plausible (pas dans le futur, pas plus vieux qu'un mois).
