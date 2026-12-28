@@ -11,8 +11,8 @@ export async function fauxTicket(courses: string[]) {
   return {
     lisible: true, magasin: "Migros", date: auJour(0), total: 40.1, monnaie: "CHF", remarque: "",
     lignes: [
-      { nom: "Bananes", qte: "1.2 kg", prix: 2.9, lieu: "placard", jours: 0, course: course("Bananes"), sur: true },
-      { nom: "Œufs", qte: "12", prix: 5.4, lieu: "frigo", jours: 21, course: course("Œufs"), sur: true },
+      { nom: "Bananes", qte: "", prix: 2.9, lieu: "placard", jours: 0, course: course("Bananes"), sur: true },
+      { nom: "Œufs", qte: "", prix: 5.4, lieu: "frigo", jours: 21, course: course("Œufs"), sur: true },
       { nom: "Boisson lactée UHT", qte: "6 x 1 l", prix: 8.7, lieu: "placard", jours: 0, course: course("Lait"), sur: true },
       { nom: "Blanc de poulet", qte: "600 g", prix: 13.5, lieu: "frigo", jours: 3, course: course("Poulet"), sur: true },
       { nom: "Tomates", qte: "500 g", prix: 3.2, lieu: "frigo", jours: 6, course: course("Tomates"), sur: true },
