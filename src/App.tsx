@@ -1,3 +1,4 @@
+import { ID_AJOUT_RAPIDE } from "./components/AjoutRapide";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { toast, Toaster } from "sonner";
 import { BarreAjout } from "./components/BarreAjout";
@@ -208,7 +209,7 @@ export default function App() {
     {vue.id === "aujourdhui" && taches && <ResumeMatin taches={liste} noms={noms} proprio={proprio} now={now} modules={actifs} />}
     {/* La place d'un module dans l'en-tête : il y pose un petit bouton (« Au magasin » pour Cuisine). */}
     <span id="entete-module" />
-    {fente && vue.id === "aujourdhui" && taches && <button type="button" className="pilule-entete" onClick={() => ouvrir(null, { titre: "", jour: auJour(0, now), heure: "", qui: proprio, repete: "", niveau: null })}><Plus size={17} strokeWidth={2.4} />Ajouter une tâche</button>}
+    {fente && vue.id === "aujourdhui" && taches && <button type="button" className="pilule-entete" onClick={() => { const c = document.getElementById(ID_AJOUT_RAPIDE); if (c) { c.focus(); c.scrollIntoView({ block: "center" }); } else ouvrir(null, { titre: "", jour: auJour(0, now), heure: "", qui: proprio, repete: "", niveau: null }); }}><Plus size={17} strokeWidth={2.4} />Ajouter une tâche</button>}
     <button type="button" className="loupe-ouvrir" aria-label="Chercher dans Echo" onClick={() => setRecherche("")}><Search size={20} strokeWidth={2} /></button>
   </>;
 
@@ -245,7 +246,7 @@ export default function App() {
             {!baseOk ? <BaseFermee /> : taches === undefined ? <Squelette />
               : module ? (module.Page && module.etat === "construit" ? <Suspense fallback={<Squelette />}><module.Page noms={noms} proprio={proprio} now={now} aller={aller} ouvrir={(t) => ouvrir(t)} creer={(p) => ouvrir(null, { titre: "", jour: p.jour, heure: p.heure ?? "", qui: proprio, repete: "", niveau: null })} /></Suspense> : <Bientot module={module} onAller={aller} />)
               : vue.id === "reglages" ? <Reglages taches={liste} noms={noms} masques={masques} proprio={proprio} onGuide={() => setGuideFerme(false)} onRelier={() => setRelier(true)} />
-              : <Aujourdhui taches={liste} noms={noms} proprio={proprio} now={now} modules={actifs} onOuvrir={(t) => ouvrir(t)} onAller={aller} onCreer={() => ouvrir(null, { titre: "", jour: auJour(0, now), heure: "", qui: proprio, repete: "", niveau: null })}
+              : <Aujourdhui taches={liste} noms={noms} proprio={proprio} now={now} modules={actifs} onOuvrir={(t) => ouvrir(t)} onAller={aller} onCreer={(pre) => ouvrir(null, pre ?? { titre: "", jour: auJour(0, now), heure: "", qui: proprio, repete: "", niveau: null })}
                   pasRelie={!!etatFoyer && !etatFoyer.foyer && etatFoyer.proposee} onRelier={() => setRelier(true)} />}
           </div>
           </Secours>}

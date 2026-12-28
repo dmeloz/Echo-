@@ -299,3 +299,20 @@ html[data-sens="droite"] .arrivee > .agenda-barre, html[data-sens="gauche"] .arr
 .entete { flex-wrap: wrap; row-gap: var(--e3); }
 /* Le titre ne descend jamais sous son mot le plus long : c'est ce qui décide du passage à la ligne. La date, elle, peut se replier. */
 .entete > div:first-child { flex: 1 1 0; min-width: min-content; }
+
+/* ===== Ajouter en une ligne sur Aujourd'hui (comme Rappels sur l'iPhone) ===== */
+/* Fermé : la ligne pointillée d'avant, avec son +. Touchée : le champ s'ouvre sur place, le clavier monte, rien d'autre ne bouge. */
+.ajout-rapide { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e3); min-height: 48px; padding: 0 var(--e5); border-radius: var(--r2); border: 1.5px dashed rgb(18 40 58 / .16); }
+.ajout-rapide.ouvert { border-radius: var(--r3); border-style: solid; padding: 6px 6px 4px var(--e5); }
+.ajout-rapide .saisie { flex: 1; min-width: 0; border: 0; background: none; padding: 12px 0; outline: none; font-weight: 600; }
+.ajout-rapide:not(.ouvert) .saisie::placeholder { color: var(--accent-texte); font-weight: 700; opacity: 1; }
+.ajout-rapide .ar-plus { position: relative; width: 18px; height: 18px; flex: none; color: var(--bleu); }
+.ajout-rapide .ar-plus::before, .ajout-rapide .ar-plus::after { content: ""; position: absolute; inset: 50% 1px auto; height: 2.4px; margin-top: -1.2px; border-radius: 999px; background: currentColor; }
+.ajout-rapide .ar-plus::after { rotate: 90deg; }
+.ajout-rapide.ouvert .ar-plus { rotate: 45deg; opacity: 0; width: 0; transition: rotate var(--ressort-duree) var(--ressort), opacity var(--m-sortie) var(--douce); }
+.ajout-rapide .rond-champ:disabled { opacity: .4; }
+.ar-lu { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--e4); min-height: 44px; font-size: var(--t-petit); color: var(--discret); }
+.ar-lu .puce { min-height: 32px; }
+.ar-quand { flex: 1; min-width: 0; }
+.ar-lu .ar-options { flex: 1 1 100%; text-align: left; padding-left: 0; }
+@media (prefers-reduced-motion: reduce) { .ajout-rapide.ouvert .ar-plus { transition: none; } }

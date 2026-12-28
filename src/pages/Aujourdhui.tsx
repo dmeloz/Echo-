@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarDays, Moon, Plus, Sun } from "pulsoicon-react";
+import { CalendarClock, CalendarDays, Moon, Sun } from "pulsoicon-react";
 import { useCallback, useEffect, useState } from "react";
 import { CartePremier } from "../components/CartePremier";
 import { LigneTache } from "../components/LigneTache";
@@ -30,8 +30,10 @@ import { RAPPELS_DEFAUT, heureSoir, type Rappels } from "../data/rappels";
 import { finirOuverture, lireOuverture } from "../lib/ouverture";
 import { OUVRIR_DEPENSE } from "../modules/budget/donnees";
 import { aVenir } from "../lib/aVenir";
+import { AjoutRapide } from "../components/AjoutRapide";
+import type { Compris } from "../lib/comprendre";
 
-interface Props { taches: Tache[]; noms: Noms; proprio: Personne; now: Date; modules: Module[]; onOuvrir: (t: Tache) => void; onAller: (id: string) => void; onCreer: () => void; pasRelie?: boolean; onRelier?: () => void }
+interface Props { taches: Tache[]; noms: Noms; proprio: Personne; now: Date; modules: Module[]; onOuvrir: (t: Tache) => void; onAller: (id: string) => void; onCreer: (pre?: Compris) => void; pasRelie?: boolean; onRelier?: () => void }
 
 const VISIBLES = 3; // « Ensuite » : trois lignes au plus, le reste se déplie.
 
@@ -281,8 +283,8 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
           <JourLibre taches={taches} now={now} proprio={proprio} onOuvrir={onOuvrir} />
         </section>
       )}
-      {/* Ajouter sans passer par Echo : un bouton visible, sous la carte du moment. */}
-      <button type="button" className="lt-ajout" onClick={onCreer}><Plus size={18} strokeWidth={2.4} />Ajouter une tâche</button>
+      {/* Ajouter sans passer par Echo : une ligne à taper, sous la carte du moment (comme Rappels sur l'iPhone). */}
+      <AjoutRapide noms={noms} proprio={proprio} now={now} onPlusOptions={onCreer} />
 
       {(resteTout.length > 0 || faites.length > 0) && (
         <section className="g journee" aria-labelledby="lab-journee">
