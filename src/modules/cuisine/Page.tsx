@@ -74,7 +74,7 @@ export function PageCuisine(ctx: ContexteModule) {
   if (ticket) return <ApercuTicket lu={ticket} now={now} onFini={fermerTicket} />;
   if (scanner) return <Suspense fallback={null}><Scanner onQuitter={fermerScanner} /></Suspense>;
   if (batch) return <PageBatch {...ctx} semaine={batch} onQuitter={fermerBatch} />;
-  if (magasin && courses) return <Magasin courses={courses} onQuitter={() => setMagasin(false)} />;
+  if (magasin && courses) return <Magasin courses={courses} onQuitter={() => setMagasin(false)} onTicket={(lu) => { setMagasin(false); setTicket(lu); }} />;
   if (livre) return <Livre {...ctx} onQuitter={fermerLivre} />;
   return (
     <>

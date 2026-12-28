@@ -3,6 +3,7 @@
 import type Anthropic from "npm:@anthropic-ai/sdk@1.12.0";
 
 export const MAX_DOCUMENT = 7_000_000; // caractères base64 (~5 Mo)
+export const MAX_CORPS = MAX_DOCUMENT + 100_000; // le document, plus les petits champs qui l'accompagnent
 const IMAGES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
 // Un PDF léger peut cacher des centaines de pages, payées à la page : au-delà, on refuse avant de lire. Environ 20 pages.
 export const MAX_JETONS = 60_000;

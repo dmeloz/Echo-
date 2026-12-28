@@ -3,7 +3,7 @@
 // La clé Anthropic reste ici (secret ANTHROPIC_API_KEY) : elle n'est jamais dans l'app. Le document n'est pas gardé.
 // Qui peut l'appeler : un membre connecté d'un foyer, ou le code secret du foyer (voir ../_shared/garde.ts). Appels comptés.
 import Anthropic from "npm:@anthropic-ai/sdk@1.12.0";
-import { MAX_JETONS, blocDocument } from "../_shared/document.ts";
+import { MAX_CORPS, MAX_JETONS, blocDocument } from "../_shared/document.ts";
 import { garder } from "../_shared/garde.ts";
 import { arret, journalCout } from "../_shared/reponse.ts";
 import { GENRES, JOURS, MAX_LIGNES, nettoyer } from "./nettoyer.ts";
@@ -76,12 +76,19 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors(origine) });
   if (req.method !== "POST") return repondre({ erreur: "methode" }, 405, origine);
 
+  // La photo est reçue en entier AVANT toute réponse, même un refus : sinon le refus n'arrive pas à l'app,
+  // qui attend jusqu'à la coupure du serveur (vu le 28/12/2026 sur lire-ticket, même garde ici).
+  if (Number(req.headers.get("content-length") ?? 0) > MAX_CORPS) { await req.body?.cancel().catch(() => {}); return repondre({ erreur: "gros" }, 413, origine); }
+  let recu: string;
+  try { recu = await req.text(); } catch { return repondre({ erreur: "requete" }, 400, origine); }
+
   const g = await garder(req, "lire-agenda", { parPersonne: 15, tous: 40 });
   if (!g.ok) return repondre({ erreur: g.erreur }, g.statut, origine);
   if (!Deno.env.get("ANTHROPIC_API_KEY")) return repondre({ erreur: "cle" }, 503, origine);
 
   let corps: { document?: unknown; type?: unknown; texte?: unknown };
-  try { corps = await req.json(); } catch { return repondre({ erreur: "requete" }, 400, origine); }
+  try { corps = JSON.parse(recu); } catch { return repondre({ erreur: "requete" }, 400, origine); }
+  if (!corps || typeof corps !== "object") return repondre({ erreur: "requete" }, 400, origine);
   const colle = typeof corps.texte === "string" ? corps.texte.trim() : "";
   if (colle.length > MAX_TEXTE) return repondre({ erreur: "gros" }, 413, origine);
   const bloc = colle ? { type: "text" as const, text: `<document>\n${colle}\n</document>` } : blocDocument(corps.document, corps.type);
