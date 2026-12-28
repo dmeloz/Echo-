@@ -346,7 +346,7 @@ export function SectionFoyer({ noms, proprio, onRelier }: { noms: Noms; proprio:
             setOccupe(false);
           }}>{occupe ? "Un instant…" : "Créer un code d'invitation"}</button></div>
         )}
-      </> : <p>Tout ce que l'un ajoute ou termine arrive chez l'autre, avec un petit message.</p>}
+      </> : <p>Tout ce que l'un ajoute ou termine arrive chez l'autre.</p>}
     </section>
   );
 }
@@ -563,7 +563,7 @@ function MemoireEcho() {
             </li>
           ) : (
             <li key={m.id} id={"souvenir-" + m.id} className={vise === m.id ? "vise" : undefined}>
-              <span><b>{m.texte}</b><small>À propos de {aProposDe(m.texte, noms)}, {m.par ? `noté par ${m.par} le ` : "noté le "}{new Date(m.quand).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</small></span>
+              <span><b>{m.texte}</b><small>À propos de {aProposDe(m.texte, noms)}, noté le {new Date(m.quand).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</small></span>
               <button type="button" className="bouton-texte" onClick={() => setCorrige({ id: m.id, texte: m.texte })}>Modifier</button>
               <button type="button" className="bouton-texte" onClick={() => effacer(m.id)}>Oublier</button>
             </li>
@@ -638,7 +638,7 @@ function JournalEcho() {
         <ul className="corbeille">
           {lignes.map((l) => (
             <li key={l.id}>
-              <span><b>{l.annule ? <s>{l.action}</s> : l.action}</b><small>{[quand(l.quand), l.seul ? `fait seul pour ${l.par}` : l.par ? `demandé par ${l.par}` : "", l.source === "photo" ? "lu sur une photo" : l.source === "voix" ? "dit à la voix" : "", l.annule ? "annulé" : possibles.has(l.id) ? `annulable jusqu'au ${jusquau(l.quand)}` : ""].filter(Boolean).join(", ")}</small></span>
+              <span><b>{l.annule ? <s>{l.action}</s> : l.action}</b><small>{[quand(l.quand), l.seul ? "fait seul" : "", l.source === "photo" ? "lu sur une photo" : l.source === "voix" ? "dit à la voix" : "", l.annule ? "annulé" : possibles.has(l.id) ? `annulable jusqu'au ${jusquau(l.quand)}` : ""].filter(Boolean).join(", ")}</small></span>
               {!l.annule && possibles.has(l.id) && <button type="button" className="bouton-texte" onClick={() => annuler(l.id)}>Annuler</button>}
             </li>
           ))}

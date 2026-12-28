@@ -22,7 +22,7 @@ export const OUTILS_MAISON: Record<string, Executant> = {
       return {
         corvees: corvees.map((c) => ({
           nom: c.nom, ...(c.entretien ? { entretien: true } : {}), ...(c.piece ? { piece: c.piece } : {}), etat: enPause(c, ctx.now) ? textePause(c, ctx.now) : ETATS[besoin(c, ctx.now)], ...(c.mini ? { versionMini: c.mini } : {}), pour: c.qui === "moi" || c.qui === "elle" ? ctx.noms[c.qui] : "libre (celui qui la fait)", ...(prisPar(c, ctx.now) ? { cetteSemaine: `${ctx.noms[prisPar(c, ctx.now)!]}, jusqu'au ${c.prisJusqu}` } : {}), revient: nomRythme(c.tous).toLowerCase(),
-          ...(c.fait ? { derniereFois: [depuis(c, ctx.now), c.par ? `par ${ctx.noms[c.par]}` : ""].filter(Boolean).join(" ") } : {}),
+          ...(c.fait ? { derniereFois: depuis(c, ctx.now) } : {}),
         })),
         aReparer: (await db.maison_reparations.toArray()).filter((r) => r.etat < 3).map((r) => ({ nom: r.nom, etat: ETATS_REPARATION[r.etat - 1].nom.toLowerCase(), ...(r.note ? { note: r.note } : {}) })),
         equilibreSur4Semaines: e.moi + e.elle ? { [ctx.noms.moi]: `${p.moi} %`, [ctx.noms.elle]: `${p.elle} %` } : "rien de noté encore",

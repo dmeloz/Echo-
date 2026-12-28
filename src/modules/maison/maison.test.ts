@@ -161,7 +161,7 @@ describe("la barre d'Echo et les outils", () => {
     await db.maison_corvees.bulkAdd([corvee({ fait: midi("2026-11-19").getTime(), par: "elle" }), corvee({ id: "c2", nom: "Draps", tous: 14, fait: NOW.getTime() - J, par: "moi", qui: "elle" })]);
     const r = (await OUTILS_MAISON.voir_maison.lire!({}, ctx)) as { corvees: Array<Record<string, string>> };
     expect(r.corvees).toMatchObject([
-      { nom: "Passer l'aspirateur", etat: "c'est le moment", pour: "libre (celui qui la fait)", revient: "chaque semaine", derniereFois: "il y a 8 jours par Sarah" },
+      { nom: "Passer l'aspirateur", etat: "c'est le moment", pour: "libre (celui qui la fait)", revient: "chaque semaine", derniereFois: "il y a 8 jours" },
       { nom: "Draps", etat: "frais, peut attendre", pour: "Sarah" },
     ]);
   });
