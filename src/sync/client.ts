@@ -5,8 +5,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 // sinon la bibliothèque revient dans le code de démarrage.
 let promesse: Promise<SupabaseClient> | null = null;
 // Si le chargement rate (pas de réseau, version changée entre-temps), on réessaiera au prochain appel.
+// Dans la maquette (VITE_LABO), jamais de serveur : rien ne part au foyer ni à la vraie app.
 export const serveur = (): Promise<SupabaseClient> =>
-  (promesse ??= import("./supabase").then((m) => m.supa, (e) => { promesse = null; throw e; }));
+  import.meta.env.VITE_LABO ? Promise.reject(new Error("maquette : pas de serveur")) : (promesse ??= import("./supabase").then((m) => m.supa, (e) => { promesse = null; throw e; }));
 
 // Les en-têtes pour les fonctions d'IA (echo, lire-horaires) : la session du foyer si le téléphone est relié,
 // et le code Echo s'il a été écrit. Le serveur accepte l'un ou l'autre.

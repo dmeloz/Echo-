@@ -25,6 +25,10 @@ const MESSAGES: Record<string, string> = {
 export class ErreurTicket extends Error {}
 
 export async function lireTicket(fichier: File): Promise<LectureTicket> {
+  if (import.meta.env.VITE_LABO) { // la maquette interne : une lecture inventée, sans serveur
+    const courses = (await db.cuisine_courses.toArray()).filter((a) => !a.fait).map((a) => a.nom);
+    return nettoyerLecture(await (await import("../../labo/faux")).fauxTicket(courses), courses);
+  }
   if (!navigator.onLine) throw new ErreurTicket("Pas de connexion internet. La lecture du ticket a besoin du réseau.");
   const code = String((await db.reglages.get("codeEcho"))?.valeur ?? "").trim();
   // Ni relié au foyer ni code : le serveur refuserait. On le dit tout de suite, sans envoyer la photo.
