@@ -12,5 +12,5 @@
   border: 0; border-radius: 999px; padding: 2px 9px; min-height: 22px;
 }
 
-/* La page descend sous le bandeau. */
-body { padding-top: 40px; }
+/* La page commence sous le bandeau. */
+.scene { top: 28px; }
