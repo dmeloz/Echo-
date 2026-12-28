@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { libelleJour } from "../../lib/dates";
 import { vibrer } from "../../lib/gestes";
 import { Coche } from "../../components/Coche";
+import { db } from "../../data/db";
 import { LIEUX, montant, type LectureTicket, type Rangement } from "./donnees";
 import { ErreurTicket, dejaRange, jourDuTicket, lireTicket, rangerTicket } from "./ticket";
 
@@ -59,7 +60,9 @@ export function ApercuTicket({ lu, now, onFini }: { lu: LectureTicket; now: Date
   }, [onFini]);
 
   const gardees = lignes.filter((l) => l.garde);
-  const auStock = gardees.filter((l) => l.lieu !== "aucun").length, coches = gardees.filter((l) => l.course).length;
+  // Ce qui reste à cocher : un article déjà coché au magasin ne se coche pas une deuxième fois.
+  const aCocher = useLiveQuery(async () => new Set((await db.cuisine_courses.toArray()).filter((a) => !a.fait).map((a) => a.nom.replace(/\s+/g, " ").trim())), [], new Set<string>());
+  const auStock = gardees.filter((l) => l.lieu !== "aucun").length, coches = gardees.filter((l) => l.course && aCocher.has(l.course)).length;
   const changer = (id: number, x: Partial<(typeof lignes)[number]>) => setLignes((ls) => ls.map((l) => (l.id === id ? { ...l, ...x } : l)));
   const suivant = (r: Rangement) => RANGEMENTS[(RANGEMENTS.findIndex((x) => x.id === r) + 1) % RANGEMENTS.length].id;
   const ranger = async () => {
@@ -82,7 +85,7 @@ export function ApercuTicket({ lu, now, onFini }: { lu: LectureTicket; now: Date
             <button type="button" className={`case${l.garde ? " cochee" : ""}`} role="checkbox" aria-checked={l.garde} aria-label={`Garder ${l.nom}`} onClick={() => changer(l.id, { garde: !l.garde })}>{l.garde && <Coche />}</button>
             <div className="ticket-nom">
               <b>{l.nom}{l.qte && <i> {l.qte}</i>}</b>
-              <span>{[l.prix ? montant(l.prix, lu.monnaie) : "", l.course && l.garde ? "coche « " + l.course + " »" : "", l.sur ? "" : "à vérifier"].filter(Boolean).join(", ")}</span>
+              <span>{[l.prix ? montant(l.prix, lu.monnaie) : "", l.course && l.garde && aCocher.has(l.course) ? "coche « " + l.course + " »" : "", l.sur ? "" : "à vérifier"].filter(Boolean).join(", ")}</span>
             </div>
             <button type="button" className={`puce lieu-ticket${l.lieu === "aucun" ? " aucun" : ""}`} disabled={!l.garde} aria-label={`Rangement de ${l.nom} : ${RANGEMENTS.find((r) => r.id === l.lieu)!.nom}. Toucher pour changer.`} onClick={() => changer(l.id, { lieu: suivant(l.lieu) })}>
               {RANGEMENTS.find((r) => r.id === l.lieu)!.nom}

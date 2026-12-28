@@ -31,7 +31,11 @@ export async function lireTicket(fichier: File): Promise<LectureTicket> {
   if (!code && !(await db.reglages.get("foyer"))?.valeur) throw new ErreurTicket(MESSAGES.code);
   let photo: { data: string; type: string };
   try { photo = await preparerPhoto(fichier); } catch { throw new ErreurTicket("La photo n'a pas pu être préparée. Réessaie."); }
-  const courses = (await db.cuisine_courses.toArray()).filter((a) => !a.fait).map((a) => a.nom.replace(/\s+/g, " ").trim()).slice(0, 80);
+  // La liste envoyée : ce qui reste à prendre, puis ce qui a été coché ces dernières heures (le ticket pris
+  // après avoir tout coché relie quand même chaque produit à son article, pour le magasin habituel).
+  const recent = Date.now() - 6 * 3600_000;
+  const courses = (await db.cuisine_courses.toArray()).filter((a) => !a.fait || a.fait > recent).sort((a, b) => Number(!!a.fait) - Number(!!b.fait))
+    .map((a) => a.nom.replace(/\s+/g, " ").trim()).slice(0, 80);
   let r: Response;
   try {
     r = await fetch(ADRESSE, { method: "POST", headers: await entetesIA(code), body: JSON.stringify({ image: photo.data, type: photo.type, courses }), signal: AbortSignal.timeout(140_000) });

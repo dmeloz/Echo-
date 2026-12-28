@@ -70,10 +70,16 @@ export function Magasin({ courses, onQuitter, onTicket }: { courses: Article[]; 
 
   useEcranAllume();
 
-  const finir = async () => {
-    // L'ordre des rayons de ce magasin : retenu dès qu'on en a traversé au moins deux.
-    const appris = ou && new Set(passage.current).size > 1;
+  // L'ordre des rayons de ce magasin : retenu dès qu'on en a traversé au moins deux.
+  const apprendre = () => {
+    const appris = !!ou && new Set(passage.current).size > 1;
     if (appris) poserReglage("cuisineOrdreRayons", { ...ordres, [ou]: ordreAppris(passage.current, ordres[ou]) });
+    return appris;
+  };
+  // Finir par le ticket : l'ordre des rayons est retenu aussi ; les articles pris restent cochés pour que le ticket les relie.
+  const parTicket = (lu: LectureTicket) => { apprendre(); onTicket(lu); };
+  const finir = async () => {
+    const appris = apprendre();
     const n = await rangerFaits(true);
     onQuitter();
     toast(n ? `Courses rangées. Echo retient ce que vous achetez${appris ? `, et l'ordre de tes rayons chez ${ou}` : ""}.` : "Mode magasin fermé");
@@ -144,7 +150,7 @@ export function Magasin({ courses, onQuitter, onTicket }: { courses: Article[]; 
           <h2>{ailleurs.length ? `Tout est pris chez ${ou}` : "Tout est pris"}</h2>
           <p>{ailleurs.length ? `Il reste ${ailleurs.length} article${ailleurs.length > 1 ? "s" : ""} à prendre ailleurs.` : "Le ticket de caisse remplit le stock d'un coup, sinon tu peux ranger le téléphone."}</p>
           {/* Le ticket là où les courses finissent (audit du 28/12) : plus besoin de revenir, puis d'ouvrir le Stock. */}
-          {!ailleurs.length && <PhotoTicket onLu={onTicket} />}
+          {!ailleurs.length && <PhotoTicket onLu={parTicket} />}
         </section>
       )}
 

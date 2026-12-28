@@ -78,7 +78,9 @@ Deno.serve(async (req) => {
 
   // La photo est reçue en entier AVANT toute réponse, même un refus : sinon le refus n'arrive pas à l'app,
   // qui attend jusqu'à la coupure du serveur (vu le 28/12/2026 sur lire-ticket, même garde ici).
-  if (Number(req.headers.get("content-length") ?? 0) > MAX_CORPS) { await req.body?.cancel().catch(() => {}); return repondre({ erreur: "gros" }, 413, origine); }
+  // Sans taille annoncée (envoi en morceaux), rien n'est lu : l'app envoie toujours un corps de taille connue.
+  const taille = Number(req.headers.get("content-length") ?? NaN);
+  if (!Number.isFinite(taille) || taille > MAX_CORPS) { await req.body?.cancel().catch(() => {}); return repondre({ erreur: "gros" }, Number.isFinite(taille) ? 413 : 411, origine); }
   let recu: string;
   try { recu = await req.text(); } catch { return repondre({ erreur: "requete" }, 400, origine); }
 
