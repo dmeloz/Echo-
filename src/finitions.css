@@ -300,19 +300,41 @@ html[data-sens="droite"] .arrivee > .agenda-barre, html[data-sens="gauche"] .arr
 /* Le titre ne descend jamais sous son mot le plus long : c'est ce qui décide du passage à la ligne. La date, elle, peut se replier. */
 .entete > div:first-child { flex: 1 1 0; min-width: min-content; }
 
-/* ===== Ajouter en une ligne sur Aujourd'hui (comme Rappels sur l'iPhone) ===== */
-/* Fermé : la ligne pointillée d'avant, avec son +. Touchée : le champ s'ouvre sur place, le clavier monte, rien d'autre ne bouge. */
-.ajout-rapide { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e3); min-height: 48px; padding: 0 var(--e5); border-radius: var(--r2); border: 1.5px dashed rgb(18 40 58 / .16); }
-.ajout-rapide.ouvert { border-radius: var(--r3); border-style: solid; padding: 6px 6px 4px var(--e5); }
-.ajout-rapide .saisie { flex: 1; min-width: 0; border: 0; background: none; padding: 12px 0; outline: none; font-weight: 600; }
+/* ===== Ajouter en une ligne sur Aujourd'hui (comme Rappels sur l'iPhone, iOS 27) ===== */
+/* Fermé : une ligne avec son rond vide. Touchée : le cadre s'ouvre autour d'elle, avec les précisions courantes ; le « i » ouvre la fiche. */
+.ajout-rapide { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 28px); min-height: 48px; padding: 0 var(--e5); border-radius: var(--r2); border: 1.5px dashed rgb(18 40 58 / .16); }
+.ajout-rapide.ouvert { border: 1px solid var(--bord); border-radius: var(--r3); padding: var(--e3) var(--e3) var(--e4) var(--e5); }
+.ar-ligne { display: flex; align-items: center; gap: var(--e4); min-height: 46px; }
+.ar-ligne .saisie { flex: 1; min-width: 0; border: 0; background: none; padding: 10px 0; outline: none; }
+.ar-ligne #ajout-rapide { font-weight: 600; }
 .ajout-rapide:not(.ouvert) .saisie::placeholder { color: var(--accent-texte); font-weight: 700; opacity: 1; }
-.ajout-rapide .ar-plus { position: relative; width: 18px; height: 18px; flex: none; color: var(--bleu); }
-.ajout-rapide .ar-plus::before, .ajout-rapide .ar-plus::after { content: ""; position: absolute; inset: 50% 1px auto; height: 2.4px; margin-top: -1.2px; border-radius: 999px; background: currentColor; }
-.ajout-rapide .ar-plus::after { rotate: 90deg; }
-.ajout-rapide.ouvert .ar-plus { rotate: 45deg; opacity: 0; width: 0; transition: rotate var(--ressort-duree) var(--ressort), opacity var(--m-sortie) var(--douce); }
-.ajout-rapide .rond-champ:disabled { opacity: .4; }
-.ar-lu { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--e4); min-height: 44px; font-size: var(--t-petit); color: var(--discret); }
-.ar-lu .puce { min-height: 32px; }
-.ar-quand { flex: 1; min-width: 0; }
-.ar-lu .ar-options { flex: 1 1 100%; text-align: left; padding-left: 0; }
-@media (prefers-reduced-motion: reduce) { .ajout-rapide.ouvert .ar-plus { transition: none; } }
+.ar-rond { width: 24px; height: 24px; flex: none; border-radius: 50%; border: 2px solid rgb(18 40 58 / .35); }
+.ajout-rapide:not(.ouvert) .ar-rond { border-color: var(--bleu); border-style: dashed; }
+.ar-details { background: none; color: var(--accent-texte); }
+.ar-note { min-height: 44px; padding-left: calc(24px + var(--e4)); }
+.ar-note .saisie { padding: 8px 0; }
+.ajout-rapide .photos { padding: var(--e3) 0; }
+.ar-outils { display: flex; flex-wrap: wrap; gap: var(--e3); padding-top: var(--e3); }
+.ar-outil { min-width: 44px; min-height: 44px; padding: 0 11px; border: 0; border-radius: 999px; background: rgb(18 40 58 / .05); color: var(--discret); display: inline-flex; align-items: center; justify-content: center; gap: var(--e3); font-size: calc(14 * var(--px)); font-weight: 600; }
+.ar-outil[data-pose="true"] { color: var(--accent-texte); background: var(--bleu-pale); }
+.ar-outil[aria-expanded="true"] { box-shadow: inset 0 0 0 1.5px var(--bleu); }
+.ar-panneau { padding-top: var(--e4); }
+.ar-panneau .puce { min-height: 44px; }
+/* Pendant l'ajout, la capsule laisse la place au cadre et au clavier (sur le Duo, elle a sa colonne : elle reste). */
+html:not(.duo-rail):has(.ajout-rapide.ouvert) :is(.capsule, .halo-capsule, .astuce) { opacity: 0; pointer-events: none; visibility: hidden; }
+
+/* ===== La fiche d'une tâche : des lignes courtes avec leur valeur, qui s'ouvrent au toucher (comme les Détails de Rappels) ===== */
+.fiche-groupe { background: #fff; border: 1px solid var(--trait); border-radius: var(--r3); padding: 0 14px; }
+.fiche-groupe > * + * { border-top: 1px solid var(--trait); }
+.fiche-groupe > .saisie { display: block; border-width: 0; border-radius: 0; background: none; padding: 13px 0; }
+.fiche-groupe > .saisie + .saisie { border-top: 1px solid var(--trait); }
+.feuille .fiche-groupe > textarea.saisie { min-height: 48px; field-sizing: content; }
+.fiche-ligne { width: 100%; min-height: 50px; padding: 0; border: 0; background: none; color: var(--encre); display: flex; align-items: center; gap: var(--e5); text-align: left; font-size: var(--t-phrase); font-weight: 600; }
+.fiche-ligne > svg:first-child { flex: none; color: var(--bleu); }
+.fiche-ligne .fiche-valeur { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--discret); font-weight: 500; }
+.fiche-ligne[data-pose="true"] .fiche-valeur { color: var(--accent-texte); }
+.fiche-ligne > .fiche-fleche { flex: none; color: var(--discret); transition: rotate var(--m-etat) var(--douce); }
+.fiche-ligne[aria-expanded="true"] > .fiche-fleche { rotate: 90deg; }
+.fiche-dedans { display: flex; flex-direction: column; gap: var(--e4); padding: 0 0 14px; }
+.fiche-dedans .puce { min-height: 44px; }
+@media (prefers-reduced-motion: reduce) { .fiche-ligne > .fiche-fleche { transition: none; } }

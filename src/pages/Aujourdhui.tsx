@@ -6,7 +6,7 @@ import { auJour, heureFr, minutes } from "../lib/dates";
 import { DUREE_RESPIRE, vibrer } from "../lib/gestes";
 import { niveau } from "../lib/importance";
 import { autre, type Noms, type Personne, type Tache } from "../lib/types";
-import { changerNiveau, cocher, direMerci, effacerExemples, prendre, ranger, rendre, vuRendue } from "../data/actions";
+import { changerNiveau, cocher, direMerci, effacerExemples, prendre, ranger, rendre, vuRendue, type Brouillon } from "../data/actions";
 import { SemaineAVenir } from "../components/SemaineAVenir";
 import { REGLAGE_SEMAINE_VUE } from "../lib/momentsLibres";
 import { enAttente, phraseProposition, propositionsPour, renduesA } from "../lib/proposer";
@@ -31,9 +31,8 @@ import { finirOuverture, lireOuverture } from "../lib/ouverture";
 import { OUVRIR_DEPENSE } from "../modules/budget/donnees";
 import { aVenir } from "../lib/aVenir";
 import { AjoutRapide } from "../components/AjoutRapide";
-import type { Compris } from "../lib/comprendre";
 
-interface Props { taches: Tache[]; noms: Noms; proprio: Personne; now: Date; modules: Module[]; onOuvrir: (t: Tache) => void; onAller: (id: string) => void; onCreer: (pre?: Compris) => void; pasRelie?: boolean; onRelier?: () => void }
+interface Props { taches: Tache[]; noms: Noms; proprio: Personne; now: Date; modules: Module[]; onOuvrir: (t: Tache) => void; onAller: (id: string) => void; onCreer: (pre: Brouillon, photos: Blob[]) => void; pasRelie?: boolean; onRelier?: () => void }
 
 const VISIBLES = 3; // « Ensuite » : trois lignes au plus, le reste se déplie.
 
@@ -284,7 +283,7 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
         </section>
       )}
       {/* Ajouter sans passer par Echo : une ligne à taper, sous la carte du moment (comme Rappels sur l'iPhone). */}
-      <AjoutRapide noms={noms} proprio={proprio} now={now} onPlusOptions={onCreer} />
+      <AjoutRapide noms={noms} proprio={proprio} now={now} onDetails={onCreer} />
 
       {(resteTout.length > 0 || faites.length > 0) && (
         <section className="g journee" aria-labelledby="lab-journee">

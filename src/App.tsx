@@ -11,11 +11,10 @@ import { createPortal } from "react-dom";
 import { useFente } from "./lib/duo";
 import { ecouterVoix, type Ecoute } from "./lib/voix";
 import { vibrer } from "./lib/gestes";
-import { FeuilleTache } from "./components/FeuilleTache";
+import { FeuilleTache, type Pre } from "./components/FeuilleTache";
 import { MenuGlissant } from "./components/MenuGlissant";
 import { MiseAJour } from "./components/MiseAJour";
 import { RappelsCoupes } from "./components/RappelsCoupes";
-import type { Compris } from "./lib/comprendre";
 import type { Tache } from "./lib/types";
 import { premierLancement, viderVieilleCorbeille, viderVieuxJournal } from "./data/actions";
 import { baseOuverte, db, garderLesDonnees } from "./data/db";
@@ -90,7 +89,7 @@ export default function App() {
   const [page, setPage] = useState(depuisAdresse);
   const [apercu, setApercu] = useState<string | null>(null);
   const [recherche, setRecherche] = useState<string | null>(null); // null : la loupe est fermée
-  const [feuille, setFeuille] = useState<{ ouverte: boolean; tache: Tache | null; pre: Compris | null }>({ ouverte: false, tache: null, pre: null });
+  const [feuille, setFeuille] = useState<{ ouverte: boolean; tache: Tache | null; pre: Pre | null; photos?: Blob[] }>({ ouverte: false, tache: null, pre: null });
 
   // La barre d'écriture, rangée derrière l'étoile Echo.
   const [barre, setBarre] = useState<"ferme" | "texte" | "voix">("ferme");
@@ -180,7 +179,7 @@ export default function App() {
     } else dispatchEvent(new CustomEvent("echo-retour", { detail: "debut" })); // rechoisir la page ouverte ramène à son début (sommaire des Réglages)
     setPage(id);
   };
-  const ouvrir = (t: Tache | null, pre: Compris | null = null) => setFeuille({ ouverte: true, tache: t, pre });
+  const ouvrir = (t: Tache | null, pre: Pre | null = null, photos?: Blob[]) => setFeuille({ ouverte: true, tache: t, pre, photos });
 
   const id = apercu ?? page;
   const module = actifs.find((m) => m.id === id);
@@ -246,7 +245,7 @@ export default function App() {
             {!baseOk ? <BaseFermee /> : taches === undefined ? <Squelette />
               : module ? (module.Page && module.etat === "construit" ? <Suspense fallback={<Squelette />}><module.Page noms={noms} proprio={proprio} now={now} aller={aller} ouvrir={(t) => ouvrir(t)} creer={(p) => ouvrir(null, { titre: "", jour: p.jour, heure: p.heure ?? "", qui: proprio, repete: "", niveau: null })} /></Suspense> : <Bientot module={module} onAller={aller} />)
               : vue.id === "reglages" ? <Reglages taches={liste} noms={noms} masques={masques} proprio={proprio} onGuide={() => setGuideFerme(false)} onRelier={() => setRelier(true)} />
-              : <Aujourdhui taches={liste} noms={noms} proprio={proprio} now={now} modules={actifs} onOuvrir={(t) => ouvrir(t)} onAller={aller} onCreer={(pre) => ouvrir(null, pre ?? { titre: "", jour: auJour(0, now), heure: "", qui: proprio, repete: "", niveau: null })}
+              : <Aujourdhui taches={liste} noms={noms} proprio={proprio} now={now} modules={actifs} onOuvrir={(t) => ouvrir(t)} onAller={aller} onCreer={(pre, photos) => ouvrir(null, pre, photos)}
                   pasRelie={!!etatFoyer && !etatFoyer.foyer && etatFoyer.proposee} onRelier={() => setRelier(true)} />}
           </div>
           </Secours>}
@@ -256,7 +255,7 @@ export default function App() {
       {astuceVisible && <span className="astuce" aria-hidden="true">Touche pour écrire, maintiens pour parler</span>}
       <BarreAjout noms={noms} proprio={proprio} ouverte={barre !== "ferme"} ecoute={barre === "voix"} voix={son} texte={texte} saisie={saisie}
         onTexte={setTexte} onRanger={ranger} onFinEcoute={finEcoute} onPlusOptions={(pre) => { ranger(); ouvrir(null, pre); }} />
-      <FeuilleTache {...feuille} noms={noms} proprio={proprio} onFermer={() => setFeuille((f) => ({ ...f, ouverte: false }))} />
+      <FeuilleTache {...feuille} photosPre={feuille.photos} noms={noms} proprio={proprio} onFermer={() => setFeuille((f) => ({ ...f, ouverte: false }))} />
       <MiseAJour />
       {!accueilSafari && bienvenue && <Bienvenue noms={noms} proprio={proprioBrut} codeRecu={codeRecu} onFini={() => setGuideFerme(true)} />}
       {departVisible && proprioBrut && (
