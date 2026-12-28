@@ -1058,7 +1058,7 @@ button.jour-repas:active { background: rgb(255 255 255 / .55); }
 .ligne-vite span { font-size: calc(15 * var(--px)); font-weight: 700; }
 .ligne-vite:active { scale: var(--presse-ligne); }
 .manger-vite { list-style: none; margin: 0; padding: 0; }
-.manger-vite li { min-height: 56px; }
+ul.manger-vite li { min-height: 56px; }
 .titre-vite { margin: 0 0 var(--e3); font-size: calc(20 * var(--px)); font-weight: 800; }
 .manger-vite li, .liste-stock li { display: flex; align-items: center; gap: var(--e5); min-height: 44px; }
 .manger-vite li + li, .liste-stock li + li { border-top: 1px solid var(--trait); }
