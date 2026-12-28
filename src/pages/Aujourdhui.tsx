@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarDays, Moon, Plus } from "pulsoicon-react";
+import { Moon, Plus } from "pulsoicon-react";
 import { useCallback, useEffect, useState } from "react";
 import { CartePremier } from "../components/CartePremier";
 import { LigneTache } from "../components/LigneTache";
@@ -24,6 +24,8 @@ import type { Module } from "../modules/contrat";
 import { tachesDuJour } from "../lib/journee";
 import { changementHoraire } from "../lib/changementHoraire";
 import { sansDoublons } from "../lib/doublons";
+import { Banderole } from "../components/Banderole";
+import { Pile } from "../components/Pile";
 import { Prochain } from "../components/Prochain";
 import { PointDuSoir } from "../components/PointDuSoir";
 import { RAPPELS_DEFAUT, heureSoir, type Rappels } from "../data/rappels";
@@ -66,7 +68,6 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
   const finSemaine = plusJours(today, 6);
   const cetteSemaine = taches.filter((t) => !t.fait && t.jour > demain && t.jour <= finSemaine && !dejaMontres.has(t.id))
     .sort((a, b) => a.jour.localeCompare(b.jour) || (a.heure ? minutes(a.heure) : 9999) - (b.heure ? minutes(b.heure) : 9999) || a.cree - b.cree);
-  const nomJour = (j: string) => new Date(j + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long" });
   const total = ouvertes.length + faites.length;
   const pct = total ? Math.round((faites.length / total) * 100) : 0;
   const [toutVoir, setToutVoir] = useState(false);
@@ -312,39 +313,15 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
       )}
       {/* Le point du soir vient sous la journée : les blocs du haut gardent leur place à toute heure (V2, AU1). */}
       {pointSoir && <PointDuSoir today={today} faites={faitesMiennes} reste={resteSoir} avecBudget={avecBudget} onDepense={noterDepense} onFermer={() => setSoirDemande(false)}>{listeSoir}</PointDuSoir>}
-      {/* Le foyer en direct : une carte vivante par module (glisser pour passer de l'une à l'autre). Les cartes gardent leur place ;
-          la bande s'ouvre une fois sur la carte urgente (CarteVivante).
-          Un module sans carte garde sa ligne calme de la journée. */}
+      {/* Le foyer en direct : une carte vivante par module, dans une pile (components/Pile). Un module sans carte garde sa ligne calme de la journée. */}
       {modules.some((m) => m.Carte && m.etat === "construit") && (
-        <section className="foyer-direct" aria-label="Le foyer en direct">
+        <Pile now={now}>
           {modules.filter((m) => m.Carte && m.etat === "construit").map((m) => { const C = m.Carte!; return <C key={m.id} noms={noms} proprio={proprio} now={now} aller={onAller} ouvrir={onOuvrir} />; })}
-        </section>
+        </Pile>
       )}
       {modules.filter((m) => m.Journee && !m.Carte && m.etat === "construit").map((m) => { const J = m.Journee!; return <J key={m.id} noms={noms} proprio={proprio} now={now} aller={onAller} ouvrir={onOuvrir} />; })}
 
-      {pourDemain.length > 0 && (
-        <section className="g demain" aria-labelledby="lab-demain">
-          <div className="taches-tete"><span className="lab" id="lab-demain"><CalendarClock size={15} strokeWidth={1.5} animated={false} /> Demain</span><span className="compte">{pourDemain.length}</span></div>
-          <ul className="demain-liste">
-            {pourDemain.slice(0, 3).map((t) => (
-              <li key={t.id}><button onClick={() => onOuvrir(t)}><span>{t.titre}</span>{t.heure && <small>{heureFr(t.heure)}</small>}</button></li>
-            ))}
-          </ul>
-          {pourDemain.length > 3 && <p className="demain-plus">et {pourDemain.length - 3} autre{pourDemain.length - 3 > 1 ? "s" : ""}</p>}
-        </section>
-      )}
-
-      {cetteSemaine.length > 0 && (
-        <section className="g demain" aria-labelledby="lab-semaine">
-          <div className="taches-tete"><span className="lab" id="lab-semaine"><CalendarDays size={15} strokeWidth={1.5} animated={false} /> Cette semaine</span><span className="compte">{cetteSemaine.length}</span></div>
-          <ul className="demain-liste">
-            {cetteSemaine.slice(0, 3).map((t) => (
-              <li key={t.id}><button onClick={() => onOuvrir(t)}><span>{t.titre}</span><small>{nomJour(t.jour)}{t.heure ? `, ${heureFr(t.heure)}` : ""}</small></button></li>
-            ))}
-          </ul>
-          {cetteSemaine.length > 3 && <p className="demain-plus">et {cetteSemaine.length - 3} autre{cetteSemaine.length - 3 > 1 ? "s" : ""}</p>}
-        </section>
-      )}
+      {pourDemain.length + cetteSemaine.length > 0 && <Banderole demain={pourDemain} semaine={cetteSemaine} onOuvrir={onOuvrir} />}
     </>
   );
 }

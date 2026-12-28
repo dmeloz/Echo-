@@ -541,14 +541,19 @@ details.faites summary { padding: 6px 4px; color: var(--discret); }
 .voir-plus { display: block; margin: 2px auto 0; }
 
 /* Demain : une carte calme, pas d'accent */
-.demain { background: rgb(255 255 255 / .4); box-shadow: none; }
-.demain .lab { display: inline-flex; align-items: center; gap: 6px; }
-.demain .compte { color: var(--discret); }
-.demain-liste { list-style: none; margin: var(--e4) -8px 0; padding: 0; }
-.demain-liste button { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 8px; border-radius: var(--r2); text-align: left; font-size: calc(15 * var(--px)); color: var(--encre); }
-.demain-liste button span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.demain-liste small { color: var(--discret); font-weight: 700; font-size: var(--t-petit); font-variant-numeric: tabular-nums; }
-.demain-plus { margin: 2px 0 0; font-size: var(--t-petit); color: var(--discret); padding: 0 0 2px; }
+/* Demain et cette semaine, sur une ligne qui défile (components/Banderole). Le deuxième exemplaire ne sert qu'à boucler. */
+.banderole { overflow: hidden; border: 1px solid var(--bord); border-radius: var(--r3); background: rgb(255 255 255 / .55); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.banderole.en-marche { mask-image: linear-gradient(90deg, transparent, #000 16px calc(100% - 16px), transparent); }
+.bd-piste { display: flex; width: max-content; }
+.bd-suite, .bd-groupe { display: flex; align-items: center; flex: none; white-space: nowrap; }
+.bd-suite { padding-left: 14px; }
+.banderole:not(.en-marche) .bd-suite + .bd-suite { display: none; }
+.bd-groupe { padding-right: 18px; font-size: calc(15 * var(--px)); }
+.bd-groupe b { font-weight: 700; margin-right: 4px; }
+.bd-groupe button { min-height: 48px; padding: 0 8px; border: 0; background: none; font: inherit; color: var(--encre); }
+.bd-groupe small { color: var(--discret); font-weight: 700; font-size: var(--t-petit); }
+.bd-groupe small:not(:empty) { margin-left: 6px; }
+.bd-groupe button:focus-visible { outline-offset: -3px; }
 
 /* Cibles de 44 points sans changer le dessin */
 .coche, .retirer, .photo .retirer { position: relative; }
@@ -1581,14 +1586,23 @@ label.rond-champ:focus-within { outline: 2px solid var(--accent); outline-offset
 .repartir-ligne .puce { flex: none; min-width: 72px; min-height: 40px; }
 .repartir-ligne .puce:disabled { opacity: .6; }
 
-/* ---------- Le foyer en direct (accueil) : une rangée de cartes vivantes, une par module ---------- */
-.foyer-direct { display: flex; align-items: flex-start; gap: var(--e4); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; margin: 0 -16px; padding: 2px 16px var(--e3); scrollbar-width: none; overscroll-behavior-x: contain; }
+/* ---------- Le foyer en direct (accueil) : une pile de cartes vivantes, une par module, comme une pile de widgets (components/Pile) ---------- */
+.pile { position: relative; }
+/* Pas de overscroll-behavior : au bout de la pile, le geste revient à la page. */
+.foyer-direct { --haut-pile: calc(176 * var(--px)); height: var(--haut-pile); overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; border-radius: var(--r3); background: var(--verre); box-shadow: inset 0 0 0 1px var(--bord), 0 6px 18px var(--ombre); }
+.foyer-direct:has(.cv-liste) { height: calc(var(--haut-pile) * 2.1); }
 .foyer-direct::-webkit-scrollbar { display: none; }
-.carte-vivante { flex: 0 0 min(78%, 300px); scroll-snap-align: start; display: flex; flex-direction: column; gap: var(--e3); padding: 12px 14px 14px; border-radius: var(--r3); background: var(--verre); border: 1px solid var(--bord); box-shadow: 0 6px 18px var(--ombre); color: var(--encre); animation: cv-arrive var(--m-apparition) var(--douce) both; }
-.carte-vivante:nth-child(2) { animation-delay: var(--m-cascade); }
-.carte-vivante:nth-child(3) { animation-delay: calc(var(--m-cascade) * 2); }
-.carte-vivante:nth-child(4) { animation-delay: calc(var(--m-cascade) * 3); }
-.carte-vivante.urgente { box-shadow: 0 0 0 1.5px var(--accent), 0 6px 18px var(--ombre); }
+.carte-vivante { box-sizing: border-box; min-height: 100%; scroll-snap-align: center; scroll-snap-stop: always; display: flex; flex-direction: column; gap: var(--e3); padding: 12px 14px 14px; border-radius: var(--r3); color: var(--encre); }
+.carte-vivante .cv-action { margin-top: auto; }
+.carte-vivante.urgente { box-shadow: inset 0 0 0 1.5px var(--accent); }
+/* La carte qui part s'efface en glissant (sans rapetisser : ses boutons gardent 44 px). Sans cette fonction du navigateur, elle glisse simplement. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) { .carte-vivante { animation: cv-pile linear both; animation-timeline: view(block); } }
+}
+@keyframes cv-pile { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+.pile-points { position: absolute; right: -11px; top: 50%; translate: 0 -50%; display: grid; gap: 5px; }
+.pile-points i { width: 6px; height: 6px; border-radius: 50%; background: rgb(18 40 58 / .25); }
+.pile-points .ici { background: var(--encre); }
 @keyframes cv-arrive { from { opacity: 0; transform: translateY(8px); } }
 .cv-tete { display: flex; align-items: center; gap: var(--e4); min-height: 44px; margin: -8px -4px -4px; padding: 0 4px; color: var(--encre); text-decoration: none; font-size: calc(15 * var(--px)); }
 .cv-tete b { flex: 1; font-weight: 700; }
@@ -1612,7 +1626,6 @@ label.rond-champ:focus-within { outline: 2px solid var(--accent); outline-offset
 .cv-liste .fait .cv-coche { background: var(--progres); border-color: var(--progres); }
 .cv-encore { font-size: var(--t-petit); color: var(--discret); padding: 4px 2px 0; }
 @media (prefers-reduced-motion: reduce) { .carte-vivante, .cv-liste { animation: none; } .cv-barre i { transition: none; } }
-.foyer-direct:empty { display: none; }
 
 /* Zones de toucher de 44 px (vérifiées par npm run accessibilite), sans changer l'allure : la zone déborde, pas le dessin. */
 .focus-titre { padding: 9px 0; margin: -9px 0; }
