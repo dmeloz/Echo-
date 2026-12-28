@@ -7,11 +7,12 @@ import { arret, journalCout } from "../_shared/reponse.ts";
 
 const ORIGINES = ["https://dmeloz.github.io", "http://localhost:5173", "http://localhost:4173"];
 const MAX_IMAGE = 7_000_000; // caractères base64 (~5 Mo)
+const MAX_CORPS = MAX_IMAGE + 100_000; // la photo, plus la liste de courses
 const TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
 const LIEUX = ["frigo", "congelateur", "placard", "maison", "aucun"] as const;
 const MAX_LIGNES = 80, MAX_COURSES = 80;
-// La fonction est coupée par le serveur vers 150 secondes, sans réponse lisible pour l'app (ticket du 28/12/2026 : 160 s, puis 503 vide).
-// On s'arrête donc avant, sans réessai caché, pour répondre « long » : l'app peut alors le dire et proposer deux photos.
+// La fonction est coupée par le serveur vers 150 secondes, sans réponse lisible pour l'app. La lecture par l'IA s'arrête donc avant,
+// réessais compris, pour répondre « long » : l'app peut alors le dire et proposer deux photos.
 const DELAI_LECTURE = 100_000;
 
 const SCHEMA = {
@@ -116,12 +117,20 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors(origine) });
   if (req.method !== "POST") return repondre({ erreur: "methode" }, 405, origine);
 
+  // La photo est reçue en entier AVANT toute réponse, même un refus. Le 28/12/2026, un téléphone qui n'était plus dans le foyer
+  // a été refusé pendant que sa photo de 2 Mo arrivait encore : le refus n'est jamais parvenu à l'app, qui a attendu 160 s
+  // jusqu'à la coupure du serveur (503 vide), sans que l'IA ait été appelée.
+  if (Number(req.headers.get("content-length") ?? 0) > MAX_CORPS) { await req.body?.cancel().catch(() => {}); return repondre({ erreur: "image" }, 413, origine); }
+  let recu: string;
+  try { recu = await req.text(); } catch { return repondre({ erreur: "requete" }, 400, origine); }
+
   const g = await garder(req, "lire-ticket", { parPersonne: 15, tous: 40 });
   if (!g.ok) return repondre({ erreur: g.erreur }, g.statut, origine);
   if (!Deno.env.get("ANTHROPIC_API_KEY")) return repondre({ erreur: "cle" }, 503, origine);
 
   let corps: { image?: string; type?: string; courses?: unknown };
-  try { corps = await req.json(); } catch { return repondre({ erreur: "requete" }, 400, origine); }
+  try { corps = JSON.parse(recu); } catch { return repondre({ erreur: "requete" }, 400, origine); }
+  if (!corps || typeof corps !== "object") return repondre({ erreur: "requete" }, 400, origine);
   const { image, type } = corps;
   if (typeof image !== "string" || !image || image.length > MAX_IMAGE) return repondre({ erreur: "image" }, 400, origine);
   if (!TYPES.includes(type as typeof TYPES[number])) return repondre({ erreur: "image" }, 400, origine);
@@ -137,8 +146,7 @@ Deno.serve(async (req) => {
       max_tokens: 12000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      // Recopier un ticket est une lecture, pas un raisonnement : l'effort bas répond bien plus vite.
-      output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
+      output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
       messages: [{
         role: "user",
         content: [
@@ -146,7 +154,7 @@ Deno.serve(async (req) => {
           { type: "text", text: CONSIGNE(courses) },
         ],
       }],
-    }, { timeout: DELAI_LECTURE, maxRetries: 0 });
+    }, { signal: AbortSignal.timeout(DELAI_LECTURE) }); // le délai couvre tout : les réessais du SDK et l'arrivée de la réponse
     journalCout("lire-ticket", reponse.model, reponse.usage);
     const fin = arret(reponse.stop_reason);
     if (fin) return repondre({ erreur: fin }, fin === "refus" ? 422 : 502, origine);
@@ -155,7 +163,7 @@ Deno.serve(async (req) => {
   } catch (e) {
     // Une ligne dans les journaux pour savoir pourquoi (jamais le contenu de la photo).
     console.warn("[lire-ticket]", e instanceof Anthropic.APIError ? `${e.status ?? "sans réponse"} ${e.name}` : e instanceof Error ? e.name : "erreur", `${Date.now() - debut} ms`, `photo ${image.length} car.`);
-    if (e instanceof Anthropic.APIConnectionTimeoutError) return repondre({ erreur: "long" }, 504, origine);
+    if (e instanceof Anthropic.APIUserAbortError || e instanceof Anthropic.APIConnectionTimeoutError || (e instanceof Error && e.name === "TimeoutError")) return repondre({ erreur: "long" }, 504, origine);
     if (e instanceof Anthropic.AuthenticationError) return repondre({ erreur: "cle" }, 503, origine);
     if (e instanceof Anthropic.RateLimitError) return repondre({ erreur: "occupe" }, 429, origine);
     if (e instanceof Anthropic.BadRequestError) return repondre({ erreur: "image" }, 400, origine);
