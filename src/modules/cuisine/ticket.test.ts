@@ -221,7 +221,7 @@ describe("compter les unités d'un produit", () => {
 
 // Le ticket Migros du 28/12/2026 : le lait rangé sous un autre nom a fait un doublon, et rien ne disait « 6 », « 10 » ou « 1 kg ».
 describe("un seul nom, et la quantité qu'on a dite", () => {
-  const ligne = (nom: string, x: Partial<{ qte: string; lieu: string; course: string; dit: boolean; jours: number }> = {}) =>
+  const ligne = (nom: string, x: Partial<{ qte: string; lieu: string; course: string; dit: boolean; jours: number; place: boolean }> = {}) =>
     ({ nom, qte: "", prix: 1, lieu: "placard" as const, jours: 0, course: "", sur: true, ...x }) as never;
   const lu = { lisible: true, magasin: "Migros", date: "2026-11-27", total: 5, monnaie: "CHF" as const, lignes: [], remarque: "" };
 
@@ -231,9 +231,37 @@ describe("un seul nom, et la quantité qu'on a dite", () => {
     expect(await db.cuisine_stock.toArray()).toEqual([{ id: "lait", nom: "Lait", lieu: "frigo", suivi: true, nb: 6, qte: "1 L", cree: 1 }]);
   });
   it("avec le même nom à deux endroits, il ne choisit pas à ta place", async () => {
-    await db.cuisine_stock.bulkAdd([{ id: "a", nom: "Beurre", lieu: "frigo", cree: 1 }, { id: "b", nom: "Beurre", lieu: "congelateur", cree: 2 }]);
+    await db.cuisine_stock.bulkAdd([{ id: "a", nom: "Beurre", lieu: "frigo", suivi: true, cree: 1 }, { id: "b", nom: "Beurre", lieu: "maison", suivi: true, cree: 2 }]);
     await rangerTicket(lu, [ligne("Beurre")], NOW);
     expect(await db.cuisine_stock.count()).toBe(3);
+  });
+  it("le frais ne se mélange pas au congelé, ni à un produit qu'on ne suit pas", async () => {
+    await db.cuisine_stock.bulkAdd([{ id: "p", nom: "Poulet", lieu: "congelateur", suivi: true, cree: 1 }, { id: "q", nom: "Pain", lieu: "placard", cree: 2 }]);
+    await rangerTicket(lu, [ligne("Poulet", { lieu: "frigo", jours: 2 }), ligne("Pain", { lieu: "maison" })], NOW);
+    const s = await db.cuisine_stock.toArray();
+    expect(s).toHaveLength(4);
+    expect(s.find((x) => x.nom === "Poulet" && x.lieu === "frigo")!.avant).toBeTruthy();
+  });
+  it("l'endroit choisi à la main est respecté", async () => {
+    await db.cuisine_stock.add({ id: "l", nom: "Lait", lieu: "frigo", suivi: true, cree: 1 });
+    await rangerTicket(lu, [ligne("Lait", { place: true })], NOW);
+    expect((await db.cuisine_stock.toArray()).map((x) => x.lieu).sort()).toEqual(["frigo", "placard"]);
+  });
+  it("une quantité effacée à la main est oubliée, et Annuler la remet", async () => {
+    const { formatsConnus } = await import("./ticket");
+    const carottes = [{ nom: "Carottes", course: "" }];
+    await rangerTicket(lu, [ligne("Carottes", { qte: "1 kg", dit: true })], NOW);
+    await rangerTicket(lu, [ligne("Carottes", { dit: true })], NOW);
+    expect(await formatsConnus(carottes)).toEqual([""]);
+    await toast.mock.calls.at(-1)![1].action.onClick();
+    expect(await formatsConnus(carottes)).toEqual(["1 kg"]);
+  });
+  it("le stock prend le nom de la liste, le ticket gardé montre ce qui a été lu", async () => {
+    const { nettoyerLecture } = await import("./donnees");
+    const l = nettoyerLecture({ lisible: true, magasin: "Migros", date: "2026-11-27", total: 5, monnaie: "CHF", remarque: "", lignes: [{ nom: "Boisson lactée UHT", qte: "", prix: 5, lieu: "frigo", jours: 0, course: "lait", sur: true }] }, ["lait"]);
+    await rangerTicket(l, l.lignes, NOW);
+    expect((await db.cuisine_stock.toArray())[0].nom).toBe("Lait");
+    expect((await db.cuisine_tickets.toArray())[0].lignes[0].nom).toBe("Boisson lactée UHT");
   });
   it("retient la quantité dite, la propose au ticket suivant, et Annuler l'oublie", async () => {
     const { formatsConnus } = await import("./ticket");

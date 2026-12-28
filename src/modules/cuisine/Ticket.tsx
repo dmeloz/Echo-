@@ -54,6 +54,7 @@ export function ApercuTicket({ lu, now, onFini, finir = false }: { lu: LectureTi
   // demande : le ticket n'écrit pas la quantité de cette ligne, Echo la demandera (« Combien ? ») avant de ranger.
   const [lignes, setLignes] = useState(() => lu.lignes.map((l, i) => ({ ...l, id: i, garde: true, demande: !l.qte })));
   const [envoi, setEnvoi] = useState(false);
+  const parti = useRef(false); // deux touches rapides ne rangent pas deux fois
   const [etape, setEtape] = useState<"liste" | "combien">("liste");
   // Ce que tu as répondu la dernière fois pour ces produits est déjà rempli (tant que tu n'as rien écrit toi-même).
   useEffect(() => {
@@ -79,9 +80,11 @@ export function ApercuTicket({ lu, now, onFini, finir = false }: { lu: LectureTi
   const changer = (id: number, x: Partial<(typeof lignes)[number]>) => setLignes((ls) => ls.map((l) => (l.id === id ? { ...l, ...x } : l)));
   const suivant = (r: Rangement) => RANGEMENTS[(RANGEMENTS.findIndex((x) => x.id === r) + 1) % RANGEMENTS.length].id;
   const ranger = async () => {
+    if (parti.current) return;
+    parti.current = true;
     setEnvoi(true);
     try { await rangerTicket(lu, gardees.map((l) => ({ ...l, qte: l.qte.replace(/\s+/g, " ").trim() })), now, finir); vibrer(12); onFini(); }
-    catch { setEnvoi(false); toast("Pas enregistré. Libère un peu de place sur le téléphone, puis réessaie."); }
+    catch { parti.current = false; setEnvoi(false); toast("Pas enregistré. Libère un peu de place sur le téléphone, puis réessaie."); }
   };
   const tete = [lu.magasin, libelleJour(jourDuTicket(lu, now), now).toLowerCase(), lu.total ? montant(lu.total, lu.monnaie) : ""].filter(Boolean).join(", ");
 
@@ -92,11 +95,12 @@ export function ApercuTicket({ lu, now, onFini, finir = false }: { lu: LectureTi
       <button type="button" className="retour" onClick={retour}><ChevronLeft size={20} strokeWidth={2.2} />Ton ticket</button>
       <h2 className="reglage-titre" id="titre-combien">Combien ?</h2>
       <p className="ticket-tete">Le ticket ne le dit pas pour {aDemander.length === 1 ? "ce produit" : `ces ${aDemander.length} produits`}. Echo retient ta réponse pour la prochaine fois.</p>
-      <form className="g liste-ticket liste-combien" aria-labelledby="titre-combien" onSubmit={(e) => { e.preventDefault(); void ranger(); }}>
-        {aDemander.map((l) => (
+      <form className="g liste-ticket liste-combien" aria-labelledby="titre-combien" onSubmit={(e) => e.preventDefault()}>
+        {aDemander.map((l, i) => (
           <div key={l.id} className="ligne-combien">
             <label htmlFor={`combien-${l.id}`}>{l.nom}</label>
-            <input id={`combien-${l.id}`} type="text" value={l.qte} maxLength={20} placeholder="6, 1 kg, 500 g…" autoComplete="off" autoCapitalize="none" enterKeyHint="next"
+            <input id={`combien-${l.id}`} type="text" value={l.qte} maxLength={20} placeholder="6, 1 kg, 500 g…" autoComplete="off" autoCapitalize="none" enterKeyHint={i < aDemander.length - 1 ? "next" : "done"}
+              onKeyDown={(e) => { if (e.key !== "Enter") return; e.preventDefault(); const suite = aDemander[i + 1]; if (suite) document.getElementById(`combien-${suite.id}`)?.focus(); else e.currentTarget.blur(); }}
               onChange={(e) => changer(l.id, { qte: e.target.value, dit: true })} />
           </div>
         ))}
@@ -123,7 +127,7 @@ export function ApercuTicket({ lu, now, onFini, finir = false }: { lu: LectureTi
               <b>{l.nom}{l.qte.trim() && <i> {l.qte.trim()}</i>}</b>
               <span>{[l.prix ? montant(l.prix, lu.monnaie) : "", l.course && l.garde && aCocher.has(l.course) ? "coche « " + l.course + " »" : "", l.sur ? "" : "à vérifier"].filter(Boolean).join(", ")}</span>
             </div>
-            <button type="button" className={`puce lieu-ticket${l.lieu === "aucun" ? " aucun" : ""}`} disabled={!l.garde} aria-label={`Rangement de ${l.nom} : ${RANGEMENTS.find((r) => r.id === l.lieu)!.nom}. Toucher pour changer.`} onClick={() => changer(l.id, { lieu: suivant(l.lieu) })}>
+            <button type="button" className={`puce lieu-ticket${l.lieu === "aucun" ? " aucun" : ""}`} disabled={!l.garde} aria-label={`Rangement de ${l.nom} : ${RANGEMENTS.find((r) => r.id === l.lieu)!.nom}. Toucher pour changer.`} onClick={() => changer(l.id, { lieu: suivant(l.lieu), place: true })}>
               {RANGEMENTS.find((r) => r.id === l.lieu)!.nom}
             </button>
           </li>

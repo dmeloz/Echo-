@@ -364,7 +364,7 @@ export function nettoyerGouts(x: unknown): Gouts | null {
 
 export type Rangement = Lieu | "aucun"; // « aucun » = ne va pas au stock (sac, consigne…)
 // dit : la quantité vient de la personne (question « Combien ? »), pas du ticket ; Echo la retient pour la prochaine fois.
-export interface LigneTicket { nom: string; qte: string; prix: number; lieu: Rangement; jours: number; course: string; sur: boolean; dit?: boolean }
+export interface LigneTicket { nom: string; qte: string; prix: number; lieu: Rangement; jours: number; course: string; sur: boolean; dit?: boolean; place?: boolean; lu?: string }
 export interface LectureTicket { lisible: boolean; magasin: string; date: string; total: number; monnaie: "CHF" | "EUR"; lignes: LigneTicket[]; remarque: string }
 // Le ticket gardé : le magasin, le jour, le total et les prix (pour le budget, plus tard).
 export interface Ticket { id: string; magasin: string; date: string; total: number; monnaie: "CHF" | "EUR"; lignes: Array<{ nom: string; qte: string; prix: number }>; par: Personne; cree: number }
@@ -388,7 +388,9 @@ export function nettoyerLecture(x: unknown, courses: string[]): LectureTicket {
     const j = nb(i.jours);
     const course = typeof i.course === "string" && libres.delete(i.course) ? i.course : "";
     // Un produit relié à un article de la liste prend le nom de cet article : le mot de la maison, le même partout.
-    return [{ nom: course ? course.slice(0, 40) : nom, qte: txt(i.qte, 20).trim(), prix: prix(i.prix), lieu, jours: lieu === "frigo" && j !== null && Number.isInteger(j) && j > 0 && j <= 60 ? j : 0, course, sur: i.sur !== false }];
+    // Le nom de la liste devient celui du stock ; le ticket gardé montre toujours ce qui a été lu (lu).
+    const maison = course && course.length <= 40 ? course[0].toUpperCase() + course.slice(1) : nom;
+    return [{ nom: maison, ...(maison !== nom ? { lu: nom } : {}), qte: txt(i.qte, 20).trim(), prix: prix(i.prix), lieu, jours: lieu === "frigo" && j !== null && Number.isInteger(j) && j > 0 && j <= 60 ? j : 0, course, sur: i.sur !== false }];
   });
   return { lisible: o.lisible === true && lignes.length > 0, magasin: txt(o.magasin, 40).trim(), date: vraiJour(date) ? date : "", total: prix(o.total), monnaie: monnaie(o.monnaie), lignes,
     remarque: brutes.length > 80 ? "Ticket très long : seules les 80 premières lignes sont lues." : txt(o.remarque, 200).trim() };

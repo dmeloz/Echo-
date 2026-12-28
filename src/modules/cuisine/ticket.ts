@@ -37,8 +37,9 @@ export async function lireTicket(fichier: File): Promise<LectureTicket> {
   const courses = (await db.cuisine_courses.toArray()).filter((a) => !a.fait || a.fait > recent).sort((a, b) => Number(!!a.fait) - Number(!!b.fait))
     .map((a) => a.nom.replace(/\s+/g, " ").trim()).slice(0, 80);
   // Les noms déjà utilisés à la maison (stock, habitudes) : le même produit garde le même nom, au lieu d'un doublon.
+  // Une habitude née d'un ticket seul ne compte pas : un nom mal lu, puis effacé du stock, reviendrait sans fin.
   const vus = new Set(courses.map(cleDe));
-  const connus = [...(await db.cuisine_stock.toArray()).filter((p) => !p.repas).map((p) => p.nom), ...(await db.cuisine_habitudes.toArray()).map((h) => h.nom)]
+  const connus = [...(await db.cuisine_stock.toArray()).filter((p) => !p.repas).map((p) => p.nom), ...(await db.cuisine_habitudes.toArray()).filter((h) => h.achats.length || h.base).map((h) => h.nom)]
     .map((n) => n.replace(/\s+/g, " ").trim().slice(0, 40)).filter((n) => n && !vus.has(cleDe(n)) && !!vus.add(cleDe(n))).slice(0, 150);
   let r: Response;
   try {
@@ -89,10 +90,11 @@ export async function rangerTicket(lu: LectureTicket, gardees: LigneTicket[], no
     for (const [i, l] of gardees.entries()) {
       if (l.lieu === "aucun") continue;
       // La date estimée ne vaut que pour le frigo : rangé ailleurs d'un toucher, le produit n'en a plus.
-      // Le même produit déjà au stock : au même endroit d'abord ; sinon ailleurs s'il n'y en a qu'un (le lait suivi au frigo
-      // ne devient pas un deuxième « Lait » au placard). Une boîte du batch n'est jamais ce produit-là.
+      // Le même produit déjà au stock : au même endroit d'abord ; sinon ailleurs, s'il est suivi et s'il n'y en a qu'un (le lait
+      // suivi au frigo ne devient pas un deuxième « Lait » au placard). Jamais une boîte du batch, jamais entre le frais et le
+      // congelé, jamais contre l'endroit choisi à la main.
       const memes = [...stock, ...neufs].filter((p) => cleDe(p.nom) === cleDe(l.nom));
-      const ailleurs = memes.filter((p) => !p.repas && p.lieu !== l.lieu);
+      const ailleurs = l.place || l.lieu === "congelateur" ? [] : memes.filter((p) => !p.repas && p.lieu !== l.lieu && p.lieu !== "congelateur" && (p.suivi || p.vide));
       const present = memes.find((p) => p.lieu === l.lieu) ?? (ailleurs.length === 1 ? ailleurs[0] : undefined);
       const avant = l.jours && (present?.lieu ?? l.lieu) === "frigo" ? plusJours(jour, l.jours) : undefined;
       const q = lireQuantite(l.qte);
@@ -119,7 +121,7 @@ export async function rangerTicket(lu: LectureTicket, gardees: LigneTicket[], no
       await db.cuisine_courses.update(a.id, { fait: quand, faitPar: par });
     }
     ticket = { id: nouvelId(), magasin: lu.magasin, date: jour, total: lu.total || somme(lu.lignes), monnaie: lu.monnaie,
-      lignes: gardees.map(({ nom, qte, prix }) => ({ nom, qte, prix })), par, cree: quand };
+      lignes: gardees.map(({ nom, lu: ecrit, qte, prix }) => ({ nom: ecrit ?? nom, qte, prix })), par, cree: quand };
     await db.cuisine_tickets.add(ticket);
     // Echo retient dans quel magasin chaque produit a été acheté (pour le mode « Au magasin »).
     const magasin = nomMagasin(lu.magasin);
@@ -132,13 +134,14 @@ export async function rangerTicket(lu: LectureTicket, gardees: LigneTicket[], no
       await db.cuisine_habitudes.put(h ? { ...h, ou } : { cle, nom, qte: "", rayon: devinerRayon(nom), achats: [], refus: 0, ou });
     }
     // Une quantité dite à la question « Combien ? » est retenue pour ce produit : le prochain ticket la proposera déjà.
+    // Effacée à la main, elle est oubliée.
     for (const l of gardees) {
       const format = l.qte.replace(/\s+/g, " ").trim().slice(0, 20), nom = l.course || l.nom, cle = cleDe(nom);
-      if (!l.dit || !format || !cle) continue;
+      if (!l.dit || !cle) continue;
       const h = await db.cuisine_habitudes.get(cle);
-      if (h?.format === format) continue;
+      if ((h?.format ?? "") === format) continue;
       if (!appris.has(cle)) appris.set(cle, h);
-      await db.cuisine_habitudes.put(h ? { ...h, format } : { cle, nom, qte: "", rayon: devinerRayon(nom), achats: [], refus: 0, format });
+      await db.cuisine_habitudes.put(h ? { ...h, format: format || undefined } : { cle, nom, qte: "", rayon: devinerRayon(nom), achats: [], refus: 0, format });
     }
     // Les articles pris quittent la liste et comptent comme achats (rangerFaits, dans la même transaction).
     for (const a of finir ? await db.cuisine_courses.toArray() : []) {
