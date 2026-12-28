@@ -18,6 +18,8 @@ export function Banderole({ demain, semaine, onOuvrir }: Props) {
   const reprise = useRef(0);
   const doigt = useRef<{ x: number; temps: number; bouge: boolean } | null>(null);
   const glisse = useRef(false);
+  const arretee = useRef(false);
+  const clavier = useRef(false);
 
   useEffect(() => {
     const c = cadre.current, p = piste.current;
@@ -36,20 +38,22 @@ export function Banderole({ demain, semaine, onOuvrir }: Props) {
       const duree = (l / VITESSE) * 1000;
       defile.current = l ? p.animate({ transform: ["translateX(0)", `translateX(${-l}px)`] }, { duration: duree, iterations: Infinity }) : null;
       if (defile.current) defile.current.currentTime = temps % duree;
-      if (calme.matches) defile.current?.pause();
+      if (calme.matches || arretee.current) defile.current?.pause();
     };
     const tailles = new ResizeObserver(regler);
     tailles.observe(c); tailles.observe(p.children[0]);
-    const auCalme = () => { if (calme.matches) defile.current?.pause(); else defile.current?.play(); };
+    const auCalme = () => { if (calme.matches || arretee.current) defile.current?.pause(); else defile.current?.play(); };
     calme.addEventListener("change", auCalme);
     return () => { tailles.disconnect(); calme.removeEventListener("change", auCalme); clearTimeout(reprise.current); defile.current?.cancel(); defile.current = null; };
   }, []);
 
-  const arreter = () => { clearTimeout(reprise.current); defile.current?.pause(); };
+  const arreter = () => { arretee.current = true; clearTimeout(reprise.current); defile.current?.pause(); };
   const repartir = () => {
     clearTimeout(reprise.current);
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    reprise.current = window.setTimeout(() => defile.current?.play(), REPRISE);
+    reprise.current = window.setTimeout(() => {
+      arretee.current = false;
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) defile.current?.play();
+    }, REPRISE);
   };
   const poser = (e: PointerEvent) => {
     if (!defile.current) return;
@@ -66,6 +70,19 @@ export function Banderole({ demain, semaine, onOuvrir }: Props) {
     a.currentTime = (((d.temps - (dx / VITESSE) * 1000) % duree) + duree) % duree;
   };
   const lacher = () => { if (doigt.current) { doigt.current = null; repartir(); setTimeout(() => { glisse.current = false; }); } };
+
+  // Le doigt (ou la souris) peut se lever hors de la ligne. Et seule la touche Tab compte comme « au clavier » :
+  // une feuille qui se ferme rend aussi le focus à la chose touchée.
+  const lever = useRef(lacher);
+  useEffect(() => { lever.current = lacher; });
+  useEffect(() => {
+    const fin = () => lever.current();
+    const touche = (e: KeyboardEvent) => { clavier.current = e.key === "Tab"; };
+    const toucher = () => { clavier.current = false; };
+    addEventListener("pointerup", fin); addEventListener("pointercancel", fin);
+    addEventListener("keydown", touche, true); addEventListener("pointerdown", toucher, true);
+    return () => { removeEventListener("pointerup", fin); removeEventListener("pointercancel", fin); removeEventListener("keydown", touche, true); removeEventListener("pointerdown", toucher, true); };
+  }, []);
 
   const suite = (copie: boolean) => (
     <div className="bd-suite" aria-hidden={copie || undefined}>
@@ -85,10 +102,10 @@ export function Banderole({ demain, semaine, onOuvrir }: Props) {
   return (
     <section
       ref={cadre} className="banderole" aria-label="Ce qui vient"
-      onPointerDown={poser} onPointerMove={bouger} onPointerUp={lacher} onPointerCancel={lacher}
+      onPointerDown={poser} onPointerMove={bouger}
       // Au clavier : la ligne revient au début et s'arrête, le navigateur montre la chose choisie.
-      onFocus={(e) => { if ((e.target as HTMLElement).matches(":focus-visible") && defile.current) { arreter(); defile.current.currentTime = 0; } }}
-      onBlur={() => { if (cadre.current) cadre.current.scrollLeft = 0; repartir(); }}
+      onFocus={() => { if (clavier.current && defile.current) { arreter(); defile.current.currentTime = 0; } }}
+      onBlur={() => { if (cadre.current) cadre.current.scrollLeft = 0; if (arretee.current && !doigt.current) repartir(); }}
     >
       <div className="bd-piste" ref={piste}>{suite(false)}{suite(true)}</div>
     </section>
