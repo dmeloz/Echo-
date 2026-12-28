@@ -7,7 +7,7 @@ import { vibrer } from "../../lib/gestes";
 import { Coche } from "../../components/Coche";
 import { db } from "../../data/db";
 import { LIEUX, montant, type LectureTicket, type Rangement } from "./donnees";
-import { ErreurTicket, dejaRange, jourDuTicket, lireTicket, rangerTicket, reprendreTicket, ticketEnAttente } from "./ticket";
+import { ErreurTicket, dejaRange, jourDuTicket, lireTicket, rangerTicket } from "./ticket";
 
 // Le bouton « Prendre le ticket en photo » : ouvre l'appareil photo, envoie la photo à Echo, rend la lecture.
 export function PhotoTicket({ onLu, discret = false }: { onLu: (lu: LectureTicket) => void; discret?: boolean }) {
@@ -21,20 +21,13 @@ export function PhotoTicket({ onLu, discret = false }: { onLu: (lu: LectureTicke
   }, [lit]);
   const attente = longue ? "Encore un instant, le ticket est long…" : "Echo lit le ticket…";
   const champ = useRef<HTMLInputElement>(null);
-  const mener = async (lecture: () => Promise<LectureTicket>) => {
+  const lire = async (fichier: File | undefined) => {
+    if (!fichier) return;
     setLit(true);
-    try { onLu(await lecture()); }
+    try { onLu(await lireTicket(fichier)); }
     catch (e) { toast(e instanceof ErreurTicket ? e.message : "La lecture n'a pas abouti. Réessaie.", { duration: 7000 }); }
     finally { setLit(false); if (champ.current) champ.current.value = ""; }
   };
-  const lire = (fichier: File | undefined) => { if (fichier) void mener(() => lireTicket(fichier)); };
-  // Echo a été fermé pendant une lecture : au retour, on reprend le résultat que le serveur a gardé (une seule fois, même avec deux boutons à l'écran).
-  const repris = useRef(false);
-  useEffect(() => {
-    if (repris.current) return;
-    repris.current = true;
-    void ticketEnAttente().then((en) => { if (en) void mener(() => reprendreTicket(en)); });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
       {discret ? (
@@ -45,7 +38,7 @@ export function PhotoTicket({ onLu, discret = false }: { onLu: (lu: LectureTicke
         <button type="button" className={`bouton-photo${lit ? " lit" : ""}`} disabled={lit} onClick={() => champ.current?.click()}>
           <Camera size={22} strokeWidth={1.9} play={lit} />
           <span><b>{lit ? attente : "Prendre le ticket en photo"}</b>
-            <small>{lit ? (longue ? "Jusqu'à une minute et demie pour un grand ticket. Tu peux quitter Echo : la lecture t'attendra." : "Ça prend quelques secondes.") : "Echo remplit le stock et coche les courses."}</small></span>
+            <small>{lit ? (longue ? "Jusqu'à une minute et demie pour un grand ticket. Garde Echo ouvert." : "Ça prend quelques secondes.") : "Echo remplit le stock et coche les courses."}</small></span>
         </button>
       )}
       <input ref={champ} type="file" accept="image/*" capture="environment" hidden onChange={(e) => lire(e.target.files?.[0])} />
