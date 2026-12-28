@@ -1,12 +1,15 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { ChevronLeft, ChevronRight, House, ScanBarcode, Minus, Package, Plus, Refrigerator, Snowflake } from "pulsoicon-react";
+import { ChevronLeft, ChevronRight, Clock, House, ScanBarcode, Minus, Package, Plus, Refrigerator, Snowflake } from "pulsoicon-react";
 import { useEffect, useState } from "react";
+import { Drawer } from "vaul";
 import { db } from "../../data/db";
 import { auJour, libelleJour } from "../../lib/dates";
 import type { ContexteModule } from "../contrat";
+import { useSensFeuille } from "../../lib/largeur";
+import { focusFeuille } from "../../lib/focusFeuille";
 import { vibrer } from "../../lib/gestes";
-import { ajouterProduit, compterProduit, noterReste, retirerProduit, suivreNouveau, suivreProduit } from "./actions";
-import { LIEUX, RESTES, SUIVIS_PROPOSES, cleDe, montant, type LectureTicket, type Lieu, type Produit, type Reste } from "./donnees";
+import { ajouterProduit, compterProduit, noterReste, retirerProduit } from "./actions";
+import { LIEUX, RESTES, montant, type LectureTicket, type Lieu, type Produit, type Reste } from "./donnees";
 import { PhotoTicket } from "./Ticket";
 
 const ICONES: Record<Lieu, typeof House> = { frigo: Refrigerator, congelateur: Snowflake, placard: Package, maison: House };
@@ -18,16 +21,14 @@ function Jauge({ reste }: { reste?: Reste }) {
 }
 
 // Le stock : ce qu'il faut manger vite, puis quatre endroits. On le remplit avec la photo du ticket de caisse, ou à la main.
-// (Le code-barres arrive plus tard.)
 export function Stock({ now, lieu, setLieu, onTicket, onScanner }: ContexteModule & { lieu: Lieu | null; setLieu: (l: Lieu | null) => void; onTicket: (lu: LectureTicket) => void; onScanner: () => void }) {
   const lus = useLiveQuery(() => db.cuisine_stock.toArray(), []); // undefined tant que la base n'a pas répondu
   const produits: Produit[] = lus ?? [];
   const dernier = useLiveQuery(async () => (await db.cuisine_tickets.toArray()).sort((a, b) => b.cree - a.cree)[0], [], undefined);
+  const [voirVite, setVoirVite] = useState(false);
   const [ouvert, setOuvert] = useState<string | null>(null);
   const today = auJour(0, now), limite = auJour(3, now);
   const vite = produits.filter((p) => p.avant && p.avant <= limite).sort((a, b) => a.avant!.localeCompare(b.avant!));
-  const suivis = produits.filter((p) => p.suivi).sort((a, b) => Number(!!b.vide) - Number(!!a.vide) || a.nom.localeCompare(b.nom));
-  const proposes = SUIVIS_PROPOSES.filter((s) => !suivis.some((p) => cleDe(p.nom) === cleDe(s.nom)));
   const quand = (p: Produit) => (p.avant! < today ? "dépassé" : libelleJour(p.avant!, now).toLowerCase());
   // Une boîte du batch dit pour quel repas elle est là (ce n'est pas une date limite).
   const pour = (p: Produit) => (p.repas! < today ? "reste d'hier" : p.repas === today ? "pour ce soir" : `pour ${new Date(p.repas + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long" })}`);
@@ -84,9 +85,8 @@ export function Stock({ now, lieu, setLieu, onTicket, onScanner }: ContexteModul
                         <button type="button" className="puce" onClick={() => { vibrer(12); setOuvert(null); noterReste(p.id, "fini"); }}>Fini</button>
                       </div>
                     )}
-                    <p className="aide-champ">{p.repas ? "Une boîte du batch : elle sort du stock toute seule après son repas." : p.vide ? "Il est dans les courses. Coché aux courses, Echo propose de le remettre ici." : p.suivi ? "Toujours à la maison : fini, il reste ici à racheter, et Echo le remet dans les courses." : p.nb ? "Au dernier, Echo le remet dans les courses." : "Presque fini ou fini : Echo le remet dans les courses."}</p>
+                    <p className="aide-champ">{p.repas ? "Une boîte du batch : elle sort du stock toute seule après son repas." : p.vide ? "Il est dans les courses. Coché aux courses, Echo propose de le remettre ici." : p.nb ? "Au dernier, Echo le remet dans les courses." : "Presque fini ou fini : Echo le remet dans les courses."}</p>
                     {!p.nb && !p.repas && !p.vide && <button type="button" className="bouton-texte" onClick={() => compterProduit(p.id, 1)}>J'en ai plusieurs</button>}
-                    {!p.repas && <button type="button" className="bouton-texte" onClick={() => suivreProduit(p.id, !p.suivi)}>{p.suivi ? "Ne plus le suivre" : "Toujours à la maison"}</button>}
                     {!p.repas && <button type="button" className="bouton-texte danger" onClick={() => { setOuvert(null); retirerProduit(p.id); }}>Retirer sans racheter</button>}
                   </div>
                 )}
@@ -100,40 +100,7 @@ export function Stock({ now, lieu, setLieu, onTicket, onScanner }: ContexteModul
 
   return (
     <>
-      <PhotoTicket onLu={onTicket} />
-      <button type="button" className="g ligne-lien" onClick={onScanner}>
-        <span className="tuile-icone" aria-hidden="true"><ScanBarcode size={18} strokeWidth={1.8} animated={false} /></span>
-        <span><b>Scanner un code-barres</b><span>Pour ajouter un produit sans ticket</span></span>
-        <ChevronRight size={18} strokeWidth={2.2} className="signe" animated={false} />
-      </button>
-      {vite.length > 0 && (
-        <section className="g manger-vite">
-          <span className="lab">À manger vite</span>
-          <ul>{vite.map((p) => <li key={p.id}><b>{p.nom}</b><span className={p.avant! <= today ? "retard" : ""}>{quand(p)}</span></li>)}</ul>
-        </section>
-      )}
-      {/* Toujours à la maison (V2, CU5) : une courte liste suivie en paquets, pas en grammes. */}
-      {lus !== undefined && (
-        <section className="g suivis" aria-labelledby="lab-suivis">
-          <span className="lab" id="lab-suivis">Toujours à la maison</span>
-          {suivis.length ? (
-            <ul>
-              {suivis.map((p) => (
-                <li key={p.id}>
-                  <b>{p.nom}</b>
-                  <span className={p.vide ? "a-racheter" : ""}>{p.vide ? "à racheter" : p.reste === "peu" ? "presque fini" : p.reste === "moitie" ? "à moitié" : "à la maison"}</span>
-                  <button type="button" className="puce" aria-label={p.vide ? `${p.nom} : racheté` : `${p.nom} : fini`} onClick={() => { vibrer(p.vide ? 8 : 12); noterReste(p.id, p.vide ? "plein" : "fini"); }}>{p.vide ? "Racheté" : "Fini"}</button>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="aide-champ">Ce qui ne doit jamais manquer, suivi en paquets : « Fini » le remet aux courses, et cocher aux courses propose de le remettre ici.</p>}
-          {proposes.length > 0 && (
-            <div className="puces" role="group" aria-label="Suivre aussi">
-              {proposes.map((s) => <button key={s.nom} type="button" className="puce" onClick={() => suivreNouveau(s.nom, s.lieu)}>+ {s.nom}</button>)}
-            </div>
-          )}
-        </section>
-      )}
+      {/* D'abord les quatre endroits (Dany, 28/12) : un toucher, et on voit ce qu'il y a dedans. */}
       {/* V2 (UN4) : un stock tout vide a un seul état vide, pas quatre tuiles « Vide ». Les lieux restent là pour ajouter à la main. */}
       {lus === undefined ? null : !produits.length ? (
         <section className="g vide">
@@ -149,13 +116,52 @@ export function Stock({ now, lieu, setLieu, onTicket, onScanner }: ContexteModul
           const Icone = ICONES[id], n = produits.filter((p) => p.lieu === id).length;
           return (
             <button key={id} type="button" className="tuile" onClick={() => setLieu(id)}>
-              <span className="tuile-icone" aria-hidden="true"><Icone size={18} strokeWidth={1.8} animated={false} /></span>
-              <b>{nom}</b><span>{n ? `${n} produit${n > 1 ? "s" : ""}` : "Vide"}</span>
+              <span className="tuile-icone" aria-hidden="true"><Icone size={20} strokeWidth={1.8} animated={false} /></span>
+              <b>{id === "maison" ? "Ménage" : nom}</b><span>{n ? `${n} produit${n > 1 ? "s" : ""}` : "Vide"}</span>
             </button>
           );
         })}
       </div>}
-      {(dernier || produits.length > 0) && <p className="note-donnees">{dernier ? `Dernier ticket : ${[dernier.magasin, libelleJour(dernier.date, now).toLowerCase(), dernier.total ? montant(dernier.total, dernier.monnaie) : ""].filter(Boolean).join(", ")}.` : "Pas besoin de tout noter : la photo du ticket remplit le stock, et tu peux ajouter à la main ce que tu veux suivre."}</p>}
+      {vite.length > 0 && (
+        <button type="button" className="ligne-vite" aria-haspopup="dialog" onClick={() => setVoirVite(true)}>
+          <Clock size={18} strokeWidth={2} animated={false} aria-hidden="true" />
+          <b>À manger vite</b><span>{vite.length}</span>
+          <ChevronRight size={18} strokeWidth={2.2} animated={false} aria-hidden="true" />
+        </button>
+      )}
+      {/* Ajouter au stock : deux petits boutons, sous ce qu'il y a déjà. */}
+      <div className="ajouts-stock" role="group" aria-label="Ajouter au stock">
+        <PhotoTicket onLu={onTicket} forme="petit" />
+        <button type="button" className="puce" onClick={onScanner}><ScanBarcode size={18} strokeWidth={1.9} animated={false} />Code-barres</button>
+      </div>
+      {dernier && <p className="note-donnees">{`Dernier ticket : ${[dernier.magasin, libelleJour(dernier.date, now).toLowerCase(), dernier.total ? montant(dernier.total, dernier.monnaie) : ""].filter(Boolean).join(", ")}.`}</p>}
+      {voirVite && vite.length > 0 && <FeuilleVite produits={vite} quand={quand} today={today} onFermer={() => setVoirVite(false)} />}
     </>
+  );
+}
+
+// La petite fenêtre « À manger vite » : la liste, et « Mangé » retire le produit sans rien ajouter aux courses.
+function FeuilleVite({ produits, quand, today, onFermer }: { produits: Produit[]; quand: (p: Produit) => string; today: string; onFermer: () => void }) {
+  const sens = useSensFeuille();
+  return (
+    <Drawer.Root open onOpenChange={(o) => { if (!o) onFermer(); }} direction={sens}>
+      <Drawer.Portal>
+        <Drawer.Overlay className="feuille-fond" />
+        <Drawer.Content className="feuille" aria-describedby={undefined} {...focusFeuille}>
+          <div className="feuille-defile">
+            <div className="poignee" aria-hidden="true" />
+            <Drawer.Title asChild><h2 className="titre-vite">À manger vite</h2></Drawer.Title>
+            <ul className="manger-vite">
+              {produits.map((p) => (
+                <li key={p.id}>
+                  <b>{p.nom}</b><span className={p.avant! <= today ? "retard" : ""}>{quand(p)}</span>
+                  <button type="button" className="puce" aria-label={`${p.nom} : mangé`} onClick={() => { vibrer(12); if (produits.length === 1) onFermer(); retirerProduit(p.id); }}>Mangé</button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Drawer.Content>
+      </Drawer.Portal>
+    </Drawer.Root>
   );
 }

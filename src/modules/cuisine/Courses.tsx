@@ -113,7 +113,7 @@ export function Courses({ noms, courses, onMagasin, onTicket, onTicketFinal }: P
               </section>
               {ouverts.length > 1 && <p className="aide-champ">Garde le doigt sur un article pour le glisser dans un autre rayon.</p>}
               <div className="rangee centre">
-                <PhotoTicket onLu={onTicket} discret />
+                <PhotoTicket onLu={onTicket} forme="lien" />
                 {/* Pour une commande en ligne ou un message : la liste, rayon par rayon (V2, CU3). */}
                 <button type="button" className="bouton-texte" onClick={copier}>Copier la liste</button>
               </div>

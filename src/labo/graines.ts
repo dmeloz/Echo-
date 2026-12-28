@@ -5,14 +5,14 @@ import type { Article, Habitude, Produit, Repas } from "../modules/cuisine/donne
 
 // La maquette interne de la Cuisine (VITE_LABO=1) : une copie d'Echo, ouverte sur la Cuisine, avec des données d'essai.
 // Sa base s'appelle « echo-labo » et elle n'a jamais de serveur : rien ne part au foyer.
-// Les graines ne se posent qu'une fois ; « Remettre la maquette à zéro » dans le bandeau les repose.
+// Les graines ne se posent qu'une fois (et de nouveau, à neuf, quand VERSION change) ; « Remettre la maquette à zéro » dans le bandeau les repose.
 
-const VERSION = 1;
+const VERSION = 2;
 
 export async function semer(force = false) {
   const deja = (await db.reglages.get("laboGraines"))?.valeur;
   if (deja === VERSION && !force) return;
-  if (force) await Promise.all(db.tables.map((t) => t.clear()));
+  if (force || deja) await Promise.all(db.tables.map((t) => t.clear()));
   const maintenant = Date.now();
   const jour = 86_400_000;
   await db.reglages.bulkPut([
@@ -39,10 +39,10 @@ export async function semer(force = false) {
   await db.cuisine_habitudes.bulkPut([habitude("Lait", "6 x 1 l", "frais", 4), habitude("Œufs", "12", "frais", 3), habitude("Papier toilette", "1 paquet", "hygiene", 3)]);
   const produit = (nom: string, lieu: Produit["lieu"], extra: Partial<Produit> = {}): Produit => ({ id: nouvelId(), nom, lieu, cree: maintenant, ...extra });
   await db.cuisine_stock.bulkPut([
-    produit("Lait", "frigo", { nb: 6, qte: "1 l", suivi: true }), produit("Œufs", "frigo", { nb: 4, suivi: true }),
+    produit("Lait", "placard", { nb: 6, qte: "1 l" }), produit("Œufs", "frigo", { nb: 4 }),
     produit("Jambon de dinde", "frigo", { avant: auJour(1) }), produit("Crème", "frigo", { reste: "moitie", avant: auJour(3) }),
     produit("Fromage râpé", "frigo", { avant: auJour(6) }), produit("Épinards", "congelateur"), produit("Chili con carne", "congelateur", { repas: auJour(3) }),
-    produit("Pâtes", "placard", { suivi: true }), produit("Riz", "placard", { reste: "peu", suivi: true }), produit("Café", "placard", { suivi: true }),
+    produit("Pâtes", "placard"), produit("Riz", "placard", { reste: "peu" }), produit("Café", "placard"),
     produit("Liquide vaisselle", "maison", { reste: "peu" }),
   ]);
   const repas: Repas[] = [
