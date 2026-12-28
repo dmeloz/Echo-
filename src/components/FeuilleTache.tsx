@@ -8,6 +8,7 @@ import { useSensFeuille } from "../lib/largeur";
 import { trembler } from "../lib/gestes";
 import { comprendre, type Lecture } from "../lib/comprendre";
 import { auJour, heureFr, iso, joursProposes, libelleJour, nouvelId } from "../lib/dates";
+import { ChoixNatif } from "./ChoixNatif";
 import { Pastilles } from "./Pastille";
 import { reduirePhoto } from "../lib/photos";
 import { db, type Photo } from "../data/db";
@@ -99,6 +100,7 @@ export function FeuilleTache({ ouverte, tache, pre, photosPre, noms, proprio, on
     });
   };
   const today = auJour();
+  const autreJour = !joursProposes().some((j) => j.jour === b.jour);
   const propose = niveauPropose({ titre: b.titre, jour: b.jour, heure: b.heure });
   const puce = (actif: boolean, onClick: () => void, texte: string, extra = "") => (
     <button type="button" className={`puce ${extra}`} aria-pressed={actif} onClick={onClick} key={texte}>{texte}</button>
@@ -166,15 +168,12 @@ export function FeuilleTache({ ouverte, tache, pre, photosPre, noms, proprio, on
                   {joursProposes().map((j) => puce(b.jour === j.jour && !b.soir, () => choisir({ jour: j.jour, soir: false }), j.nom))}
                   {/* V2 (AU3) : « Ce soir », le panier du soir d'Aujourd'hui (pas d'heure inventée). */}
                   {!b.evt && puce(b.jour === today && !!b.soir, () => choisir({ jour: today, soir: true, heure: "" }), "Ce soir")}
-                  <span className="puce" data-choisie={!joursProposes().some((j) => j.jour === b.jour)}><label htmlFor="f-date">Autre</label>
-                    <input type="date" id="f-date" value={b.jour} onChange={(e) => e.target.value && majMain({ jour: e.target.value, soir: false })} /></span>
+                  <ChoixNatif id="f-date" type="date" nom="Autre date" valeur={b.jour} texte={autreJour ? libelleJour(b.jour) : "Autre date"} choisie={autreJour} onChange={(v) => v && majMain({ jour: v, soir: false })} />
                 </div>)}
                 {ligneFiche("heure", <Clock {...ICONE} />, "Heure", b.heure ? heureFr(b.heure) + (b.evt && b.fin ? ` à ${heureFr(b.fin)}` : "") : "Sans", !!b.heure, <div className="puces">
                   {puce(!b.heure, () => choisir({ heure: "" }), "Sans heure")}
-                  <span className="puce" data-choisie={!!b.heure}><label htmlFor="f-time">{b.evt ? "Début" : "À"}</label>
-                    <input type="time" id="f-time" value={b.heure} onChange={(e) => majMain({ heure: e.target.value || "", ...(e.target.value ? { soir: false } : {}) })} /></span>
-                  {b.evt && b.heure && <span className="puce" data-choisie={!!b.fin}><label htmlFor="f-fin">Fin</label>
-                    <input type="time" id="f-fin" value={b.fin ?? ""} onChange={(e) => maj({ fin: e.target.value || "" })} /></span>}
+                  <ChoixNatif id="f-time" type="time" nom={b.evt ? "Heure de début" : "Heure"} valeur={b.heure} texte={b.heure ? (b.evt ? "Début " : "") + heureFr(b.heure) : "Choisir l'heure"} choisie={!!b.heure} onChange={(v) => majMain({ heure: v, ...(v ? { soir: false } : {}) })} />
+                  {b.evt && b.heure && <ChoixNatif id="f-fin" type="time" nom="Heure de fin" valeur={b.fin ?? ""} texte={b.fin ? `Fin ${heureFr(b.fin)}` : "Ajouter une fin"} choisie={!!b.fin} onChange={(v) => maj({ fin: v })} />}
                 </div>)}
                 {!b.evt && ligneFiche("repete", <Repeat {...ICONE} />, "Répéter", b.repete ? majuscule(REPETES[b.repete]) : "Jamais", !!b.repete, <div className="puces">
                   {puce(b.repete === "", () => choisir({ repete: "" }), "Jamais")}
