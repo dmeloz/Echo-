@@ -27,6 +27,11 @@ describe("Maison : répartir la semaine", () => {
     const corvees = ["A", "B", "C", "D"].map((nom) => c({ nom, taille: 2 }));
     expect(minutesDeChacun(repartir(corvees, [], now).parts)).toEqual({ moi: 30, elle: 30 });
   });
+  it("à égalité, la corvée de trop change de personne d'une semaine à l'autre", () => {
+    const qui = (n: number) => repartir([c({ nom: "Sols" })], [], new Date(now.getTime() + n * 7 * 86_400_000)).parts[0].qui;
+    expect(qui(0)).not.toBe(qui(1));
+    expect(qui(2)).toBe(qui(0));
+  });
   it("laisse à sa personne une corvée donnée pour de bon, et ignore l'entretien et ce qui tombe plus tard", () => {
     const p = repartir([c({ nom: "Litière", qui: "elle" }), c({ nom: "Filtre", entretien: true }), c({ nom: "Cave", tous: 180, fait: now.getTime() })], [], now);
     expect(p.parts.map((x) => [x.corvee.nom, x.qui, x.fixe])).toEqual([["Litière", "elle", true]]);

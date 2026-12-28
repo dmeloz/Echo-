@@ -46,7 +46,7 @@ export function Repartir({ corvees, noms, proprio, now, onQuitter }: Pick<Contex
       ) : (
         <>
           <p className="phrase">
-            {sansHoraires ? "Sans horaires posés, l'app partage moitié-moitié." : `Au travail cette semaine : ${[proprio, l_autre].map((q) => `${noms[q]} ${prop.travail[q] ? heuresDites(prop.travail[q]) : "pas d'horaires posés"}`).join(", ")}.`}
+            {sansHoraires ? "Sans horaires posés, l'app partage à peu près moitié-moitié." : `Au travail cette semaine : ${[proprio, l_autre].map((q) => `${noms[q]} ${prop.travail[q] ? heuresDites(prop.travail[q]) : "pas d'horaires posés"}`).join(", ")}.`}
             {" "}Touche un prénom pour changer.
           </p>
           <section className="g liste-stock corvees repartir">

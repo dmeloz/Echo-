@@ -45,11 +45,13 @@ export function repartir(corvees: Corvee[], horaires: Horaire[], now = new Date(
   // Ce qui a déjà été réparti cette semaine garde sa personne (on peut toujours le changer sur la page).
   const deja = (s: (typeof semaine)[number]) => s.corvee.qui !== "moi" && s.corvee.qui !== "elle" ? prisPar(s.corvee, now) : null;
   for (const s of semaine) { const q = deja(s); if (q) { charge[q] += s.min; parts.push({ ...s, qui: q, fixe: false }); } }
+  // À égalité, une semaine sur deux commence par l'un, puis par l'autre : sinon la même personne aurait toujours la corvée de trop.
+  const ordre = Math.floor(Date.parse(debut) / (7 * 86_400_000)) % 2 ? DEUX : [...DEUX].reverse();
   // Puis le reste, du plus long au plus court, à celui dont la semaine est la moins chargée pour son temps libre.
   for (const s of semaine) {
     if (s.corvee.qui === "moi" || s.corvee.qui === "elle" || deja(s)) continue;
     const poids = (p: Personne) => (charge[p] + s.min) / libre[p];
-    const qui = DEUX.reduce((a, b) => (poids(b) < poids(a) ? b : a));
+    const qui = ordre.reduce((a, b) => (poids(b) < poids(a) ? b : a));
     charge[qui] += s.min;
     parts.push({ ...s, qui, fixe: false });
   }
