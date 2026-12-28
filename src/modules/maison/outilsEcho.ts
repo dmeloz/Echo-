@@ -6,7 +6,7 @@ import { completer } from "../../lib/fixes";
 import { CODES } from "../../lib/horaires";
 import { auJour, plusJours } from "../../lib/dates";
 import { heuresDites, minutesDeChacun, repartir } from "./repartition";
-import { DOSSIERS, ETATS_REPARATION, QUOIS, REPETES, aFairePapier, besoin, depuis, devinerDossier, equilibre, joursAvant, nomDossier, nomRythme, parts, quandPapier, texteMontant, trouverCorvees, vraiJour, type Corvee, type QuiCorvee, type Taille, prisPar, enPause, textePause, lienSur, texteGarantie } from "./donnees";
+import { DOSSIERS, ETATS_REPARATION, QUOIS, REPETES, aFairePapier, besoin, depuis, devinerDossier, joursAvant, nomDossier, nomRythme, quandPapier, texteMontant, trouverCorvees, vraiJour, type Corvee, type QuiCorvee, type Taille, prisPar, enPause, textePause, lienSur, texteGarantie } from "./donnees";
 
 // Ce que l'assistant Echo peut faire dans la Maison (décrit dans supabase/functions/_shared/echo-outils.ts).
 const court = (s: unknown, n: number) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, n) : "");
@@ -18,14 +18,12 @@ export const OUTILS_MAISON: Record<string, Executant> = {
   voir_maison: {
     lire: async (_e, ctx) => {
       const corvees = await db.maison_corvees.toArray();
-      const e = equilibre(await db.maison_faits.toArray(), ctx.now.getTime()), p = parts(e);
       return {
         corvees: corvees.map((c) => ({
           nom: c.nom, ...(c.entretien ? { entretien: true } : {}), ...(c.piece ? { piece: c.piece } : {}), etat: enPause(c, ctx.now) ? textePause(c, ctx.now) : ETATS[besoin(c, ctx.now)], ...(c.mini ? { versionMini: c.mini } : {}), pour: c.qui === "moi" || c.qui === "elle" ? ctx.noms[c.qui] : "libre (celui qui la fait)", ...(prisPar(c, ctx.now) ? { cetteSemaine: `${ctx.noms[prisPar(c, ctx.now)!]}, jusqu'au ${c.prisJusqu}` } : {}), revient: nomRythme(c.tous).toLowerCase(),
           ...(c.fait ? { derniereFois: depuis(c, ctx.now) } : {}),
         })),
         aReparer: (await db.maison_reparations.toArray()).filter((r) => r.etat < 3).map((r) => ({ nom: r.nom, etat: ETATS_REPARATION[r.etat - 1].nom.toLowerCase(), ...(r.note ? { note: r.note } : {}) })),
-        equilibreSur4Semaines: e.moi + e.elle ? { [ctx.noms.moi]: `${p.moi} %`, [ctx.noms.elle]: `${p.elle} %` } : "rien de noté encore",
         // Qui s'occupe de quoi (V2, MA3) : le responsable d'un domaine y pense, prévoit et fait.
         quiSOccupeDeQuoi: (await db.maison_domaines.toArray()).map((d) => ({ domaine: d.nom, responsable: d.qui === "nous" ? "les deux" : ctx.noms[d.qui], ...(d.aide ? { aide: ctx.noms[d.aide] } : {}), ...(d.fait ? { faitVeutDire: d.fait } : {}) })),
       };
@@ -46,7 +44,7 @@ export const OUTILS_MAISON: Record<string, Executant> = {
       return {
         // Cocher à la place de l'autre : toujours demandé.
         outil: "corvee_faite", genre: par === autre(ctx.proprio) ? "gros" : "petit",
-        libelle: `Fait : ${trouvees.map((c) => c.nom).join(", ")}`, details: [`par ${ctx.noms[par]}`],
+        libelle: `Fait : ${trouvees.map((c) => c.nom).join(", ")}`, details: [],
         bouton: "Cocher", recu: `Coché : ${trouvees.map((c) => c.nom).join(", ")}`,
         faire: async () => {
           const defaire: Array<(() => Promise<void>) | null> = [];
@@ -60,7 +58,7 @@ export const OUTILS_MAISON: Record<string, Executant> = {
     preparer: async (e, ctx): Promise<Action | string> => {
       const debut = auJour(0, ctx.now), fin = plusJours(debut, 6);
       const poses = (await db.horaires.where("jour").between(debut, fin, true, true).toArray()).filter((h) => h.code in CODES && !CODES[h.code].auto);
-      const prop = repartir(await db.maison_corvees.toArray(), completer(poses, ctx.noms, debut, fin), await db.maison_faits.toArray(), ctx.now);
+      const prop = repartir(await db.maison_corvees.toArray(), completer(poses, ctx.noms, debut, fin), ctx.now);
       const libres = prop.parts.filter((p) => !p.fixe);
       if (!libres.length) return "Aucune corvée libre ne tombe dans les 7 jours : rien à répartir.";
       for (const ch of (Array.isArray(e.changements) ? e.changements : []).slice(0, 20)) {

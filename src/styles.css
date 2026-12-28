@@ -1309,15 +1309,6 @@ ol.recette-lue { gap: 8px; }
 .corvee-plus .lab { margin-top: var(--e3); }
 .corvee-gestes { gap: 0 var(--e3); margin-left: -8px; }
 .liste-stock .compte.attend { background: var(--etat-bientot-fond); color: var(--etat-bientot); }
-.equilibre { display: flex; flex-direction: column; gap: var(--e3); width: 100%; margin: var(--e2) 0 0; padding: var(--e4) var(--e2); border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: var(--r2); }
-.equilibre-phrase { font-size: var(--t-petit); font-weight: 600; color: var(--encre); }
-.equilibre small { font-size: var(--t-petit); color: var(--discret); line-height: 1.35; }
-.equilibre-ligne { display: flex; align-items: center; gap: var(--e4); }
-/* Une seule barre (V2, MA6) : le repère au milieu = l'objectif convenu, le point = où vous en êtes. Pas de couleur par personne. */
-.equilibre-barre { position: relative; flex: 1; height: 6px; border-radius: 999px; background: var(--progres-pale); }
-.equilibre-repere { position: absolute; left: 50%; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; border-radius: 999px; background: var(--discret); }
-.equilibre-barre i { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--progres); box-shadow: 0 0 0 3px #fff; }
-.equilibre-barre i.penche { background: var(--etat-bientot); }
 /* Les packs de départ de la Maison (V2, MA2) : trois niveaux côte à côte, le choisi bordé de bleu. */
 .niveaux { display: flex; flex-wrap: wrap; gap: var(--e4); margin: var(--e5) 0 var(--e6); }
 .niveau { display: flex; flex-direction: column; gap: var(--e2); align-items: flex-start; text-align: start; padding: var(--e5); border-radius: var(--r2); border: 1px solid var(--trait); background: #fff; color: var(--encre); font: inherit; min-height: 44px; transition: scale var(--ressort-duree) var(--ressort); }

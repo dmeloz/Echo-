@@ -13,7 +13,7 @@ import { appliquer } from "../../sync/moteur";
 import { ajouterDomaine, ajouterPacks, changerDomaine, cocherMini, echangerSemaine } from "./actions";
 import { MOTS_BESOIN, PACK_PAPIERS, PACK_SAISON, enPause, fraicheur, modeleDuPack, modelesDu, nettoyerDomaine, pieces, reprise, textePause } from "./donnees";
 import { ajouterAppareil, ajouterContact, ajouterCorvees, ajouterPapier, ajouterPhotosPapier, changerPapier, retirerPapierSansBruit, retirerPhotoPapier, ajouterReparation, papierFait, retirerPapier, cocherCorvee, etatReparation, faireCorvee, rangerFaits, rangerReparations, reporterCorvee, retirerCorvee } from "./actions";
-import { matinPapiers, papiersDu, aPayer, apresFait, bientot, devinerDossier, lireMontant, lirePapier, nettoyerPapier, quandPapier, texteMontant, type Papier, aFaire, besoin, deborde, ditFait, equilibre, gestesPour, jourDu, lireContact, lireCorvee, nettoyerAppareil, nettoyerContact, nettoyerCorvee, nettoyerFait, nettoyerReparation, nomRythme, parts, pour, pourMoi, texteGarantie, trouverCorvees, type Corvee, expireBientot, lienSur, type Appareil } from "./donnees";
+import { matinPapiers, papiersDu, aPayer, apresFait, bientot, devinerDossier, lireMontant, lirePapier, nettoyerPapier, quandPapier, texteMontant, type Papier, aFaire, besoin, deborde, ditFait, gestesPour, jourDu, lireContact, lireCorvee, nettoyerAppareil, nettoyerContact, nettoyerCorvee, nettoyerFait, nettoyerReparation, nomRythme, pour, pourMoi, texteGarantie, trouverCorvees, type Corvee, expireBientot, lienSur, type Appareil } from "./donnees";
 import { maison } from "./index";
 import { OUTILS_MAISON } from "./outilsEcho";
 
@@ -52,7 +52,7 @@ describe("quand une corvée revient", () => {
   });
 });
 
-describe("qui, et l'équilibre", () => {
+describe("pour qui", () => {
   it("libre par défaut, ou donnée à une personne", () => {
     expect(pour(corvee({ par: "elle" }))).toBeNull();
     expect(pour(corvee({ qui: "elle" }))).toBe("elle");
@@ -60,13 +60,6 @@ describe("qui, et l'équilibre", () => {
     expect(pourMoi(corvee(), "moi")).toBe(true);
     expect(pourMoi(corvee({ qui: "moi" }), "moi")).toBe(true);
     expect(pourMoi(corvee({ qui: "elle" }), "moi")).toBe(false);
-  });
-  it("compte les minutes des 4 dernières semaines", () => {
-    const f = (par: "moi" | "elle", jours: number, min: number) => ({ id: par + jours, corvee: "c", nom: "x", par, quand: NOW.getTime() - jours * J, min });
-    const e = equilibre([f("moi", 1, 40), f("elle", 2, 15), f("elle", 3, 15), f("moi", 40, 40)], NOW.getTime());
-    expect(e).toEqual({ moi: 40, elle: 30 });
-    expect(parts(e)).toEqual({ moi: 57, elle: 43 });
-    expect(parts({ moi: 0, elle: 0 })).toEqual({ moi: 50, elle: 50 });
   });
 });
 
@@ -108,7 +101,7 @@ describe("les gestes", () => {
     await annuler();
     expect((await db.maison_corvees.toArray()).map((c) => c.nom)).toEqual(["Vaisselle"]);
   });
-  it("c'est fait : la corvée repart, la ligne compte pour l'équilibre, Annuler remet tout", async () => {
+  it("c'est fait : la corvée repart, une ligne est gardée, Annuler remet tout", async () => {
     const c = corvee({ fait: midi("2026-11-19").getTime(), par: "elle", report: "2026-11-26" });
     await db.maison_corvees.add(c);
     await cocherCorvee(c, "moi");
@@ -169,13 +162,13 @@ describe("la barre d'Echo et les outils", () => {
     await db.maison_corvees.bulkAdd([corvee(), corvee({ id: "c2", nom: "Sortir les poubelles" })]);
     const a = await OUTILS_MAISON.corvee_faite.preparer!({ corvees: ["aspirateur", "poubelles"], par: "moi" }, ctx);
     if (typeof a === "string") throw new Error(a);
-    expect(a).toMatchObject({ genre: "petit", libelle: "Fait : Passer l'aspirateur, Sortir les poubelles", details: ["par Dany"] });
+    expect(a).toMatchObject({ genre: "petit", libelle: "Fait : Passer l'aspirateur, Sortir les poubelles", details: [] });
     const defaire = await a.faire();
     expect(await db.maison_faits.count()).toBe(2);
     await defaire();
     expect(await db.maison_faits.count()).toBe(0);
     expect((await db.maison_corvees.get("c1"))!.fait).toBeNull();
-    expect(await OUTILS_MAISON.corvee_faite.preparer!({ corvees: ["aspirateur"], par: "elle" }, ctx)).toMatchObject({ genre: "gros", details: ["par Sarah"] });
+    expect(await OUTILS_MAISON.corvee_faite.preparer!({ corvees: ["aspirateur"], par: "elle" }, ctx)).toMatchObject({ genre: "gros", details: [] });
     expect(await OUTILS_MAISON.corvee_faite.preparer!({ corvees: ["repassage"], par: "moi" }, ctx)).toContain("Pas de corvée");
   });
   it("ajouter_corvee refuse un doublon et un rythme faux", async () => {
