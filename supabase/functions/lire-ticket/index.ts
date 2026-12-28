@@ -10,6 +10,9 @@ const MAX_IMAGE = 7_000_000; // caractères base64 (~5 Mo)
 const TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
 const LIEUX = ["frigo", "congelateur", "placard", "maison", "aucun"] as const;
 const MAX_LIGNES = 80, MAX_COURSES = 80;
+// La fonction est coupée par le serveur vers 150 secondes, sans réponse lisible pour l'app (ticket du 28/12/2026 : 160 s, puis 503 vide).
+// On s'arrête donc avant, sans réessai caché, pour répondre « long » : l'app peut alors le dire et proposer deux photos.
+const DELAI_LECTURE = 100_000;
 
 const SCHEMA = {
   type: "object",
@@ -127,13 +130,15 @@ Deno.serve(async (req) => {
     .map((c) => texte(c, 60)).filter(Boolean))];
 
   const client = new Anthropic();
+  const debut = Date.now();
   try {
     const reponse = await client.beta.messages.create({
       model: "claude-opus-5-5",
       max_tokens: 12000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
+      // Recopier un ticket est une lecture, pas un raisonnement : l'effort bas répond bien plus vite.
+      output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
       messages: [{
         role: "user",
         content: [
@@ -141,13 +146,16 @@ Deno.serve(async (req) => {
           { type: "text", text: CONSIGNE(courses) },
         ],
       }],
-    });
+    }, { timeout: DELAI_LECTURE, maxRetries: 0 });
     journalCout("lire-ticket", reponse.model, reponse.usage);
     const fin = arret(reponse.stop_reason);
     if (fin) return repondre({ erreur: fin }, fin === "refus" ? 422 : 502, origine);
     const brut = reponse.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
     return repondre(nettoyer(JSON.parse(brut), courses), 200, origine);
   } catch (e) {
+    // Une ligne dans les journaux pour savoir pourquoi (jamais le contenu de la photo).
+    console.warn("[lire-ticket]", e instanceof Anthropic.APIError ? `${e.status ?? "sans réponse"} ${e.name}` : e instanceof Error ? e.name : "erreur", `${Date.now() - debut} ms`, `photo ${image.length} car.`);
+    if (e instanceof Anthropic.APIConnectionTimeoutError) return repondre({ erreur: "long" }, 504, origine);
     if (e instanceof Anthropic.AuthenticationError) return repondre({ erreur: "cle" }, 503, origine);
     if (e instanceof Anthropic.RateLimitError) return repondre({ erreur: "occupe" }, 429, origine);
     if (e instanceof Anthropic.BadRequestError) return repondre({ erreur: "image" }, 400, origine);

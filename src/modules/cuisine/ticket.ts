@@ -32,7 +32,7 @@ export async function lireTicket(fichier: File): Promise<LectureTicket> {
   const code = String((await db.reglages.get("codeEcho"))?.valeur ?? "").trim();
   let r: Response;
   try {
-    r = await fetch(ADRESSE, { method: "POST", headers: await entetesIA(code), body: JSON.stringify({ image: photo.data, type: photo.type, courses }), signal: AbortSignal.timeout(150_000) });
+    r = await fetch(ADRESSE, { method: "POST", headers: await entetesIA(code), body: JSON.stringify({ image: photo.data, type: photo.type, courses }), signal: AbortSignal.timeout(120_000) });
   } catch (e) {
     throw new ErreurTicket(e instanceof DOMException && e.name === "TimeoutError" ? MESSAGES.long : "Pas de connexion avec Echo. Réessaie.");
   }

@@ -11,6 +11,14 @@ import { ErreurTicket, dejaRange, jourDuTicket, lireTicket, rangerTicket } from 
 // Le bouton « Prendre le ticket en photo » : ouvre l'appareil photo, envoie la photo à Echo, rend la lecture.
 export function PhotoTicket({ onLu, discret = false }: { onLu: (lu: LectureTicket) => void; discret?: boolean }) {
   const [lit, setLit] = useState(false);
+  // Un long ticket se lit en une minute ou plus : au bout de 15 secondes, on le dit, pour ne pas laisser croire à une panne.
+  const [longue, setLongue] = useState(false);
+  useEffect(() => {
+    if (!lit) return;
+    const t = setTimeout(() => setLongue(true), 15_000);
+    return () => { clearTimeout(t); setLongue(false); };
+  }, [lit]);
+  const attente = longue ? "Encore un instant, le ticket est long…" : "Echo lit le ticket…";
   const champ = useRef<HTMLInputElement>(null);
   const lire = async (fichier: File | undefined) => {
     if (!fichier) return;
@@ -23,13 +31,13 @@ export function PhotoTicket({ onLu, discret = false }: { onLu: (lu: LectureTicke
     <>
       {discret ? (
         <button type="button" className="bouton-texte lien-ticket" disabled={lit} onClick={() => champ.current?.click()}>
-          <Camera size={17} strokeWidth={2} play={lit} />{lit ? "Echo lit le ticket…" : "Cocher avec le ticket de caisse"}
+          <Camera size={17} strokeWidth={2} play={lit} />{lit ? attente : "Cocher avec le ticket de caisse"}
         </button>
       ) : (
         <button type="button" className={`bouton-photo${lit ? " lit" : ""}`} disabled={lit} onClick={() => champ.current?.click()}>
           <Camera size={22} strokeWidth={1.9} play={lit} />
-          <span><b>{lit ? "Echo lit le ticket…" : "Prendre le ticket en photo"}</b>
-            <small>{lit ? "Ça prend quelques secondes." : "Echo remplit le stock et coche les courses."}</small></span>
+          <span><b>{lit ? attente : "Prendre le ticket en photo"}</b>
+            <small>{lit ? (longue ? "Jusqu'à une minute et demie pour un grand ticket. Garde Echo ouvert." : "Ça prend quelques secondes.") : "Echo remplit le stock et coche les courses."}</small></span>
         </button>
       )}
       <input ref={champ} type="file" accept="image/*" capture="environment" hidden onChange={(e) => lire(e.target.files?.[0])} />
