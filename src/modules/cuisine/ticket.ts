@@ -36,9 +36,13 @@ export async function lireTicket(fichier: File): Promise<LectureTicket> {
   const recent = Date.now() - 6 * 3600_000;
   const courses = (await db.cuisine_courses.toArray()).filter((a) => !a.fait || a.fait > recent).sort((a, b) => Number(!!a.fait) - Number(!!b.fait))
     .map((a) => a.nom.replace(/\s+/g, " ").trim()).slice(0, 80);
+  // Les noms déjà utilisés à la maison (stock, habitudes) : le même produit garde le même nom, au lieu d'un doublon.
+  const vus = new Set(courses.map(cleDe));
+  const connus = [...(await db.cuisine_stock.toArray()).filter((p) => !p.repas).map((p) => p.nom), ...(await db.cuisine_habitudes.toArray()).map((h) => h.nom)]
+    .map((n) => n.replace(/\s+/g, " ").trim().slice(0, 40)).filter((n) => n && !vus.has(cleDe(n)) && !!vus.add(cleDe(n))).slice(0, 150);
   let r: Response;
   try {
-    r = await fetch(ADRESSE, { method: "POST", headers: await entetesIA(code), body: JSON.stringify({ image: photo.data, type: photo.type, courses }), signal: AbortSignal.timeout(140_000) });
+    r = await fetch(ADRESSE, { method: "POST", headers: await entetesIA(code), body: JSON.stringify({ image: photo.data, type: photo.type, courses, connus }), signal: AbortSignal.timeout(140_000) });
   } catch (e) {
     throw new ErreurTicket(e instanceof DOMException && e.name === "TimeoutError" ? MESSAGES.long : "Pas de connexion avec Echo. Réessaie.");
   }
@@ -63,6 +67,12 @@ export async function dejaRange(lu: LectureTicket, now = new Date()) {
   return (await db.cuisine_tickets.toArray()).some((t) => t.date === jour && t.total === total && cleDe(t.magasin) === cleDe(lu.magasin));
 }
 
+// Ce qu'Echo sait déjà de la façon dont chaque produit s'achète (par ligne du ticket ; vide si rien n'est retenu).
+export async function formatsConnus(lignes: Array<{ nom: string; course: string }>): Promise<string[]> {
+  const h = new Map((await db.cuisine_habitudes.toArray()).map((x) => [x.cle, x.format ?? ""]));
+  return lignes.map((l) => h.get(cleDe(l.course || l.nom)) || h.get(cleDe(l.nom)) || "");
+}
+
 export interface Bilan { stock: number; coches: number }
 
 // « Ranger » : les lignes gardées vont au stock (sauf « pas au stock »), leurs articles de la liste sont cochés,
@@ -79,8 +89,12 @@ export async function rangerTicket(lu: LectureTicket, gardees: LigneTicket[], no
     for (const [i, l] of gardees.entries()) {
       if (l.lieu === "aucun") continue;
       // La date estimée ne vaut que pour le frigo : rangé ailleurs d'un toucher, le produit n'en a plus.
-      const avant = l.jours && l.lieu === "frigo" ? plusJours(jour, l.jours) : undefined;
-      const present = [...stock, ...neufs].find((p) => p.lieu === l.lieu && cleDe(p.nom) === cleDe(l.nom));
+      // Le même produit déjà au stock : au même endroit d'abord ; sinon ailleurs s'il n'y en a qu'un (le lait suivi au frigo
+      // ne devient pas un deuxième « Lait » au placard). Une boîte du batch n'est jamais ce produit-là.
+      const memes = [...stock, ...neufs].filter((p) => cleDe(p.nom) === cleDe(l.nom));
+      const ailleurs = memes.filter((p) => !p.repas && p.lieu !== l.lieu);
+      const present = memes.find((p) => p.lieu === l.lieu) ?? (ailleurs.length === 1 ? ailleurs[0] : undefined);
+      const avant = l.jours && (present?.lieu ?? l.lieu) === "frigo" ? plusJours(jour, l.jours) : undefined;
       const q = lireQuantite(l.qte);
       if (!present) neufs.push({ id: nouvelId(), nom: l.nom, lieu: l.lieu, ...(avant ? { avant } : {}), ...q, cree: quand + i });
       // Déjà là : c'est du neuf, il est de nouveau plein et l'ancienne date ne vaut plus (remplacée par l'estimation, ou retirée).
@@ -116,6 +130,15 @@ export async function rangerTicket(lu: LectureTicket, gardees: LigneTicket[], no
       appris.set(cle, h);
       const ou = { ...h?.ou, [magasin]: (h?.ou?.[magasin] ?? 0) + 1 };
       await db.cuisine_habitudes.put(h ? { ...h, ou } : { cle, nom, qte: "", rayon: devinerRayon(nom), achats: [], refus: 0, ou });
+    }
+    // Une quantité dite à la question « Combien ? » est retenue pour ce produit : le prochain ticket la proposera déjà.
+    for (const l of gardees) {
+      const format = l.qte.replace(/\s+/g, " ").trim().slice(0, 20), nom = l.course || l.nom, cle = cleDe(nom);
+      if (!l.dit || !format || !cle) continue;
+      const h = await db.cuisine_habitudes.get(cle);
+      if (h?.format === format) continue;
+      if (!appris.has(cle)) appris.set(cle, h);
+      await db.cuisine_habitudes.put(h ? { ...h, format } : { cle, nom, qte: "", rayon: devinerRayon(nom), achats: [], refus: 0, format });
     }
     // Les articles pris quittent la liste et comptent comme achats (rangerFaits, dans la même transaction).
     for (const a of finir ? await db.cuisine_courses.toArray() : []) {

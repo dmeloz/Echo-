@@ -10,7 +10,7 @@ const MAX_IMAGE = 7_000_000; // caractères base64 (~5 Mo)
 const MAX_CORPS = MAX_IMAGE + 100_000; // la photo, plus la liste de courses
 const TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
 const LIEUX = ["frigo", "congelateur", "placard", "maison", "aucun"] as const;
-const MAX_LIGNES = 80, MAX_COURSES = 80;
+const MAX_LIGNES = 80, MAX_COURSES = 80, MAX_CONNUS = 150;
 // La fonction est coupée par le serveur vers 150 secondes, sans réponse lisible pour l'app. La lecture par l'IA s'arrête donc avant,
 // réessais compris, pour répondre « long » : l'app peut alors le dire et proposer deux photos.
 const DELAI_LECTURE = 100_000;
@@ -49,7 +49,7 @@ const SCHEMA = {
   },
 };
 
-const CONSIGNE = (courses: string[]) => `Tu lis la photo d'un ticket de caisse (supermarché, souvent en Suisse ou en France).
+const CONSIGNE = (courses: string[], connus: string[]) => `Tu lis la photo d'un ticket de caisse (supermarché, souvent en Suisse ou en France).
 Donne une ligne par produit acheté, dans l'ordre du ticket.
 
 Comment lire les colonnes. Un ticket suisse (Migros, Coop, Denner, Aldi, Lidl) a souvent les colonnes « Quant. », « Prix », « Rabais », « Total ».
@@ -59,7 +59,8 @@ Comment lire les colonnes. Un ticket suisse (Migros, Coop, Denner, Aldi, Lidl) a
 - Sur les tickets où le poids est écrit sur une ligne à part (« 0.412 kg x 24.50/kg »), cette ligne appartient au produit du dessus : ne fais qu'une ligne.
 
 Pour chaque ligne :
-- nom : le produit en clair, en français d'ici, 40 caractères au plus, première lettre en majuscule. Enlève les marques et les gammes, garde ce qui distingue le produit (goût, variété, « sans lactose », « complet »). Développe les abréviations : « Yog delactose vanille » devient « Yogourt vanille sans lactose », « MBud Tortell.Ric./Epin » devient « Tortellini ricotta épinards », « M-CLAS LAIT DR 1L » devient « Lait demi-écrémé ». Garde les mots suisses : yogourt (jamais « yaourt »), séré, cervelas, lait drink (« Valflora Drink UHT » devient « Lait drink UHT », pas « boisson lactée »), « n. croq. choco » est un muesli croquant au chocolat. Ne mets pas la taille dans le nom : elle va dans qte.
+- nom : le produit en clair, en français d'ici, 40 caractères au plus, première lettre en majuscule. Enlève les marques et les gammes, garde ce qui distingue le produit (goût, variété, « sans lactose », « complet »). Développe les abréviations : « Yog delactose vanille » devient « Yogourt vanille sans lactose », « MBud Tortell.Ric./Epin » devient « Tortellini ricotta épinards », « M-CLAS LAIT DR 1L » devient « Lait demi-écrémé ». Garde les mots suisses : yogourt (jamais « yaourt »), séré, cervelas, et « Valflora Drink UHT » est du lait (« Lait », jamais « boisson lactée »), « n. croq. choco » est un muesli croquant au chocolat. Ne mets pas la taille dans le nom : elle va dans qte.
+  Un seul nom par produit : si le produit est l'un des « Produits déjà à la maison » ci-dessous (le même produit, pas seulement la même famille : du lait de vache UHT est « Lait », du lait de coco ne l'est pas), recopie ce nom EXACTEMENT. Sinon, prends le nom le plus simple et le plus courant (« Lait », « Œufs », « Poulet entier » pour un poulet vendu entier au poids).
   Gammes et labels à reconnaître puis enlever : M-Budget (M-Bud, MBud), M-Classic (MClass, M-Clas), Alnatura (ALN), Migros Bio, IP-Suisse (IPS), MSC, ASC, Fairtrade, Optigal (volaille), Valflora (lait), Heidi, Anna's Best, Sélection, Farmer, Léger ; chez Coop : Prix Garantie, Naturaplan, Qualité & Prix, Betty Bossi, Fine Food, Karma.
 - qte : ce qui a été acheté. Au poids : le poids calculé (« 260 g », « 1.07 kg »). Sinon la taille écrite dans le libellé (« 33 cl », « 500 g », « 1 L ») ; avec plusieurs unités, le nombre puis la taille : « 4 x 125 g », « 6 x 25 cl » ; sans taille écrite, le nombre seul si Quant. est supérieur à 1 (« 2 »), sinon vide. Des œufs « 10 x 53g+ » : « 10 ».
 - prix : le prix payé pour la ligne (colonne Total), rabais de la ligne déduit. 0 si illisible.
@@ -75,7 +76,10 @@ lisible = false si la photo n'est pas un ticket de caisse ou qu'on ne peut rien 
 remarque : une phrase courte en français pour l'utilisateur si le ticket est coupé ou flou, ou si, après relecture, il manque visiblement des lignes ; sinon vide.
 
 Liste de courses :
-${courses.length ? courses.map((c) => `- ${c}`).join("\n") : "(vide)"}`;
+${courses.length ? courses.map((c) => `- ${c}`).join("\n") : "(vide)"}
+
+Produits déjà à la maison :
+${connus.length ? connus.map((c) => `- ${c}`).join("\n") : "(aucun)"}`;
 
 function cors(origine: string | null) {
   return {
@@ -169,7 +173,7 @@ Deno.serve(async (req) => {
   if (!g.ok) return repondre({ erreur: g.erreur }, g.statut, origine);
   if (!Deno.env.get("ANTHROPIC_API_KEY")) return repondre({ erreur: "cle" }, 503, origine);
 
-  let corps: { image?: string; type?: string; courses?: unknown };
+  let corps: { image?: string; type?: string; courses?: unknown; connus?: unknown };
   try { corps = JSON.parse(recu); } catch { return repondre({ erreur: "requete" }, 400, origine); }
   if (!corps || typeof corps !== "object") return repondre({ erreur: "requete" }, 400, origine);
   const { image, type } = corps;
@@ -178,6 +182,8 @@ Deno.serve(async (req) => {
   // Les articles de la liste : du texte court, sans retour à la ligne (ils sont recopiés dans la consigne).
   const courses = [...new Set((Array.isArray(corps.courses) ? corps.courses : []).slice(0, MAX_COURSES)
     .map((c) => texte(c, 60)).filter(Boolean))];
+  // Les noms déjà utilisés dans le stock et les habitudes, pour que le même produit garde le même nom.
+  const connus = [...new Set((Array.isArray(corps.connus) ? corps.connus : []).slice(0, MAX_CONNUS).map((c) => texte(c, 40)).filter(Boolean))];
 
   const client = new Anthropic();
   const debut = Date.now();
@@ -194,7 +200,7 @@ Deno.serve(async (req) => {
         role: "user",
         content: [
           { type: "image", source: { type: "base64", media_type: type as typeof TYPES[number], data: image } },
-          { type: "text", text: CONSIGNE(courses) },
+          { type: "text", text: CONSIGNE(courses, connus) },
         ],
       }],
     }, { signal: limite });
