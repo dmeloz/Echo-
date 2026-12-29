@@ -32,14 +32,14 @@ describe("la synchro du foyer", () => {
     expect(Object.keys(lireFile())).toContain("horaire:moi|2026-11-26");
   });
 
-  it("ce qui arrive de l'autre téléphone ne repart pas, et prévient quand l'autre ajoute ou termine", async () => {
+  it("ce qui arrive de l'autre téléphone ne repart pas, et ne dit pas qui a ajouté ou terminé", async () => {
     await db.reglages.put({ cle: "membres", valeur: [{ userId: "s", prenom: "Sarah", place: "elle" }] });
     await appliquer([{ genre: "tache", cle: "a", data: tache("a"), supprime: false, par: "s", maj: "x" }], false, "m");
     expect(await db.taches.get("a")).toBeTruthy();
     expect(lireFile()).toEqual({});
-    expect(toast).toHaveBeenCalledWith("Sarah a ajouté « Pain »", expect.anything());
+    expect(toast).not.toHaveBeenCalled();
     await appliquer([{ genre: "tache", cle: "a", data: tache("a", { fait: 5, faitLe: auJour() }), supprime: false, par: "s", maj: "y" }], false, "m");
-    expect(toast).toHaveBeenLastCalledWith("Sarah a terminé « Pain »", expect.anything());
+    expect(toast).not.toHaveBeenCalled();
     await appliquer([{ genre: "tache", cle: "a", data: null, supprime: true, par: "s", maj: "z" }], false, "m");
     expect(await db.taches.get("a")).toBeUndefined();
     expect(lireFile()).toEqual({});

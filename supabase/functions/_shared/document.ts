@@ -26,6 +26,11 @@ export async function lireBorne(req: Request, max: number): Promise<string | nul
   for (const m of morceaux) { tout.set(m, i); i += m.length; }
   return new TextDecoder().decode(tout);
 }
+
+// La fonction est coupée par le serveur vers 150 secondes, sans réponse lisible pour l'app. La lecture par l'IA (réessais compris)
+// s'arrête donc avant, pour répondre « long ». depart : l'arrivée de la demande ; l'envoi du document est retiré du délai.
+export const delaiLecture = (depart: number, maintenant = Date.now()) => Math.max(5_000, Math.min(120_000, 135_000 - (maintenant - depart)));
+
 const IMAGES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
 // Un PDF léger peut cacher des centaines de pages, payées à la page : au-delà, on refuse avant de lire. Environ 20 pages.
 export const MAX_JETONS = 60_000;

@@ -133,12 +133,3 @@ const motOk = (m: unknown): m is Mot => !!m && typeof (m as Mot).texte === "stri
 export const motsEnAttente = (): Mot[] => { const l = lire<unknown>(CLE_ATTENTE, []); return Array.isArray(l) ? l.filter(motOk).slice(-20) : []; };
 export const garderMotsEnAttente = (l: Mot[]) => ecrire(CLE_ATTENTE, l.length ? l.slice(-20) : null);
 export const nonLu = () => lire<Fil | null>(CLE, null)?.nouveau === true || motsEnAttente().length > 0;
-
-// Ce que l'autre vient de faire, dit par Echo. nouvelles : « a ajouté « Dentiste » », « a terminé « Poubelles » ».
-export function motDeLAutre(prenom: string, nouvelles: string[]): Mot | null {
-  if (!nouvelles.length) return null;
-  const liste = nouvelles.slice(0, 5).join(", ");
-  const plus = nouvelles.length > 5 ? ` et ${nouvelles.length - 5} autre${nouvelles.length > 6 ? "s" : ""} chose${nouvelles.length > 6 ? "s" : ""}` : "";
-  const texte = `${prenom} ${liste}${plus}.`;
-  return { texte, note: `pendant ce temps, ${texte}` };
-}

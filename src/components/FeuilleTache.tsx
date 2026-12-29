@@ -1,14 +1,14 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { Camera, X } from "pulsoicon-react";
-import { useEffect, useMemo, useState } from "react";
+import { CalendarDays, Camera, ChevronRight, CircleCheck, Clock, Flag, ListChecks, Repeat, User, X } from "pulsoicon-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Drawer } from "vaul";
 import { focusFeuille } from "../lib/focusFeuille";
 import { useSensFeuille } from "../lib/largeur";
 import { trembler } from "../lib/gestes";
-import { comprendre, type Compris, type Lecture } from "../lib/comprendre";
-import { auJour, iso, libelleJour, nouvelId } from "../lib/dates";
-import { Pastilles } from "./Pastille";
+import { comprendre, type Lecture } from "../lib/comprendre";
+import { auJour, heureFr, joursProposes, libelleJour, nouvelId } from "../lib/dates";
+import { ChoixNatif } from "./ChoixNatif";
 import { reduirePhoto } from "../lib/photos";
 import { db, type Photo } from "../data/db";
 
@@ -17,25 +17,15 @@ import { NIVEAUX, niveauPropose } from "../lib/importance";
 import { REPETES, type Niveau, type Noms, type Personne, type Qui, type Repete, type Tache } from "../lib/types";
 import { ajouter, modifier, supprimer, type Brouillon } from "../data/actions";
 
-interface Props { ouverte: boolean; tache: Tache | null; pre: Compris | null; noms: Noms; proprio: Personne; onFermer: () => void }
+const ICONE = { size: 20, strokeWidth: 1.9 };
+const majuscule = (x: string) => x[0].toUpperCase() + x.slice(1);
+// Ce qui peut remplir une nouvelle fiche : une phrase comprise, ou ce qui était commencé dans la ligne d'ajout (note comprise).
+export type Pre = Partial<Brouillon> & Pick<Brouillon, "titre" | "jour" | "heure" | "qui" | "repete" | "niveau">;
+
+interface Props { ouverte: boolean; tache: Tache | null; pre: Pre | null; photosPre?: Blob[]; noms: Noms; proprio: Personne; onFermer: () => void }
 
 // La feuille du bas pour ajouter ou modifier une tâche (Vaul : on peut la tirer vers le bas pour la fermer).
-// Qui y a pensé, qui l'a faite (V2, LI5) : la pastille et une phrase au passé neutre. Rien n'est compté ni comparé.
-function QuiAFait({ t, noms, proprio }: { t: Tache; noms: Noms; proprio: Personne }) {
-  const today = auJour();
-  const quand = (jour: string) => (jour === today ? "aujourd'hui" : libelleJour(jour).toLowerCase());
-  // Sur son propre téléphone : « Tu l'as… » (jamais « par toi »). Une tâche qui revient garde l'auteur de la série,
-  // mais pas de date : la copie est créée en cochant la précédente, sa date ne dit pas quand l'idée est venue.
-  const e = t.evt ? "" : "e";
-  const quandAjout = t.repete ? "" : ` ${quand(iso(new Date(t.cree)))}`;
-  const lignes: Array<[Personne, string]> = [];
-  if (t.par) lignes.push([t.par, t.par === proprio ? `Tu l'as ajouté${e}${quandAjout}` : `Ajouté${e} par ${noms[t.par]}${quandAjout ? "," + quandAjout : ""}`]);
-  if (t.fait && t.faitPar) lignes.push([t.faitPar, t.faitPar === proprio ? `Tu l'as fait${e} ${quand(t.faitLe ?? today)}` : `Fait${e} par ${noms[t.faitPar]}, ${quand(t.faitLe ?? today)}`]);
-  if (!lignes.length) return null;
-  return <ul className="qui-a-fait">{lignes.map(([p, texte]) => <li key={texte}><Pastilles qui={p} noms={noms} deco />{texte}</li>)}</ul>;
-}
-
-export function FeuilleTache({ ouverte, tache, pre, noms, proprio, onFermer }: Props) {
+export function FeuilleTache({ ouverte, tache, pre, photosPre, noms, proprio, onFermer }: Props) {
   const sens = useSensFeuille();
   const vide: Brouillon = { titre: "", jour: auJour(), heure: "", qui: proprio, niveau: null, repete: "", note: "" };
   const [b, setB] = useState<Brouillon>(vide);
@@ -44,6 +34,7 @@ export function FeuilleTache({ ouverte, tache, pre, noms, proprio, onFermer }: P
   const [photosAjoutees, setPhotosAjoutees] = useState<Blob[]>([]);
   const [photosRetirees, setPhotosRetirees] = useState<string[]>([]); // retirées pour de bon seulement à « Enregistrer »
   const [envoi, setEnvoi] = useState(false);
+  const [ligne, setLigne] = useState(""); // la ligne ouverte de la fiche
   // V2 (AU4) : en écrivant une nouvelle tâche, le jour, l'heure et pour qui se lisent dans le titre, au fil de la frappe.
   // ignorer : les morceaux touchés (« mardi » redevient du texte) ; aLaMain : les champs choisis au doigt, que la lecture ne change plus ;
   // depart : ce que la feuille montrait à l'ouverture, où un champ revient quand son mot disparaît du titre.
@@ -62,9 +53,9 @@ export function FeuilleTache({ ouverte, tache, pre, noms, proprio, onFermer }: P
     const base = tache ?? { ...vide, ...(pre || {}) };
     const debut: Brouillon = { titre: base.titre, jour: base.jour, heure: base.heure || "", qui: base.qui, niveau: base.niveau ?? null, repete: base.repete || "", note: base.note || "", etapes: base.etapes ? [...base.etapes] : [], evt: !!base.evt, fin: base.fin ?? "", soir: !!base.soir && !base.heure && !base.evt };
     setB(debut); setDepart(debut); setIgnorer(new Set()); setALaMain(new Set());
-    setSur(false); setNouvelleEtape(""); setPhotosAjoutees([]); setPhotosRetirees([]); setEnvoi(false);
+    setSur(false); setNouvelleEtape(""); setPhotosAjoutees(tache ? [] : photosPre ?? []); setPhotosRetirees([]); setEnvoi(false); setLigne("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ouverte, tache, pre]);
+  }, [ouverte, tache, pre, photosPre]);
 
   const maj = (x: Partial<Brouillon>) => setB((d) => ({ ...d, ...x }));
   // Un choix fait au doigt reste : la lecture du titre ne le change plus.
@@ -92,11 +83,22 @@ export function FeuilleTache({ ouverte, tache, pre, noms, proprio, onFermer }: P
       return n;
     });
   };
-  const today = auJour(), demain = auJour(1);
-  const autreJour = b.jour !== today && b.jour !== demain;
+  const today = auJour();
+  const autreJour = !joursProposes().some((j) => j.jour === b.jour);
   const propose = niveauPropose({ titre: b.titre, jour: b.jour, heure: b.heure });
   const puce = (actif: boolean, onClick: () => void, texte: string, extra = "") => (
-    <button type="button" className={`puce ${extra}`} aria-pressed={actif} onClick={onClick}>{texte}</button>
+    <button type="button" className={`puce ${extra}`} aria-pressed={actif} onClick={onClick} key={texte}>{texte}</button>
+  );
+  const choisir = (x: Partial<Brouillon>) => { majMain(x); setLigne(""); };
+  const nbEtapes = b.etapes?.length ?? 0;
+  const nbPhotos = photosEnregistrees.filter((p) => !photosRetirees.includes(p.id)).length + photosAjoutees.length;
+  const ligneFiche = (id: string, icone: ReactNode, nom: string, valeur: string, posee: boolean, dedans: ReactNode) => (
+    <div key={id}>
+      <button type="button" className="fiche-ligne" aria-expanded={ligne === id} data-pose={posee} onClick={() => setLigne(ligne === id ? "" : id)}>
+        {icone}<span>{nom}</span><span className="fiche-valeur">{valeur}</span><ChevronRight className="fiche-fleche" size={18} strokeWidth={2} />
+      </button>
+      {ligne === id && <div className="fiche-dedans">{dedans}</div>}
+    </div>
   );
 
   return (
@@ -106,7 +108,7 @@ export function FeuilleTache({ ouverte, tache, pre, noms, proprio, onFermer }: P
         <Drawer.Content className="feuille" aria-describedby={undefined} {...focusFeuille}>
           <div className="feuille-defile">
             <div className="poignee" aria-hidden="true" />
-            <form className={b.evt ? "feuille-evt" : undefined} onSubmit={async (e) => {
+            <form onSubmit={async (e) => {
               e.preventDefault();
               const formulaire = e.currentTarget;
               const etapes = [...(b.etapes || []), ...(nouvelleEtape.trim() ? [{ id: nouvelId(), texte: nouvelleEtape.trim(), fait: false }] : [])];
@@ -127,9 +129,12 @@ export function FeuilleTache({ ouverte, tache, pre, noms, proprio, onFermer }: P
             }}>
               <Drawer.Title asChild><h2>{b.evt ? (tache ? "Modifier l'événement" : "Nouvel événement") : (tache ? "Modifier la tâche" : "Nouvelle tâche")}</h2></Drawer.Title>
               {tache?.ical?.serie && <p className="aide-champ">Cet événement se répète dans iCloud : change-le dans l'app Calendrier, il suivra ici.</p>}
-              {tache && <QuiAFait t={tache} noms={noms} proprio={proprio} />}
-              <div className="champ"><label htmlFor="f-titre">Quoi</label>
-                <input className="saisie" id="f-titre" required maxLength={140} enterKeyHint="done" value={b.titre} onChange={(e) => ecrireTitre(e.target.value)} autoFocus={!tache && !pre} />
+              <div className="fiche-groupe">
+                <label className="vh" htmlFor="f-titre">Titre</label>
+                <input className="saisie" id="f-titre" required maxLength={140} enterKeyHint="done" placeholder="Titre" value={b.titre} onChange={(e) => ecrireTitre(e.target.value)} autoFocus={!tache && !pre?.titre} />
+                <label className="vh" htmlFor="f-note">Note</label>
+                <textarea className="saisie" id="f-note" rows={1} maxLength={1000} placeholder="Note, numéro, adresse…" value={b.note} onChange={(e) => maj({ note: e.target.value })} />
+              </div>
                 {/* Ce que la feuille a lu dans le titre, mot pour mot : le toucher le laisse dans le texte (V2, AU4). */}
                 {lu?.lus && (
                   <div className="lus" aria-live="polite"><span>Lu :</span>
@@ -139,53 +144,34 @@ export function FeuilleTache({ ouverte, tache, pre, noms, proprio, onFermer }: P
                       </button>
                     ))}
                   </div>
-                )}</div>
-
-              <div className="champ"><span className="lab">C'est</span>
-                <div className="puces">
-                  {puce(!b.evt, () => maj({ evt: false }), "Une tâche")}
-                  {puce(!!b.evt, () => maj({ evt: true, repete: "", soir: false }), "Un événement")}
-                </div></div>
-
-              <div className="champ"><span className="lab">Quand</span>
-                <div className="puces">
-                  {puce(b.jour === today && !b.soir, () => majMain({ jour: today, soir: false }), "Aujourd'hui")}
+                )}
+              {/* Une ligne par précision, avec sa valeur ; la toucher l'ouvre, choisir la referme. Une seule ouverte à la fois : la fiche tient sans défiler. */}
+              <div className="fiche-groupe">
+                {ligneFiche("jour", <CalendarDays {...ICONE} />, "Date", b.soir && !b.evt ? "Ce soir" : libelleJour(b.jour), true, <div className="puces">
+                  {joursProposes().map((j) => puce(b.jour === j.jour && !b.soir, () => choisir({ jour: j.jour, soir: false }), j.nom))}
                   {/* V2 (AU3) : « Ce soir », le panier du soir d'Aujourd'hui (pas d'heure inventée). */}
-                  {!b.evt && puce(b.jour === today && !!b.soir, () => majMain({ jour: today, soir: true, heure: "" }), "Ce soir")}
-                  {puce(b.jour === demain, () => majMain({ jour: demain, soir: false }), "Demain")}
-                  <span className="puce" data-choisie={autreJour}><label className="vh" htmlFor="f-date">Autre jour</label>
-                    <input type="date" id="f-date" value={b.jour} onChange={(e) => e.target.value && majMain({ jour: e.target.value, soir: false })} /></span>
-                </div></div>
-
-              <div className="champ"><span className="lab">Heure</span>
-                <div className="puces">
-                  {puce(!b.heure, () => majMain({ heure: "" }), "Sans heure")}
-                  <span className="puce" data-choisie={!!b.heure}><label className="vh" htmlFor="f-time">Choisir l'heure</label>
-                    <input type="time" id="f-time" value={b.heure} onChange={(e) => majMain({ heure: e.target.value || "", ...(e.target.value ? { soir: false } : {}) })} /></span>
-                  {b.evt && b.heure && <span className="puce" data-choisie={!!b.fin}><label htmlFor="f-fin">Fin</label>
-                    <input type="time" id="f-fin" value={b.fin ?? ""} onChange={(e) => maj({ fin: e.target.value || "" })} /></span>}
-                </div></div>
-
-              <div className="champ"><span className="lab">Pour qui</span>
-                <div className="puces">
-                  {(["moi", "elle", "nous"] as Qui[]).map((q) => puce(b.qui === q, () => majMain({ qui: q }), q === "nous" ? "Nous deux" : noms[q], q === "elle" ? "p-elle" : ""))}
-                </div></div>
-
-              <div className="champ seul-tache"><span className="lab">Importance</span>
-                <div className="puces">
-                  {puce(b.niveau === null, () => majMain({ niveau: null }), `Proposée : ${NIVEAUX[propose].toLowerCase()}`)}
-                  {([2, 1, 0] as Niveau[]).map((n) => puce(b.niveau === n, () => majMain({ niveau: n }), NIVEAUX[n], n === 2 ? "p-imp" : ""))}
-                </div>
-                <p className="aide-champ">« Proposée » : l'app choisit avec une règle simple (heure proche, facture, rendez-vous…). L'assistant IA prendra le relais plus tard.</p>
+                  {!b.evt && puce(b.jour === today && !!b.soir, () => choisir({ jour: today, soir: true, heure: "" }), "Ce soir")}
+                  <ChoixNatif id="f-date" type="date" nom="Autre date" valeur={b.jour} texte={autreJour ? libelleJour(b.jour) : "Autre date"} choisie={autreJour} onChange={(v) => v && majMain({ jour: v, soir: false })} />
+                </div>)}
+                {ligneFiche("heure", <Clock {...ICONE} />, "Heure", b.heure ? heureFr(b.heure) + (b.evt && b.fin ? ` à ${heureFr(b.fin)}` : "") : "Sans", !!b.heure, <div className="puces">
+                  {puce(!b.heure, () => choisir({ heure: "" }), "Sans heure")}
+                  <ChoixNatif id="f-time" type="time" nom={b.evt ? "Heure de début" : "Heure"} valeur={b.heure} texte={b.heure ? (b.evt ? "Début " : "") + heureFr(b.heure) : "Choisir l'heure"} choisie={!!b.heure} onChange={(v) => majMain({ heure: v, ...(v ? { soir: false } : {}) })} />
+                  {b.evt && b.heure && <ChoixNatif id="f-fin" type="time" nom="Heure de fin" valeur={b.fin ?? ""} texte={b.fin ? `Fin ${heureFr(b.fin)}` : "Ajouter une fin"} choisie={!!b.fin} onChange={(v) => maj({ fin: v })} />}
+                </div>)}
+                {!b.evt && ligneFiche("repete", <Repeat {...ICONE} />, "Répéter", b.repete ? majuscule(REPETES[b.repete]) : "Jamais", !!b.repete, <div className="puces">
+                  {puce(b.repete === "", () => choisir({ repete: "" }), "Jamais")}
+                  {(Object.keys(REPETES) as Array<Exclude<Repete, "">>).map((v) => puce(b.repete === v, () => choisir({ repete: v }), majuscule(REPETES[v])))}
+                </div>)}
+                {ligneFiche("qui", <User {...ICONE} />, "Pour qui", b.qui === "nous" ? "Nous deux" : noms[b.qui], b.qui !== proprio, <div className="puces">
+                  {(["moi", "elle", "nous"] as Qui[]).map((q) => puce(b.qui === q, () => choisir({ qui: q }), q === "nous" ? "Nous deux" : noms[q], q === "elle" ? "p-elle" : ""))}
+                </div>)}
               </div>
-
-              <div className="champ seul-tache"><span className="lab">Répéter</span>
-                <div className="puces">
-                  {puce(b.repete === "", () => majMain({ repete: "" }), "Non")}
-                  {(Object.keys(REPETES) as Array<Exclude<Repete, "">>).map((v) => puce(b.repete === v, () => majMain({ repete: v }), REPETES[v][0].toUpperCase() + REPETES[v].slice(1)))}
-                </div></div>
-
-              <div className="champ seul-tache"><span className="lab">Étapes</span>
+              <div className="fiche-groupe">
+                {!b.evt && ligneFiche("niveau", <Flag {...ICONE} />, "Importance", b.niveau === null ? NIVEAUX[propose] : NIVEAUX[b.niveau], b.niveau !== null, <div className="puces">
+                  {puce(b.niveau === null, () => choisir({ niveau: null }), `Proposée : ${NIVEAUX[propose].toLowerCase()}`)}
+                  {([2, 1, 0] as Niveau[]).map((n) => puce(b.niveau === n, () => choisir({ niveau: n }), NIVEAUX[n], n === 2 ? "p-imp" : ""))}
+                </div>)}
+                {!b.evt && ligneFiche("etapes", <ListChecks {...ICONE} />, "Étapes", nbEtapes ? String(nbEtapes) : "Aucune", !!nbEtapes, <>
                 {(b.etapes || []).length > 0 && (
                   <ul className="etapes">
                     {(b.etapes || []).map((e) => (
@@ -203,9 +189,8 @@ export function FeuilleTache({ ouverte, tache, pre, noms, proprio, onFermer }: P
                     const texte = nouvelleEtape.trim();
                     if (texte) { maj({ etapes: [...(b.etapes || []), { id: nouvelId(), texte, fait: false }] }); setNouvelleEtape(""); }
                   }} />
-              </div>
-
-              <div className="champ"><span className="lab">Photos</span>
+                </>)}
+                {ligneFiche("photos", <Camera {...ICONE} />, "Photos", nbPhotos ? String(nbPhotos) : "Aucune", !!nbPhotos,
                 <div className="photos">
                   {urls.anciennes.filter((p) => !photosRetirees.includes(p.id)).map((p) => (
                     <span key={p.id} className="photo"><a href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="Photo de la tâche" /></a>
@@ -223,10 +208,12 @@ export function FeuilleTache({ ouverte, tache, pre, noms, proprio, onFermer }: P
                       setPhotosAjoutees((l) => [...l, ...reduites]);
                     }} /></label>
                 </div>
+                )}
+                {ligneFiche("genre", <CircleCheck {...ICONE} />, "Type", b.evt ? "Événement" : "Tâche", !!b.evt, <div className="puces">
+                  {puce(!b.evt, () => { maj({ evt: false }); setLigne(""); }, "Tâche")}
+                  {puce(!!b.evt, () => { maj({ evt: true, repete: "", soir: false }); setLigne(""); }, "Événement")}
+                </div>)}
               </div>
-
-              <div className="champ"><label htmlFor="f-note">Note</label>
-                <textarea className="saisie" id="f-note" maxLength={1000} placeholder="Un détail, un numéro, une adresse…" value={b.note} onChange={(e) => maj({ note: e.target.value })} /></div>
 
               <div className="actions">
                 {tache && <button type="button" className={`bouton danger${sur ? " sur" : ""}`} onClick={() => {

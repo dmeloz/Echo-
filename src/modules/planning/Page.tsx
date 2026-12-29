@@ -1,3 +1,4 @@
+import { estEvenement } from "../../lib/genre";
 import { Pastilles } from "../../components/Pastille";
 import { Sparkles } from "pulsoicon-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -81,7 +82,7 @@ export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: Conte
   const [ajuste, setAjuste] = useState<{ jour?: [string, string]; heure?: [string, string] }>({});
   const lu = phrase.trim() ? comprendre(phrase, noms, now, proprio) : null;
   const apercu: Apercu | null = lu && {
-    titre: lu.titre, qui: lu.qui, evt: !!lu.heure,
+    titre: lu.titre, qui: lu.qui, evt: !lu.repete && estEvenement(lu.titre, lu.heure, lu.jour === today),
     jour: ajuste.jour?.[0] === lu.jour ? ajuste.jour[1] : lu.jour,
     heure: ajuste.heure?.[0] === lu.heure ? ajuste.heure[1] : lu.heure,
   };
@@ -95,7 +96,7 @@ export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: Conte
   const [envoi, setEnvoi] = useState(false);
   const enregistrerPhrase = async () => {
     if (!lu || !apercu?.titre || envoi) return;
-    // Une phrase avec une heure devient un rendez-vous ; sans heure, une tâche du jour.
+    // Tâche ou rendez-vous : lib/genre.ts (une heure sans geste à faire, ou un mot de rendez-vous).
     setEnvoi(true);
     try {
       await ajouter({ ...sansLus(lu), ...apercu, evt: apercu.evt || undefined, note: "" });

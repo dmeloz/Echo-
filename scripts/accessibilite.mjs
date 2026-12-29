@@ -73,6 +73,18 @@ try {
   await page.waitForTimeout(1000);
   await fermerInvites();
   await lire("aujourdhui");
+  // La ligne d'ajout ouverte (son cadre et un choix déplié), puis la fiche complète derrière le « i ».
+  await page.locator("#ajout-rapide").click();
+  await page.locator("#ajout-rapide").fill("Dentiste jeudi 14 h");
+  await page.locator(".ar-outil").first().click();
+  await page.waitForTimeout(500);
+  await lire("ajout-en-une-ligne", ".ajout-rapide");
+  await page.locator(".ar-details").click();
+  await page.waitForTimeout(900);
+  await page.locator(".fiche-ligne").first().click();
+  await lire("fiche-tache", ".feuille");
+  await page.locator(".feuille").getByRole("button", { name: "Annuler" }).click();
+  await page.waitForTimeout(700);
 
   // Le résumé du matin (le petit soleil en haut de l'accueil) : une feuille à part, lue elle aussi.
   const soleil = page.locator(".matin-bouton");

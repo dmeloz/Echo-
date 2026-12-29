@@ -139,8 +139,11 @@ try {
     }
     await voir("aujourdhui");
 
-    // Le + de la barre ouvre la feuille d'une tâche, qui reste hors de la colonne.
+    // Le + de la barre ouvre la ligne à taper d'Aujourd'hui ; le « i » ouvre la fiche d'une tâche, qui reste hors de la colonne.
     await page.locator(".fente .pilule-entete").click();
+    await page.waitForTimeout(300);
+    if (!(await page.evaluate(() => document.activeElement?.id === "ajout-rapide"))) dire("le + de la barre n'ouvre pas la ligne à taper");
+    await page.locator(".ar-details").click();
     await page.waitForTimeout(900);
     const feuille = await page.evaluate(() => { const r = document.querySelector(".feuille")?.getBoundingClientRect(); return r ? [r.left, r.right, r.top, r.bottom].map(Math.round) : null; });
     if (!feuille) dire("le + de la barre n'ouvre pas la feuille d'une tâche");

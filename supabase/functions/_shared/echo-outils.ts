@@ -118,7 +118,7 @@ export const OUTILS_ECHO: OutilEcho[] = [
   {
     name: "voir_maison",
     genre: "lire",
-    description: "Les corvées de la maison : leur nom, leur rythme, si elles sont à faire aujourd'hui, pour qui, la dernière fois, et l'équilibre entre les deux personnes sur 4 semaines.",
+    description: "Les corvées de la maison : leur nom, leur rythme, si elles sont à faire aujourd'hui, pour qui, et la dernière fois.",
     input_schema: { type: "object", additionalProperties: false, required: [], properties: {} },
   },
   {
@@ -151,7 +151,7 @@ export const OUTILS_ECHO: OutilEcho[] = [
   {
     name: "repartir_semaine",
     genre: "gros",
-    description: "Répartit les corvées libres des 7 prochains jours entre les deux personnes, d'après leurs horaires de travail et ce que chacun a fait ces 4 semaines (« répartis les corvées de la semaine »). L'app calcule la proposition ; changements sert seulement si la personne demande qu'une corvée aille à quelqu'un. La personne voit qui prend quoi et valide. Ensuite, les corvées redeviennent libres.",
+    description: "Répartit les corvées libres des 7 prochains jours entre les deux personnes, d'après leurs horaires de travail de la semaine (« répartis les corvées de la semaine »). L'app calcule la proposition ; changements sert seulement si la personne demande qu'une corvée aille à quelqu'un. La personne voit qui prend quoi et valide. Ensuite, les corvées redeviennent libres.",
     input_schema: {
       type: "object", additionalProperties: false, required: ["changements"],
       properties: {
@@ -300,7 +300,7 @@ Comment travailler :
 - Quand un mot se lit de deux façons qui mènent à deux actions différentes (« jeudi prochain » dit un lundi : ce jeudi-ci ou celui de la semaine d'après ? « le 3 » : ce mois-ci ou le prochain ?), demande en une phrase courte (« Ce jeudi-ci ou le suivant ? ») au lieu de choisir. Si toutes les lectures mènent à la même action, ne demande rien. On te répond en tapant ou à la voix.
 - Les lignes « [Note de l'app : …] » viennent de l'app : la date et l'heure du moment (la plus récente compte), et ce qui a été fait (oui) ou pas (non) après tes propositions. Tiens-en compte.
 - N'invente rien : pas d'id, pas de date, pas de tâche qui n'est pas demandée. S'il manque une chose indispensable, pose UNE question courte au lieu de deviner. Si tout est clair, ne pose pas de question.
-- Les corvées de la maison (ménage, lessive, poubelles : ce qui revient) ne sont pas des tâches. « J'ai passé l'aspirateur » : corvee_faite si tu as cet outil (regarde les noms avec voir_maison). « Répartis les corvées de la semaine » : repartir_semaine si tu as cet outil, puis dis en une phrase qui prend le plus, d'après ce que l'action montre (les heures de travail de chacun). « Qu'est-ce que j'ai à faire à la maison ? », « qui en a fait le plus ? » : voir_maison. Une chose cassée ou à réparer (« le robinet goutte ») : noter_reparation si tu as cet outil, pas une tâche. Un papier du foyer (facture à payer, impôts, assurance, contrat, passeport qui expire) : ranger_papier si tu as cet outil ; « qu'est-ce qu'on doit payer ? », « quand expire… ? » : voir_papiers. Tu ne paies rien toi-même et tu ne dis jamais qu'une facture est payée sans qu'on te l'ait dit.
+- Les corvées de la maison (ménage, lessive, poubelles : ce qui revient) ne sont pas des tâches. « J'ai passé l'aspirateur » : corvee_faite si tu as cet outil (regarde les noms avec voir_maison). « Répartis les corvées de la semaine » : repartir_semaine si tu as cet outil, puis dis en une phrase qui prend le plus, d'après ce que l'action montre (les heures de travail de chacun). « Qu'est-ce que j'ai à faire à la maison ? » : voir_maison. Une chose cassée ou à réparer (« le robinet goutte ») : noter_reparation si tu as cet outil, pas une tâche. Un papier du foyer (facture à payer, impôts, assurance, contrat, passeport qui expire) : ranger_papier si tu as cet outil ; « qu'est-ce qu'on doit payer ? », « quand expire… ? » : voir_papiers. Tu ne paies rien toi-même et tu ne dis jamais qu'une facture est payée sans qu'on te l'ait dit.
 - Le budget du foyer : « combien il me reste ? », « on a dépensé combien en courses ? » : voir_budget si tu as cet outil ; « fais le point du mois » : point_du_mois, puis dis l'essentiel en quelques lignes, avec les chiffres, sans tout réciter. Une dépense déjà faite (« j'ai payé 45 fr. à la Migros ») : ajouter_depense si tu as cet outil ; une facture reçue qu'il faudra payer : ranger_papier ; une chose à acheter : les courses. Tu ne changes jamais un salaire, une charge ou un virement, et tu ne coches jamais une facture comme payée : dis où le faire dans Budget. Ne donne pas un chiffre du budget de mémoire : relis-le.
 - Une tâche n'est jamais effacée sans que la personne l'ait demandé clairement.
 - Ce que tu ne peux pas faire avec tes outils : appelle signaler_manque, puis dis-le en une phrase.

@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarDays, Moon, Plus, Sun } from "pulsoicon-react";
+import { Moon } from "pulsoicon-react";
 import { useCallback, useEffect, useState } from "react";
 import { CartePremier } from "../components/CartePremier";
 import { LigneTache } from "../components/LigneTache";
@@ -6,7 +6,7 @@ import { auJour, heureFr, minutes } from "../lib/dates";
 import { DUREE_RESPIRE, vibrer } from "../lib/gestes";
 import { niveau } from "../lib/importance";
 import { autre, type Noms, type Personne, type Tache } from "../lib/types";
-import { changerNiveau, cocher, direMerci, effacerExemples, prendre, ranger, rendre, vuRendue } from "../data/actions";
+import { changerNiveau, cocher, effacerExemples, prendre, ranger, rendre, vuRendue, type Brouillon } from "../data/actions";
 import { SemaineAVenir } from "../components/SemaineAVenir";
 import { REGLAGE_SEMAINE_VUE } from "../lib/momentsLibres";
 import { enAttente, phraseProposition, propositionsPour, renduesA } from "../lib/proposer";
@@ -24,15 +24,18 @@ import type { Module } from "../modules/contrat";
 import { tachesDuJour } from "../lib/journee";
 import { changementHoraire } from "../lib/changementHoraire";
 import { sansDoublons } from "../lib/doublons";
-import { JourLibre } from "../components/JourLibre";
+import { Banderole } from "../components/Banderole";
+import { Pile } from "../components/Pile";
+import { Prochain } from "../components/Prochain";
 import { PointDuSoir } from "../components/PointDuSoir";
 import { RAPPELS_DEFAUT, heureSoir, type Rappels } from "../data/rappels";
 import { finirOuverture, lireOuverture } from "../lib/ouverture";
 import { OUVRIR_DEPENSE } from "../modules/budget/donnees";
-import { aVenir } from "../lib/aVenir";
+import { prochainAVenir } from "../lib/aVenir";
+import { AjoutRapide } from "../components/AjoutRapide";
 import { enHaut } from "../lib/defilement";
 
-interface Props { taches: Tache[]; noms: Noms; proprio: Personne; now: Date; modules: Module[]; onOuvrir: (t: Tache) => void; onAller: (id: string) => void; onCreer: () => void; pasRelie?: boolean; onRelier?: () => void }
+interface Props { taches: Tache[]; noms: Noms; proprio: Personne; now: Date; modules: Module[]; onOuvrir: (t: Tache) => void; onAller: (id: string) => void; onCreer: (pre: Brouillon, photos: Blob[]) => void; pasRelie?: boolean; onRelier?: () => void }
 
 const VISIBLES = 3; // « Ensuite » : trois lignes au plus, le reste se déplie.
 
@@ -58,18 +61,15 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
   // Le panier « Ce soir » (V2, AU3) : rempli dans la journée, il attend le soir à part ; le point du soir le reprend.
   const panier = ouvertes.filter((t) => t.soir && !t.heure && t.jour === today);
   const liste = ouvertes.filter((t) => !panier.includes(t)).sort(tri);
-  // Journée libre : la carte du milieu montre déjà le prochain et « prendre de l'avance » ; les listes plus bas ne les répètent pas.
-  const av = !ouvertes.length ? aVenir(taches, now, proprio) : null;
-  // Rien à faire mais un rendez-vous plus tard aujourd'hui : la journée n'est pas « libre », elle est calme.
-  const rdvDuJour = av?.prochain?.jour === today ? av.prochain : null;
-  const dejaMontres = new Set([av?.prochain?.id, ...(av?.avance ?? []).map((t) => t.id)]);
+  // Rien à faire aujourd'hui : une seule ligne « Prochain » ; les listes plus bas ne la répètent pas.
+  const prochain = !ouvertes.length ? prochainAVenir(taches, now) : undefined;
+  const dejaMontres = new Set([prochain?.id]);
   const pourDemainTout = taches.filter((t) => !t.fait && t.jour === demain).sort(tri);
   const pourDemain = pourDemainTout.filter((t) => !dejaMontres.has(t.id));
   // Cette semaine : après demain, jusqu'à dans six jours (tâches et rendez-vous), dans l'ordre des jours.
   const finSemaine = plusJours(today, 6);
   const cetteSemaine = taches.filter((t) => !t.fait && t.jour > demain && t.jour <= finSemaine && !dejaMontres.has(t.id))
     .sort((a, b) => a.jour.localeCompare(b.jour) || (a.heure ? minutes(a.heure) : 9999) - (b.heure ? minutes(b.heure) : 9999) || a.cree - b.cree);
-  const nomJour = (j: string) => new Date(j + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long" });
   const total = ouvertes.length + faites.length;
   const pct = total ? Math.round((faites.length / total) * 100) : 0;
   const [toutVoir, setToutVoir] = useState(false);
@@ -163,29 +163,10 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
     const apresDerniere = () => { const sans = liste.filter((x) => x.id !== t.id); const d = montres.filter((x) => x.id !== t.id).at(-1); return d ? sans[sans.indexOf(d) + 1]?.id ?? null : null; };
     ranger(liste, t.id, avantId === "haut" ? premiere.id : avantId ?? apresDerniere(), now);
   };
-  const ligne = (t: Tache) => <LigneTache key={t.id} t={t} n={niveau(t, now)} noms={noms} proprio={proprio} onCocher={cocher} onOuvrir={onOuvrir} onNiveau={changerNiveau} aPhoto={avecPhoto.has(t.id)} onRanger={t.fait ? undefined : poserLigne} />;
+  const ligne = (t: Tache) => <LigneTache key={t.id} t={t} n={niveau(t, now)} noms={noms} onCocher={cocher} onOuvrir={onOuvrir} onNiveau={changerNiveau} aPhoto={avecPhoto.has(t.id)} onRanger={t.fait ? undefined : poserLigne} />;
   // Une ligne du panier du soir : elle se coche et s'ouvre, mais ne se range pas parmi celles de la journée.
-  const ligneSoir = (t: Tache) => <LigneTache key={t.id} t={t} n={niveau(t, now)} noms={noms} proprio={proprio} onCocher={cocher} onOuvrir={onOuvrir} onNiveau={changerNiveau} aPhoto={avecPhoto.has(t.id)} />;
+  const ligneSoir = (t: Tache) => <LigneTache key={t.id} t={t} n={niveau(t, now)} noms={noms} onCocher={cocher} onOuvrir={onOuvrir} onNiveau={changerNiveau} aPhoto={avecPhoto.has(t.id)} />;
   const listeSoir = panier.length > 0 && <ul className="taches">{panier.map(ligneSoir)}</ul>;
-  // Ce que l'autre a coché aujourd'hui, dit en une phrase ; rien encore aujourd'hui : ce qu'il a fait hier (V2, VD5).
-  const hier = plusJours(today, -1);
-  const parLautreAuj = faites.filter((t) => t.faitPar === lautre);
-  const parLautre = (parLautreAuj.length ? parLautreAuj : taches.filter((t) => t.fait && t.faitLe === hier && t.faitPar === lautre && !t.ex))
-    .sort((a, b) => (b.fait ?? 0) - (a.fait ?? 0));
-  const deHier = !parLautreAuj.length && parLautre.length > 0;
-  const sansMerci = parLautre.filter((t) => !t.merci);
-  // Le merci de l'autre pour ce que j'ai fait cette semaine : dit sur l'accueil le jour où on le voit, puis plus jamais.
-  const mercisVus = useReglage<Record<string, string>>("mercisVus", {});
-  const mercis = taches.filter((t) => t.fait && t.faitPar === proprio && t.merci === lautre && (t.faitLe ?? "") >= plusJours(today, -7)
-    && (!mercisVus[t.id] || mercisVus[t.id] === today)).sort((a, b) => (b.fait ?? 0) - (a.fait ?? 0));
-  const idsMercis = mercis.map((t) => t.id).join(",");
-  useEffect(() => {
-    if (!idsMercis) return;
-    const garde = Object.fromEntries(Object.entries(mercisVus).filter(([, j]) => typeof j === "string" && j >= plusJours(today, -30)));
-    let neuf = false;
-    for (const id of idsMercis.split(",")) if (!garde[id]) { garde[id] = today; neuf = true; }
-    if (neuf) poserReglage("mercisVus", garde);
-  }, [idsMercis, mercisVus, today]);
   // La semaine à venir (V2, VD4) : le dimanche, une ligne propose d'y jeter un œil ; « Passer » la range jusqu'au dimanche suivant.
   const [semaineOuverte, setSemaineOuverte] = useState(false);
   const avecSemaine = useReglage("semaineDimanche", true), semaineVue = useReglage<string>(REGLAGE_SEMAINE_VUE, "");
@@ -215,14 +196,6 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
           <button type="button" className="bouton-texte" onClick={onRelier}>Relier</button>{" "}
           <button type="button" className="bouton-texte discret" onClick={() => poserReglage("relierPlusTard", now.getTime())}>Plus tard</button>
         </p>
-      )}
-      {parLautre.length > 0 && (
-        <p className="autre-fait" key={`${parLautre[0].id}-${parLautre.length}`}>{deHier ? "Hier, " : ""}{noms[lautre]} a fait « {parLautre[0].titre} »{parLautre.length > 1 ? ` et ${parLautre.length - 1} autre${parLautre.length > 2 ? "s" : ""} chose${parLautre.length > 2 ? "s" : ""}` : ""}.{" "}
-          {sansMerci.length > 0 ? <button type="button" className="bouton-texte" onClick={() => void direMerci(sansMerci, noms[lautre])}>Merci</button> : <small className="merci-dit">Merci dit.</small>}
-        </p>
-      )}
-      {mercis.length > 0 && (
-        <p className="autre-fait merci-recu" key={`merci-${mercis[0].id}`}>{noms[lautre]} te dit merci pour « {mercis[0].titre} »{mercis.length > 1 ? ` et ${mercis.length - 1} autre${mercis.length > 2 ? "s" : ""} chose${mercis.length > 2 ? "s" : ""}` : ""}.</p>
       )}
       {proposeSemaine && (
         <p className="autre-fait a-voir">La semaine à venir, en cinq minutes à deux ?{" "}
@@ -273,19 +246,12 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
         <section className="g vide fini" aria-live="polite">
           <svg className="sceau" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" pathLength={1} /><path d="M15 24.5l6 6 12-13" pathLength={1} /></svg>
           <h2>Tout est fait</h2>
-          <p>{pourDemain.length ? "La journée est libre. Demain est juste en dessous." : av?.prochain || av?.avance.length ? "La journée est libre." : "La journée est libre. Rien ne presse pour demain non plus."}</p>
-          <JourLibre taches={taches} now={now} proprio={proprio} onOuvrir={onOuvrir} />
+          <p>{pourDemain.length ? "La journée est libre. Demain est juste en dessous." : "La journée est libre."}</p>
         </section>
-      ) : (
-        <section className="g vide">
-          <span className="vide-icone" aria-hidden="true"><Sun size={26} strokeWidth={1.5} /></span>
-          <h2>{rdvDuJour ? "Journée calme" : "Journée libre"}</h2>
-          <p>{rdvDuJour ? "Rien à faire, juste un rendez-vous. Ajoute une chose, ou dis-la à Echo avec l'étoile en bas." : "Rien n'est prévu aujourd'hui. Ajoute une chose, ou dis-la à Echo avec l'étoile en bas."}</p>
-          <JourLibre taches={taches} now={now} proprio={proprio} onOuvrir={onOuvrir} />
-        </section>
-      )}
-      {/* Ajouter sans passer par Echo : un bouton visible, sous la carte du moment. */}
-      <button type="button" className="lt-ajout" onClick={onCreer}><Plus size={18} strokeWidth={2.4} />Ajouter une tâche</button>
+      ) : null}
+      {prochain && <Prochain t={prochain} now={now} onOuvrir={onOuvrir} />}
+      {/* Ajouter sans passer par Echo : une ligne à taper, sous la carte du moment (comme Rappels sur l'iPhone). */}
+      <AjoutRapide noms={noms} proprio={proprio} now={now} onDetails={onCreer} />
 
       </div>
       <div className="volet v-d deux">
@@ -326,39 +292,15 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
       )}
       {/* Le point du soir vient sous la journée : les blocs du haut gardent leur place à toute heure (V2, AU1). */}
       {pointSoir && <PointDuSoir today={today} faites={faitesMiennes} reste={resteSoir} avecBudget={avecBudget} onDepense={noterDepense} onFermer={() => setSoirDemande(false)}>{listeSoir}</PointDuSoir>}
-      {/* Le foyer en direct : une carte vivante par module (glisser pour passer de l'une à l'autre). Les cartes gardent leur place ;
-          la bande s'ouvre une fois sur la carte urgente (CarteVivante).
-          Un module sans carte garde sa ligne calme de la journée. */}
+      {/* Le foyer en direct : une carte vivante par module, dans une pile (components/Pile). Un module sans carte garde sa ligne calme de la journée. */}
       {modules.some((m) => m.Carte && m.etat === "construit") && (
-        <section className="foyer-direct" aria-label="Le foyer en direct">
+        <Pile now={now}>
           {modules.filter((m) => m.Carte && m.etat === "construit").map((m) => { const C = m.Carte!; return <C key={m.id} noms={noms} proprio={proprio} now={now} aller={onAller} ouvrir={onOuvrir} />; })}
-        </section>
+        </Pile>
       )}
       {modules.filter((m) => m.Journee && !m.Carte && m.etat === "construit").map((m) => { const J = m.Journee!; return <J key={m.id} noms={noms} proprio={proprio} now={now} aller={onAller} ouvrir={onOuvrir} />; })}
 
-      {pourDemain.length > 0 && (
-        <section className="g demain" aria-labelledby="lab-demain">
-          <div className="taches-tete"><span className="lab" id="lab-demain"><CalendarClock size={15} strokeWidth={1.5} animated={false} /> Demain</span><span className="compte">{pourDemain.length}</span></div>
-          <ul className="demain-liste">
-            {pourDemain.slice(0, 3).map((t) => (
-              <li key={t.id}><button onClick={() => onOuvrir(t)}><span>{t.titre}</span>{t.heure && <small>{heureFr(t.heure)}</small>}</button></li>
-            ))}
-          </ul>
-          {pourDemain.length > 3 && <p className="demain-plus">et {pourDemain.length - 3} autre{pourDemain.length - 3 > 1 ? "s" : ""}</p>}
-        </section>
-      )}
-
-      {cetteSemaine.length > 0 && (
-        <section className="g demain" aria-labelledby="lab-semaine">
-          <div className="taches-tete"><span className="lab" id="lab-semaine"><CalendarDays size={15} strokeWidth={1.5} animated={false} /> Cette semaine</span><span className="compte">{cetteSemaine.length}</span></div>
-          <ul className="demain-liste">
-            {cetteSemaine.slice(0, 3).map((t) => (
-              <li key={t.id}><button onClick={() => onOuvrir(t)}><span>{t.titre}</span><small>{nomJour(t.jour)}{t.heure ? `, ${heureFr(t.heure)}` : ""}</small></button></li>
-            ))}
-          </ul>
-          {cetteSemaine.length > 3 && <p className="demain-plus">et {cetteSemaine.length - 3} autre{cetteSemaine.length - 3 > 1 ? "s" : ""}</p>}
-        </section>
-      )}
+      {pourDemain.length + cetteSemaine.length > 0 && <Banderole demain={pourDemain} semaine={cetteSemaine} onOuvrir={onOuvrir} />}
       </div>
     </>
   );

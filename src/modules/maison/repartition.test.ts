@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import { auJour } from "../../lib/dates";
 import type { Horaire } from "../../lib/horaires";
-import { nettoyerCorvee, pour, pourMoi, type Corvee, type Fait } from "./donnees";
+import { nettoyerCorvee, pour, pourMoi, type Corvee } from "./donnees";
 import { minutesDeChacun, repartir } from "./repartition";
 
 const now = new Date("2026-11-30T09:00:00"); // un lundi
@@ -12,26 +12,28 @@ const travaille = (qui: "moi" | "elle", jours: number[], code: Horaire["code"] =
 
 describe("Maison : répartir la semaine", () => {
   it("compte combien de fois une corvée revient dans les 7 jours", () => {
-    const p = repartir([c({ nom: "Vaisselle", tous: 1, taille: 1 }), c({ nom: "Sols", tous: 7, taille: 3 })], [], [], now);
+    const p = repartir([c({ nom: "Vaisselle", tous: 1, taille: 1 }), c({ nom: "Sols", tous: 7, taille: 3 })], [], now);
     expect(Object.fromEntries(p.parts.map((x) => [x.corvee.nom, x.fois]))).toEqual({ Vaisselle: 7, Sols: 1 });
     expect(p.jusqu).toBe(jour(6));
   });
   it("donne plus à celui qui travaille moins cette semaine", () => {
     const corvees = ["A", "B", "C", "D", "E", "F"].map((nom) => c({ nom, taille: 3 }));
-    const p = repartir(corvees, [...travaille("moi", [0, 1, 2, 3, 4, 5]), ...travaille("elle", [0])], [], now);
+    const p = repartir(corvees, [...travaille("moi", [0, 1, 2, 3, 4, 5]), ...travaille("elle", [0])], now);
     const m = minutesDeChacun(p.parts);
     expect(m.elle).toBeGreaterThan(m.moi);
     expect(p.travail.moi).toBeGreaterThan(p.travail.elle);
   });
-  it("sans horaires, partage à peu près moitié-moitié, et tient compte de ce qui a déjà été fait", () => {
+  it("sans horaires, partage à peu près moitié-moitié", () => {
     const corvees = ["A", "B", "C", "D"].map((nom) => c({ nom, taille: 2 }));
-    expect(minutesDeChacun(repartir(corvees, [], [], now).parts)).toEqual({ moi: 30, elle: 30 });
-    const faits: Fait[] = [{ id: "f", corvee: "x", nom: "x", par: "moi", quand: now.getTime() - 86_400_000, min: 240 }];
-    const m = minutesDeChacun(repartir(corvees, [], faits, now).parts);
-    expect(m.elle).toBeGreaterThan(m.moi);
+    expect(minutesDeChacun(repartir(corvees, [], now).parts)).toEqual({ moi: 30, elle: 30 });
+  });
+  it("à égalité, la corvée de trop change de personne d'une semaine à l'autre", () => {
+    const qui = (n: number) => repartir([c({ nom: "Sols" })], [], new Date(now.getTime() + n * 7 * 86_400_000)).parts[0].qui;
+    expect(qui(0)).not.toBe(qui(1));
+    expect(qui(2)).toBe(qui(0));
   });
   it("laisse à sa personne une corvée donnée pour de bon, et ignore l'entretien et ce qui tombe plus tard", () => {
-    const p = repartir([c({ nom: "Litière", qui: "elle" }), c({ nom: "Filtre", entretien: true }), c({ nom: "Cave", tous: 180, fait: now.getTime() })], [], [], now);
+    const p = repartir([c({ nom: "Litière", qui: "elle" }), c({ nom: "Filtre", entretien: true }), c({ nom: "Cave", tous: 180, fait: now.getTime() })], [], now);
     expect(p.parts.map((x) => [x.corvee.nom, x.qui, x.fixe])).toEqual([["Litière", "elle", true]]);
   });
 });
@@ -55,11 +57,11 @@ describe("Maison : une corvée prise pour la semaine", () => {
 describe("Maison : répartir, cas de bord", () => {
   it("des horaires pour un seul des deux ne donnent pas tout à l'autre", () => {
     const corvees = ["A", "B", "C", "D"].map((nom) => c({ nom, taille: 2 }));
-    expect(minutesDeChacun(repartir(corvees, travaille("elle", [0, 1, 2, 3, 4]), [], now).parts)).toEqual({ moi: 30, elle: 30 });
+    expect(minutesDeChacun(repartir(corvees, travaille("elle", [0, 1, 2, 3, 4]), now).parts)).toEqual({ moi: 30, elle: 30 });
   });
   it("garde ce qui a déjà été réparti cette semaine", () => {
     const corvees = [c({ nom: "A", taille: 3, pris: "elle", prisJusqu: jour(6) }), c({ nom: "B", taille: 3 })];
-    const p = repartir(corvees, [], [], now);
+    const p = repartir(corvees, [], now);
     expect(Object.fromEntries(p.parts.map((x) => [x.corvee.nom, x.qui]))).toEqual({ A: "elle", B: "moi" });
   });
 });

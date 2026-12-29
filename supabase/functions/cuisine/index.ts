@@ -3,6 +3,7 @@
 // Modèle : Claude Haiku 5.5. La clé reste ici (secret ANTHROPIC_API_KEY), jamais dans l'app.
 // Qui peut l'appeler : un membre connecté d'un foyer, ou le code secret du foyer (voir ../_shared/garde.ts). Appels comptés.
 import Anthropic from "npm:@anthropic-ai/sdk@1.12.0";
+import { lireBorne } from "../_shared/document.ts";
 import { garder } from "../_shared/garde.ts";
 import { arret, journalCout } from "../_shared/reponse.ts";
 import { adressePrivee, lienPermis, recetteDeLaPage, texteDeLaPage } from "./page.ts";
@@ -127,13 +128,18 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors(origine) });
   if (req.method !== "POST") return repondre({ erreur: "methode" }, 405, origine);
 
+  // La demande (parfois avec la photo d'une recette) est reçue en entier avant toute autre réponse, même un refus (voir lireBorne).
+  let recu: string | null;
+  try { recu = await lireBorne(req, MAX_PHOTO + 100_000); } catch { return repondre({ erreur: "requete" }, 400, origine); }
+  if (recu === null) return repondre({ erreur: "requete" }, 413, origine);
+
   const g = await garder(req, "cuisine", { parPersonne: 20, tous: 60 });
   if (!g.ok) return repondre({ erreur: g.erreur }, g.statut, origine);
   if (!Deno.env.get("ANTHROPIC_API_KEY")) return repondre({ erreur: "cle" }, 503, origine);
 
   // deno-lint-ignore no-explicit-any
   let d: any;
-  try { d = await req.json(); } catch { return repondre({ erreur: "requete" }, 400, origine); }
+  try { d = JSON.parse(recu); } catch { return repondre({ erreur: "requete" }, 400, origine); }
   if (d?.mode === "batch") return await batch(d, origine);
   if (d?.mode === "recette") return await recette(d, origine);
   // deno-lint-ignore no-explicit-any

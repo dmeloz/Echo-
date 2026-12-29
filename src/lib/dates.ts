@@ -43,3 +43,15 @@ export function depuis(t: number, now: Date): string {
   if (jour(d) === jour(new Date(now.getTime() - 86400_000))) return `hier à ${heure}`;
   return `le ${d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} à ${heure}`;
 }
+// Les jours proposés d'un toucher, les mêmes que dans Rappels sur l'iPhone. Un samedi, « Ce week-end » est le lendemain (un dimanche, le samedi suivant) ;
+// « Semaine prochaine » est toujours le lundi. Un jour déjà proposé plus haut ne revient pas.
+export function joursProposes(now = new Date()): Array<{ nom: string; jour: string }> {
+  const j = now.getDay();
+  const l = [
+    { nom: "Aujourd'hui", jour: auJour(0, now) },
+    { nom: "Demain", jour: auJour(1, now) },
+    { nom: "Ce week-end", jour: auJour(j === 6 ? 1 : 6 - j, now) },
+    { nom: "Semaine prochaine", jour: auJour((8 - j) % 7 || 7, now) },
+  ];
+  return l.filter((x, i) => l.findIndex((y) => y.jour === x.jour) === i);
+}
