@@ -98,8 +98,10 @@ describe("le batch du dimanche", () => {
     toast.mockClear();
     await finirBatch(semaine[0], aRanger, [{ id: "p", usage: "fini" }], 4000);
     expect(await db.cuisine_stock.get("p")).toBeUndefined();
+    expect((await db.cuisine_courses.toArray()).map((a) => a.nom)).toEqual(["Pâtes"]); // il était « toujours à la maison »
     await annuler();
     expect(await db.cuisine_stock.get("p")).toMatchObject({ nom: "Pâtes" });
+    expect(await db.cuisine_courses.count()).toBe(0);
   });
 
   it("une boîte sort du stock toute seule le surlendemain de son repas", async () => {

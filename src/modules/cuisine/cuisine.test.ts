@@ -10,7 +10,7 @@ vi.stubGlobal("localStorage", { getItem: (k: string) => stock.get(k) ?? null, se
 import { db } from "../../data/db";
 import { lireFile } from "../../sync/file";
 import { appliquer } from "../../sync/moteur";
-import { ajouterArticles, cocherArticle, noterReste, rangerArticle, rangerFaits, remettreHabituels, retirerArticle } from "./actions";
+import { ajouterArticles, cocherArticle, noterReste, mangerProduit, rangerArticle, rangerFaits, remettreHabituels, retirerArticle } from "./actions";
 import { cuisine } from "./index";
 import { preparerDemande, refuserProposition, validerSemaine, versTravail } from "./semaineEcho";
 import { aAcheter, additionner, besoins, dejaAuStock, manquants, nettoyerRepas, phraseStock } from "./donnees";
@@ -347,6 +347,22 @@ describe("un produit fini", () => {
     await noterReste("c", "fini");
     expect(await db.cuisine_stock.get("c")).toBeUndefined();
     expect((await db.cuisine_courses.toArray()).map((a) => a.nom)).toEqual(["Café"]);
+  });
+  it("« Mangé » enlève une unité, puis le produit, sans rien mettre aux courses ; Annuler remet", async () => {
+    await db.cuisine_stock.put({ id: "y", nom: "Yaourts", lieu: "frigo", nb: 2, cree: 1 });
+    await mangerProduit("y");
+    expect((await db.cuisine_stock.get("y"))?.nb).toBe(1);
+    await mangerProduit("y");
+    expect(await db.cuisine_stock.get("y")).toBeUndefined();
+    await (toast.mock.calls.at(-1)![1] as { action: { onClick: () => Promise<void> } }).action.onClick();
+    expect((await db.cuisine_stock.get("y"))?.nb).toBe(1);
+    expect(await db.cuisine_courses.count()).toBe(0);
+  });
+  it("un produit presque fini, racheté : cocher aux courses propose de le remettre plein", async () => {
+    await db.cuisine_stock.put({ id: "r", nom: "Riz", lieu: "placard", reste: "peu", cree: 1 });
+    const [a] = await ajouterArticles([{ nom: "Riz", qte: "" }], true);
+    await cocherArticle(a.id);
+    expect(toast.mock.calls.at(-1)![0]).toBe("Riz : acheté");
   });
   it("un ancien produit resté « à racheter » revient quand on le coche aux courses", async () => {
     await db.cuisine_stock.put({ id: "c", nom: "Café", lieu: "placard", suivi: true, vide: true, cree: 1 });

@@ -67,17 +67,17 @@ export async function ajouterBasiques(noms: string[]) {
   return ajoutes;
 }
 
-// Cocher ou décocher (sans message : on voit la case changer). Un article qui correspond à un produit resté
-// « à racheter » dans le stock (ancien « Toujours à la maison ») : une fois coché, un message propose de l'y remettre d'un geste.
+// Cocher ou décocher (sans message : on voit la case changer). Un article qui correspond à un produit
+// presque fini ou à racheter : une fois coché, un message propose de le remettre au stock d'un geste.
 export async function cocherArticle(id: string) {
-  const vide = await db.transaction("rw", db.cuisine_courses, db.cuisine_stock, db.reglages, async () => {
+  const aRemettre = await db.transaction("rw", db.cuisine_courses, db.cuisine_stock, db.reglages, async () => {
     const a = await db.cuisine_courses.get(id);
     if (!a) return null;
     await db.cuisine_courses.update(id, a.fait ? { fait: null, faitPar: undefined } : { fait: Date.now(), faitPar: await proprio() });
     if (a.fait) return null;
-    return (await db.cuisine_stock.toArray()).find((p) => p.vide && cleDe(p.nom) === cleDe(a.nom)) ?? null;
+    return (await db.cuisine_stock.toArray()).find((p) => !p.repas && (p.vide || p.reste === "peu") && cleDe(p.nom) === cleDe(a.nom)) ?? null;
   });
-  if (vide) toast(`${vide.nom} : acheté`, { action: { label: "+ au stock", onClick: () => noterReste(vide.id, "plein") } });
+  if (aRemettre) toast(`${aRemettre.nom} : acheté`, { action: { label: "+ au stock", onClick: () => noterReste(aRemettre.id, "plein") } });
 }
 
 export const changerArticle = (id: string, x: Partial<Pick<Article, "nom" | "qte">>) => db.cuisine_courses.update(id, x);
@@ -184,6 +184,17 @@ export async function retirerProduit(id: string) {
   toast(`${p.nom} retiré du stock`, { action: { label: "Annuler", onClick: () => db.cuisine_stock.put(p) } });
 }
 
+// « Mangé » (la fenêtre « À manger vite ») : une unité de moins, ou le produit s'en va. Rien ne part aux courses.
+export async function mangerProduit(id: string) {
+  const [p, reste] = await db.transaction("rw", db.cuisine_stock, async () => {
+    const p = await db.cuisine_stock.get(id), reste = (p?.nb ?? 1) - 1;
+    if (p && reste > 0) await db.cuisine_stock.update(id, { nb: reste });
+    else if (p) await db.cuisine_stock.delete(id);
+    return [p, reste] as const;
+  });
+  if (p) toast(reste > 0 ? `${p.nom} : il en reste ${reste}` : `${p.nom} : mangé`, { action: { label: "Annuler", onClick: () => db.cuisine_stock.put(p) } });
+}
+
 // Dire ce qu'il reste d'un produit. « Presque fini » le remet aux courses ; « fini » le sort du stock et le remet aux courses.
 // Annuler remet le produit comme il était et retire l'article que ce geste avait ajouté.
 export async function noterReste(id: string, reste: Reste | "plein" | "fini") {
@@ -241,7 +252,7 @@ export const cocherEtape = (semaine: string, i: number) => db.transaction("rw", 
 // comme on l'a dit : fini = le produit sort du stock (ou une unité de moins), il en reste = un produit plein passe à moitié.
 // L'id d'une boîte dépend de son jour : ranger deux fois (ou sur les deux téléphones) ne crée pas deux boîtes.
 export async function finirBatch(semaine: string, boites: Boite[], usages: Array<{ id: string; usage: Usage }>, now = Date.now()) {
-  const avant: Produit[] = [];
+  const avant: Produit[] = [], aRacheter: string[] = [];
   let remplacees: Produit[] = [], batchAvant: Batch | undefined;
   const ids = boites.map((b) => `boite-${b.jour}`);
   await db.transaction("rw", db.cuisine_stock, db.cuisine_batch, async () => {
@@ -255,15 +266,20 @@ export async function finirBatch(semaine: string, boites: Boite[], usages: Array
       avant.push(p);
       if (usage === "fini") {
         if (p.nb && p.nb > 1) await db.cuisine_stock.update(id, { nb: p.nb - 1 });
-        else await db.cuisine_stock.delete(id);
+        else {
+          await db.cuisine_stock.delete(id);
+          if (p.suivi && !p.vide) aRacheter.push(p.nom); // l'ancien « Toujours à la maison » : il était racheté tout seul
+        }
       }
       else if (!p.nb && !p.reste) await db.cuisine_stock.update(id, { reste: "moitie" });
     }
     const base: Batch = batchAvant ?? { semaine, etapes: [], duree: 0, cree: now };
     await db.cuisine_batch.put({ ...base, fini: now });
   });
+  const ajoutes = aRacheter.length ? await ajouterArticles(aRacheter.map((nom) => ({ nom, qte: "" })), true) : [];
   const n = boites.length;
-  toast(`${n} boîte${n > 1 ? "s" : ""} rangée${n > 1 ? "s" : ""}, stock mis à jour`, { duration: 6000, action: { label: "Annuler", onClick: () => db.transaction("rw", db.cuisine_stock, db.cuisine_batch, async () => {
+  toast(`${n} boîte${n > 1 ? "s" : ""} rangée${n > 1 ? "s" : ""}, stock mis à jour${ajoutes.length ? `, ${ajoutes.map((a) => a.nom).join(", ")} aux courses` : ""}`, { duration: 6000, action: { label: "Annuler", onClick: () => db.transaction("rw", db.cuisine_stock, db.cuisine_batch, db.cuisine_courses, async () => {
+    await db.cuisine_courses.bulkDelete(ajoutes.map((a) => a.id));
     await db.cuisine_stock.bulkDelete(ids);
     await db.cuisine_stock.bulkPut([...remplacees, ...avant]);
     const b = batchAvant;

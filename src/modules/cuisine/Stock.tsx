@@ -8,7 +8,7 @@ import type { ContexteModule } from "../contrat";
 import { useSensFeuille } from "../../lib/largeur";
 import { focusFeuille } from "../../lib/focusFeuille";
 import { vibrer } from "../../lib/gestes";
-import { ajouterProduit, compterProduit, noterReste, retirerProduit } from "./actions";
+import { ajouterProduit, compterProduit, mangerProduit, noterReste, retirerProduit } from "./actions";
 import { LIEUX, RESTES, montant, type LectureTicket, type Lieu, type Produit, type Reste } from "./donnees";
 import { PhotoTicket } from "./Ticket";
 
@@ -29,6 +29,8 @@ export function Stock({ now, lieu, setLieu, onTicket, onScanner }: ContexteModul
   const [ouvert, setOuvert] = useState<string | null>(null);
   const today = auJour(0, now), limite = auJour(3, now);
   const vite = produits.filter((p) => p.avant && p.avant <= limite).sort((a, b) => a.avant!.localeCompare(b.avant!));
+  // La liste vidée ferme la fenêtre pour de bon : « Annuler » ne la rouvre pas.
+  if (voirVite && lus && !vite.length) setVoirVite(false);
   const quand = (p: Produit) => (p.avant! < today ? "dépassé" : libelleJour(p.avant!, now).toLowerCase());
   // Une boîte du batch dit pour quel repas elle est là (ce n'est pas une date limite).
   const pour = (p: Produit) => (p.repas! < today ? "reste d'hier" : p.repas === today ? "pour ce soir" : `pour ${new Date(p.repas + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long" })}`);
@@ -144,7 +146,8 @@ export function Stock({ now, lieu, setLieu, onTicket, onScanner }: ContexteModul
   );
 }
 
-// La petite fenêtre « À manger vite » : la liste, et « Mangé » retire le produit sans rien ajouter aux courses.
+// La petite fenêtre « À manger vite » : la liste, et « Mangé » retire une unité (ou le produit) sans rien ajouter aux courses.
+// Elle se ferme ensuite : le message « Annuler » passe sous une feuille ouverte, et ne se toucherait pas.
 function FeuilleVite({ produits, quand, today, onFermer }: { produits: Produit[]; quand: (p: Produit) => string; today: string; onFermer: () => void }) {
   const sens = useSensFeuille();
   return (
@@ -158,8 +161,8 @@ function FeuilleVite({ produits, quand, today, onFermer }: { produits: Produit[]
             <ul className="manger-vite">
               {produits.map((p) => (
                 <li key={p.id}>
-                  <b>{p.nom}</b><span className={p.avant! <= today ? "retard" : ""}>{quand(p)}</span>
-                  <button type="button" className="puce" aria-label={`${p.nom} : mangé`} onClick={() => { vibrer(12); if (produits.length === 1) onFermer(); retirerProduit(p.id); }}>Mangé</button>
+                  <b>{p.nom}{(p.nb ?? 1) > 1 && <i> ×{p.nb}</i>}</b><span className={p.avant! <= today ? "retard" : ""}>{quand(p)}</span>
+                  <button type="button" className="puce" aria-label={`${p.nom} : mangé`} onClick={() => { vibrer(12); onFermer(); mangerProduit(p.id); }}>Mangé</button>
                 </li>
               ))}
             </ul>

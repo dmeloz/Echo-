@@ -7,7 +7,7 @@ import type { Article, Habitude, Produit, Repas } from "../modules/cuisine/donne
 // Sa base s'appelle « echo-labo » et elle n'a jamais de serveur : rien ne part au foyer.
 // Les graines ne se posent qu'une fois (et de nouveau, à neuf, quand VERSION change) ; « Remettre la maquette à zéro » dans le bandeau les repose.
 
-const VERSION = 2;
+const VERSION = 3;
 
 export async function semer(force = false) {
   const deja = (await db.reglages.get("laboGraines"))?.valeur;
@@ -40,7 +40,7 @@ export async function semer(force = false) {
   const produit = (nom: string, lieu: Produit["lieu"], extra: Partial<Produit> = {}): Produit => ({ id: nouvelId(), nom, lieu, cree: maintenant, ...extra });
   await db.cuisine_stock.bulkPut([
     produit("Lait", "placard", { nb: 6, qte: "1 l" }), produit("Œufs", "frigo", { nb: 4 }),
-    produit("Jambon de dinde", "frigo", { avant: auJour(1) }), produit("Crème", "frigo", { reste: "moitie", avant: auJour(3) }),
+    produit("Jambon de dinde", "frigo", { avant: auJour(1) }), produit("Crème", "frigo", { nb: 2, avant: auJour(3) }),
     produit("Fromage râpé", "frigo", { avant: auJour(6) }), produit("Épinards", "congelateur"), produit("Chili con carne", "congelateur", { repas: auJour(3) }),
     produit("Pâtes", "placard"), produit("Riz", "placard", { reste: "peu" }), produit("Café", "placard"),
     produit("Liquide vaisselle", "maison", { reste: "peu" }),

@@ -246,6 +246,14 @@ describe("un seul nom, et la quantité qu'on a dite", () => {
     await rangerTicket(lu, [ligne("Lait", { qte: "6" })], NOW);
     expect((await db.cuisine_stock.toArray()).map((x) => [x.lieu, x.nb])).toEqual([["frigo", 8]]);
   });
+  it("une date à manger ne se perd pas : le frais et la conserve restent séparés", async () => {
+    await db.cuisine_stock.bulkAdd([{ id: "t", nom: "Tomates", lieu: "placard", cree: 1 }, { id: "l", nom: "Lait", lieu: "frigo", avant: "2026-11-28", reste: "moitie", cree: 2 }]);
+    await rangerTicket(lu, [ligne("Tomates", { lieu: "frigo", jours: 6 }), ligne("Lait", { qte: "6" })], NOW);
+    const s = await db.cuisine_stock.toArray();
+    expect(s).toHaveLength(4);
+    expect(s.find((x) => x.nom === "Tomates" && x.lieu === "frigo")!.avant).toBeTruthy();
+    expect(s.find((x) => x.id === "l")).toMatchObject({ avant: "2026-11-28", reste: "moitie" });
+  });
   it("avec le même nom à deux endroits, il ne choisit pas à ta place", async () => {
     await db.cuisine_stock.bulkAdd([{ id: "a", nom: "Beurre", lieu: "frigo", suivi: true, cree: 1 }, { id: "b", nom: "Beurre", lieu: "maison", suivi: true, cree: 2 }]);
     await rangerTicket(lu, [ligne("Beurre")], NOW);

@@ -95,11 +95,11 @@ export async function rangerTicket(lu: LectureTicket, gardees: LigneTicket[], no
       if (l.lieu === "aucun") continue;
       // La date estimée ne vaut que pour le frigo : rangé ailleurs d'un toucher, le produit n'en a plus.
       // Le même produit déjà au stock : au même endroit d'abord ; sinon entre frigo et placard, s'il n'y en a qu'un (le lait
-      // du frigo ne devient pas un deuxième « Lait » au placard). Jamais une boîte du batch, jamais entre le frais et le
+      // du frigo ne devient pas un deuxième « Lait » au placard) et si aucun des deux n'a de date : une date à manger ne se perd pas. Jamais une boîte du batch, jamais entre le frais et le
       // congelé, jamais contre l'endroit choisi à la main.
       const memes = [...stock, ...neufs].filter((p) => cleDe(p.nom) === cleDe(l.nom));
       const ailleurs = l.place || l.lieu === "congelateur" ? [] : memes.filter((p) => !p.repas && p.lieu !== l.lieu && p.lieu !== "congelateur");
-      const present = memes.find((p) => p.lieu === l.lieu) ?? (ailleurs.length === 1 && (ailleurs[0].vide || (ailleurs[0].lieu !== "maison" && l.lieu !== "maison")) ? ailleurs[0] : undefined);
+      const present = memes.find((p) => p.lieu === l.lieu) ?? (ailleurs.length === 1 && (ailleurs[0].suivi || ailleurs[0].vide || (ailleurs[0].lieu !== "maison" && l.lieu !== "maison" && !ailleurs[0].avant && !l.jours)) ? ailleurs[0] : undefined);
       const avant = l.jours && (present?.lieu ?? l.lieu) === "frigo" ? plusJours(jour, l.jours) : undefined;
       const q = lireQuantite(l.qte);
       if (!present) neufs.push({ id: nouvelId(), nom: l.nom, lieu: l.lieu, ...(avant ? { avant } : {}), ...q, cree: quand + i });
