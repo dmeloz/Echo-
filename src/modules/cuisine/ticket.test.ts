@@ -56,6 +56,17 @@ describe("ce qu'Echo a lu sur le ticket", () => {
 });
 
 describe("ranger le ticket", () => {
+  it("la réponse à « Combien ? » s'écrit aussi sur un produit déjà au stock, et Annuler remet l'ancien", async () => {
+    await db.cuisine_stock.bulkAdd([{ id: "f", nom: "Farine", lieu: "placard", cree: 1 }, { id: "s", nom: "Sucre", lieu: "placard", qte: "500 g", cree: 2 }]);
+    const ligne = { prix: 2, lieu: "placard" as const, jours: 0, course: "", sur: true, dit: true };
+    const lignes = [{ ...ligne, nom: "Farine", qte: "1 kg" }, { ...ligne, nom: "Sucre", qte: "2 kg" }];
+    await rangerTicket({ lisible: true, magasin: "Migros", date: "", total: 4, monnaie: "CHF", lignes, remarque: "" }, lignes, NOW);
+    expect((await db.cuisine_stock.get("f"))?.qte).toBe("1 kg");
+    expect((await db.cuisine_stock.get("s"))?.qte).toBe("2 kg");
+    await toast.mock.calls.at(-1)![1].action.onClick();
+    expect((await db.cuisine_stock.get("f"))?.qte).toBeUndefined();
+    expect((await db.cuisine_stock.get("s"))?.qte).toBe("500 g");
+  });
   it("pris quand tout est coché, il finit aussi les courses, et un seul Annuler remet la liste comme avant", async () => {
     await ajouterArticles([{ nom: "Lait", qte: "" }, { nom: "Riz", qte: "" }, { nom: "Pommes", qte: "" }], true);
     // Lait et Pommes cochés au magasin ; Riz pas encore.

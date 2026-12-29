@@ -24,9 +24,11 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    // ESSAI=1 : l'app s'ouvre sur des données inventées, remises à chaque ouverture (essais sur un simulateur). Jamais en ligne.
+    ...(process.env.ESSAI ? [{ name: "essai", transformIndexHtml: { order: "pre" as const, handler: (h: string) => h.replace("/src/main.tsx", "/essais/donnees.ts") } }] : []),
     // L'app s'installe sur l'écran d'accueil de l'iPhone et marche sans réseau.
     VitePWA({
-      disable: atelier || labo,
+      disable: atelier || labo || !!process.env.ESSAI,
       registerType: "prompt",
       includeAssets: ["favicon.svg", "apple-touch-icon.png"],
       manifest: {

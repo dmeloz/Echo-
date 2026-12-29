@@ -8,6 +8,7 @@
 // et un plafond de dépense par jour : pour le foyer, et pour chaque membre (PART_PERSONNE).
 import Anthropic from "npm:@anthropic-ai/sdk@1.12.0";
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
+import { lireBorne } from "../_shared/document.ts";
 import { garder } from "../_shared/garde.ts";
 import { coutMicro } from "../_shared/cout.ts";
 import { arret, journalCout } from "../_shared/reponse.ts";
@@ -113,10 +114,13 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors(origine) });
   if (req.method !== "POST") return repondre({ erreur: "methode" }, 405, origine);
 
-  // Rien de plus gros qu'une discussion entière avec sa photo n'est lu.
-  if (Number(req.headers.get("content-length") ?? 0) > MAX_CONVERSATION * 2 + MAX_PHOTO) return repondre({ erreur: "requete" }, 413, origine);
+  // Rien de plus gros qu'une discussion entière avec sa photo n'est lu, même sans taille annoncée.
+  let recu: string | null;
+  try { recu = await lireBorne(req, MAX_CONVERSATION * 2 + MAX_PHOTO); } catch { return repondre({ erreur: "requete" }, 400, origine); }
+  if (recu === null) return repondre({ erreur: "requete" }, 413, origine);
   let d: Demande & DemandeAgent;
-  try { d = await req.json(); } catch { return repondre({ erreur: "requete" }, 400, origine); }
+  try { d = JSON.parse(recu); } catch { return repondre({ erreur: "requete" }, 400, origine); }
+  if (!d || typeof d !== "object") return repondre({ erreur: "requete" }, 400, origine);
   // Un tour de boucle compte comme un appel : jusqu'à 6 par phrase, d'où une limite plus large en mode agent.
   const agent = d.mode === "agent";
   const g = await garder(req, agent ? "echo-agent" : "echo", agent ? { parPersonne: 240, tous: 400 } : { parPersonne: 60, tous: 200 });

@@ -8,6 +8,7 @@
 //   { action: "effacer", href } → { ok }
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import { depuisZurich, estCalendrierEvenements, formatUtc, lienDans, lireEvenements, prop, reponses, type Champs, type Evenement } from "./caldav.ts";
+import { chezApple, dav, Erreur } from "./dav.ts";
 import { ecrireEvenement, ErreurApple, type Dav } from "./ecrire.ts";
 
 const ORIGINES = ["https://dmeloz.github.io", "http://localhost:5173", "http://localhost:4173"];
@@ -22,8 +23,6 @@ const entetes = (origine: string | null) => ({
   Vary: "Origin",
 });
 
-class Erreur extends Error { constructor(public code: string, public statut = 400) { super(code); } }
-
 /* ---------- CalDAV ---------- */
 
 function connexionApple(): string {
@@ -32,22 +31,6 @@ function connexionApple(): string {
   return "Basic " + btoa(`${id}:${mdp}`);
 }
 
-// Une requête CalDAV. Les redirections sont suivies à la main pour garder la connexion Apple.
-async function dav(methode: string, url: string, auth: string, corps?: string, plus: Record<string, string> = {}): Promise<Response> {
-  for (let i = 0; i < 4; i++) {
-    const r = await fetch(url, {
-      method: methode,
-      redirect: "manual",
-      headers: { Authorization: auth, ...(corps ? { "Content-Type": methode === "PUT" ? "text/calendar; charset=utf-8" : "application/xml; charset=utf-8" } : {}), ...plus },
-      body: corps,
-    });
-    const vers = r.headers.get("location");
-    if (r.status >= 300 && r.status < 400 && vers) { await r.body?.cancel(); url = new URL(vers, url).href; continue; }
-    if (r.status === 401) { await r.body?.cancel(); throw new Erreur("apple_refuse", 502); }
-    return r;
-  }
-  throw new Erreur("apple", 502);
-}
 const absolu = (href: string, base: string) => new URL(href, base).href;
 
 interface Calendrier { href: string; nom: string }
@@ -154,7 +137,7 @@ Deno.serve(async (req) => {
       return repondre({ place, calendriers: cals, evenements, echecs });
     }
 
-    const pourApple = (href: string) => { const u = new URL(href); if (!u.hostname.endsWith(".icloud.com") || u.protocol !== "https:") throw new Erreur("demande"); return href; };
+    const pourApple = (href: string) => { if (!chezApple(href)) throw new Erreur("demande"); return href; };
 
     if (q.action === "ecrire") {
       const c: Champs = {

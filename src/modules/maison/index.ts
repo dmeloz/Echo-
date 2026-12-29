@@ -6,7 +6,6 @@ import type { Personne } from "../../lib/types";
 import type { Module } from "../contrat";
 import { ajouterCorvees, ajouterPapier, ajouterReparation, cocherCorvees } from "./actions";
 import { ditFait, lireCorvee, lirePapier, matinPapiers, nomDossier, trouverCorvees, type Corvee } from "./donnees";
-import { ReglagesMaison } from "./ReglagesMaison";
 import { TuileMaison } from "./Tuile";
 import { JourneeMaison } from "./Journee";
 import { OUTILS_MAISON } from "./outilsEcho";
@@ -31,7 +30,6 @@ export const maison: Module = {
   Journee: JourneeMaison,
   Semaine: SemaineMaison,
   Carte: CarteMaison,
-  Reglages: ReglagesMaison,
   outils: OUTILS_MAISON,
   avantToutEffacer: () => import("./photosPapiers").then((m) => m.preparerToutEffacer()),
   matin: async ({ jour, demain }) => matinPapiers(await db.maison_papiers.toArray(), jour, demain),

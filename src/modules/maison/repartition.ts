@@ -1,9 +1,9 @@
 import { auJour, plusJours } from "../../lib/dates";
 import { CODES, minutesDe as minutesTravail, type Horaire } from "../../lib/horaires";
 import type { Personne } from "../../lib/types";
-import { equilibre, jourDu, minutesDe, prisPar, type Corvee, type Fait } from "./donnees";
+import { jourDu, minutesDe, prisPar, type Corvee } from "./donnees";
 
-// Répartir la semaine : qui prend quoi, d'après le temps libre de chacun (ses horaires de travail) et ce que chacun a déjà fait.
+// Répartir la semaine : qui prend quoi, d'après le temps libre de chacun (ses horaires de travail).
 // Fichier sans écran : il propose, rien n'est écrit. La page (Repartir.tsx) montre la proposition, on la change, puis on valide.
 
 const EVEIL = 16 * 60; // minutes éveillées dans une journée : le temps libre d'un jour est ce qui reste après le travail
@@ -21,7 +21,7 @@ export interface Proposition {
 export const minutesDeChacun = (parts: Array<Pick<Part, "min" | "qui">>): Record<Personne, number> =>
   parts.reduce((m, p) => ({ ...m, [p.qui]: m[p.qui] + p.min }), { moi: 0, elle: 0 } as Record<Personne, number>);
 
-export function repartir(corvees: Corvee[], horaires: Horaire[], faits: Fait[], now = new Date()): Proposition {
+export function repartir(corvees: Corvee[], horaires: Horaire[], now = new Date()): Proposition {
   const debut = auJour(0, now), jusqu = plusJours(debut, 6);
   const travail: Record<Personne, number> = { moi: 0, elle: 0 };
   for (const h of horaires) if (h.jour >= debut && h.jour <= jusqu && CODES[h.code]?.travail) travail[h.qui] += minutesTravail(h.code);
@@ -37,20 +37,21 @@ export function repartir(corvees: Corvee[], horaires: Horaire[], faits: Fait[], 
     return [{ corvee: c, fois, min: fois * minutesDe(c.taille) }];
   }).sort((a, b) => b.min - a.min || a.corvee.nom.localeCompare(b.corvee.nom));
 
-  // La charge de départ : ce que chacun a fait en moyenne par semaine ces 4 dernières semaines. Qui a moins fait reprend un peu plus.
-  const e = equilibre(faits, now.getTime());
-  const charge: Record<Personne, number> = { moi: e.moi / 4, elle: e.elle / 4 };
+  // La semaine part de zéro pour chacun : ce que l'un ou l'autre a fait avant ne compte pas (Dany, 28/12/2026).
+  const charge: Record<Personne, number> = { moi: 0, elle: 0 };
   const parts: Part[] = [];
   // D'abord ce qui est déjà donné à quelqu'un pour de bon : on n'y touche pas, mais ça pèse dans sa semaine.
   for (const s of semaine) if (s.corvee.qui === "moi" || s.corvee.qui === "elle") { charge[s.corvee.qui] += s.min; parts.push({ ...s, qui: s.corvee.qui, fixe: true }); }
   // Ce qui a déjà été réparti cette semaine garde sa personne (on peut toujours le changer sur la page).
   const deja = (s: (typeof semaine)[number]) => s.corvee.qui !== "moi" && s.corvee.qui !== "elle" ? prisPar(s.corvee, now) : null;
   for (const s of semaine) { const q = deja(s); if (q) { charge[q] += s.min; parts.push({ ...s, qui: q, fixe: false }); } }
+  // À égalité, une semaine sur deux commence par l'un, puis par l'autre : sinon la même personne aurait toujours la corvée de trop.
+  const ordre = Math.floor(Date.parse(debut) / (7 * 86_400_000)) % 2 ? DEUX : [...DEUX].reverse();
   // Puis le reste, du plus long au plus court, à celui dont la semaine est la moins chargée pour son temps libre.
   for (const s of semaine) {
     if (s.corvee.qui === "moi" || s.corvee.qui === "elle" || deja(s)) continue;
     const poids = (p: Personne) => (charge[p] + s.min) / libre[p];
-    const qui = DEUX.reduce((a, b) => (poids(b) < poids(a) ? b : a));
+    const qui = ordre.reduce((a, b) => (poids(b) < poids(a) ? b : a));
     charge[qui] += s.min;
     parts.push({ ...s, qui, fixe: false });
   }

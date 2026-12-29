@@ -3,11 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useEnteteModule } from "../../lib/duo";
 import { toast } from "sonner";
-import { initialeDe, poserReglage, useReglage } from "../../data/hooks";
+import { poserReglage, useReglage } from "../../data/hooks";
 import { Coche } from "../../components/Coche";
 import { trembler, vibrer } from "../../lib/gestes";
 import { usePorter } from "../../lib/porter";
-import type { Noms } from "../../lib/types";
 import { ecouterVoix, voixPossible } from "../../lib/voix";
 import type { ContexteModule } from "../contrat";
 import { ajouterArticles, ajouterBasiques, changerArticle, cocherArticle, rangerArticle, rangerFaits, retirerArticle } from "./actions";
@@ -15,18 +14,17 @@ import { MAX_BASIQUES, RAYONS, cleDe, lireArticles, listeEnTexte, nettoyerBasiqu
 import { PhotoTicket } from "./Ticket";
 
 
-// Qui a ajouté l'article : l'initiale de la personne, ou E quand Echo a remis un achat habituel.
-export function Auteur({ a, noms }: { a: Article; noms: Noms }) {
-  const qui = a.fait && a.faitPar ? a.faitPar : a.par; // une personne, ou « echo »
-  const nom = qui === "echo" ? "Echo, achat habituel" : noms[qui];
-  return <i className={`av ${qui}`} role="img" aria-label={`${a.fait && a.faitPar ? "Coché" : "Ajouté"} par ${nom}`}>{qui === "echo" ? "E" : initialeDe(noms, qui)}</i>;
+// Seulement un E quand Echo a remis un achat habituel : qui a ajouté ou coché un article ne se montre pas (Dany, 28/12/2026).
+export function Auteur({ a }: { a: Article }) {
+  if (a.par !== "echo") return null;
+  return <i className="av echo" role="img" aria-label="Echo, achat habituel">E</i>;
 }
 
 interface Props extends ContexteModule { courses: Article[] | undefined; onMagasin: () => void; onTicket: (lu: LectureTicket) => void; onTicketFinal: (lu: LectureTicket) => void }
 
 // Les courses : un champ pour écrire, puis une seule liste qui défile, rangée par rayon. Un rayon terminé sort de la liste.
 // Les pastilles en haut sautent au rayon (pratique au magasin, sans faire glisser des cartes).
-export function Courses({ noms, courses, onMagasin, onTicket, onTicketFinal }: Props) {
+export function Courses({ courses, onMagasin, onTicket, onTicketFinal }: Props) {
   const [texte, setTexte] = useState("");
   const [ecoute, setEcoute] = useState(false);
   const [ouvert, setOuvert] = useState<string | null>(null);
@@ -106,7 +104,7 @@ export function Courses({ noms, courses, onMagasin, onTicket, onTicketFinal }: P
                   <div key={g.rayon} id={"rayon-" + g.rayon} className="rayon-groupe" data-rayon={g.rayon} role="group" aria-label={`${g.nom}, reste ${g.reste}`}>
                     <h2 className="rayon-titre">{g.nom}<span>reste {g.reste}</span></h2>
                     <ul>
-                      {g.articles.map((a) => <LigneArticle key={a.id} a={a} noms={noms} ouvert={ouvert === a.id} onOuvrir={() => setOuvert(ouvert === a.id ? null : a.id)} porte={a.fait ? undefined : porte(a.id, a.nom, a.rayon)} />)}
+                      {g.articles.map((a) => <LigneArticle key={a.id} a={a} ouvert={ouvert === a.id} onOuvrir={() => setOuvert(ouvert === a.id ? null : a.id)} porte={a.fait ? undefined : porte(a.id, a.nom, a.rayon)} />)}
                     </ul>
                   </div>
                 ))}
@@ -135,7 +133,7 @@ export function Courses({ noms, courses, onMagasin, onTicket, onTicketFinal }: P
                 <span className="case cochee" aria-hidden="true"><Coche /></span>
                 <b>Déjà pris</b><span>{pris.length} article{pris.length > 1 ? "s" : ""}</span>
               </button>
-              {voirPris && <ul>{pris.map((a) => <LigneArticle key={a.id} a={a} noms={noms} ouvert={false} onOuvrir={() => {}} />)}</ul>}
+              {voirPris && <ul>{pris.map((a) => <LigneArticle key={a.id} a={a} ouvert={false} onOuvrir={() => {}} />)}</ul>}
             </section>
           )}
         </>
@@ -189,14 +187,14 @@ function Basiques() {
 }
 
 // Une ligne : la case coche, le nom ouvre les détails (quantité, rayon, retirer).
-function LigneArticle({ a, noms, ouvert, onOuvrir, porte }: { a: Article; noms: Noms; ouvert: boolean; onOuvrir: () => void; porte?: object }) {
+function LigneArticle({ a, ouvert, onOuvrir, porte }: { a: Article; ouvert: boolean; onOuvrir: () => void; porte?: object }) {
   return (
     <li className={`art${a.fait ? " fait" : ""}`} {...porte}>
       <div className="art-ligne">
         <button type="button" className={`case${a.fait ? " cochee" : ""}`} role="checkbox" aria-checked={!!a.fait} aria-label={a.nom} onClick={() => { vibrer(); cocherArticle(a.id); }}>{a.fait && <Coche />}</button>
         <button type="button" className="art-nom" aria-expanded={ouvert} disabled={!!a.fait} onClick={onOuvrir}>{a.nom}</button>
         {a.qte && <span className="qte">{a.qte}</span>}
-        <Auteur a={a} noms={noms} />
+        <Auteur a={a} />
       </div>
       {ouvert && !a.fait && (
         <div className="art-plus">

@@ -541,14 +541,19 @@ details.faites summary { padding: 6px 4px; color: var(--discret); }
 .voir-plus { display: block; margin: 2px auto 0; }
 
 /* Demain : une carte calme, pas d'accent */
-.demain { background: rgb(255 255 255 / .4); box-shadow: none; }
-.demain .lab { display: inline-flex; align-items: center; gap: 6px; }
-.demain .compte { color: var(--discret); }
-.demain-liste { list-style: none; margin: var(--e4) -8px 0; padding: 0; }
-.demain-liste button { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 8px; border-radius: var(--r2); text-align: left; font-size: calc(15 * var(--px)); color: var(--encre); }
-.demain-liste button span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.demain-liste small { color: var(--discret); font-weight: 700; font-size: var(--t-petit); font-variant-numeric: tabular-nums; }
-.demain-plus { margin: 2px 0 0; font-size: var(--t-petit); color: var(--discret); padding: 0 0 2px; }
+/* Demain et cette semaine, sur une ligne qui défile (components/Banderole). Le deuxième exemplaire ne sert qu'à boucler. */
+.banderole { overflow: hidden; border: 1px solid var(--bord); border-radius: var(--r3); background: rgb(255 255 255 / .55); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.banderole.en-marche { mask-image: linear-gradient(90deg, transparent, #000 16px calc(100% - 16px), transparent); }
+.bd-piste { display: flex; width: max-content; }
+.bd-suite, .bd-groupe { display: flex; align-items: center; flex: none; white-space: nowrap; }
+.bd-suite { padding-left: 14px; }
+.banderole:not(.en-marche) .bd-suite + .bd-suite { display: none; }
+.bd-groupe { padding-right: 18px; font-size: calc(15 * var(--px)); }
+.bd-groupe b { font-weight: 700; margin-right: 4px; }
+.bd-groupe button { min-height: 48px; padding: 0 8px; border: 0; background: none; font: inherit; color: var(--encre); }
+.bd-groupe small { color: var(--discret); font-weight: 700; font-size: var(--t-petit); }
+.bd-groupe small:not(:empty) { margin-left: 6px; }
+.bd-groupe button:focus-visible { outline-offset: -3px; }
 
 /* Cibles de 44 points sans changer le dessin */
 .coche, .retirer, .photo .retirer { position: relative; }
@@ -810,8 +815,6 @@ button.bandeau-travail { border: 0; width: 100%; text-align: left; font: inherit
 .travail-accueil { align-self: flex-start; margin: -4px 2px 2px; padding: 4px 10px; border-radius: 999px; font-size: calc(13 * var(--px)); font-weight: 700; background: var(--code); color: var(--code-t); }
 .idee p svg { display: inline; vertical-align: -2px; color: var(--accent); }
 .reglages select { width: 100%; margin-top: 6px; padding: 10px 12px; border-radius: var(--r2); border: 1px solid var(--trait, rgb(18 40 58 / .12)); background: rgb(255 255 255 / .8); font-size: calc(15 * var(--px)); }
-.feuille-evt .seul-tache { display: none; }
-.puce label[for="f-fin"] { font-size: calc(13 * var(--px)); font-weight: 700; color: var(--discret); margin-right: 4px; }
 
 /* ---------- Horaires fixes et vacances de l'année ---------- */
 .code-fix { --code: var(--c5); --code-t: var(--c5-t); }
@@ -880,9 +883,6 @@ button.bandeau-travail { border: 0; width: 100%; text-align: left; font: inherit
 .releve-cat { display: block; margin: 0 0 10px 38px; min-height: 44px; max-width: calc(100% - 38px); padding: 8px 12px; border-radius: var(--r2); border: 1px solid var(--trait); background: rgb(255 255 255 / .8); font-size: calc(15 * var(--px)); }
 .releve-cote { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; line-height: 1.45; color: var(--discret); text-wrap: pretty; }
 .releve-pied { margin-top: var(--e2); }
-/* Le merci (V2, VD5) : dit une fois, sans compteur ; « Merci dit. » reste discret. */
-.merci-dit { color: var(--discret); font-weight: 500; font-size: inherit; }
-.autre-fait.merci-recu { color: var(--encre); font-weight: 500; }
 /* La semaine à venir (V2, VD4) : une sous-page calme, des blocs posés sur le fond, un seul bouton plein en bas. */
 .sav-chapeau { margin: -8px 4px 0; color: var(--discret); font-size: var(--t-petit); text-wrap: pretty; }
 .sav-bloc { display: flex; flex-direction: column; gap: 8px; margin: 0 4px; }
@@ -1322,15 +1322,6 @@ ol.recette-lue { gap: 8px; }
 .corvee-plus .lab { margin-top: var(--e3); }
 .corvee-gestes { gap: 0 var(--e3); margin-left: -8px; }
 .liste-stock .compte.attend { background: var(--etat-bientot-fond); color: var(--etat-bientot); }
-.equilibre { display: flex; flex-direction: column; gap: var(--e3); width: 100%; margin: var(--e2) 0 0; padding: var(--e4) var(--e2); border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: var(--r2); }
-.equilibre-phrase { font-size: var(--t-petit); font-weight: 600; color: var(--encre); }
-.equilibre small { font-size: var(--t-petit); color: var(--discret); line-height: 1.35; }
-.equilibre-ligne { display: flex; align-items: center; gap: var(--e4); }
-/* Une seule barre (V2, MA6) : le repère au milieu = l'objectif convenu, le point = où vous en êtes. Pas de couleur par personne. */
-.equilibre-barre { position: relative; flex: 1; height: 6px; border-radius: 999px; background: var(--progres-pale); }
-.equilibre-repere { position: absolute; left: 50%; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; border-radius: 999px; background: var(--discret); }
-.equilibre-barre i { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--progres); box-shadow: 0 0 0 3px #fff; }
-.equilibre-barre i.penche { background: var(--etat-bientot); }
 /* Les packs de départ de la Maison (V2, MA2) : trois niveaux côte à côte, le choisi bordé de bleu. */
 .niveaux { display: flex; flex-wrap: wrap; gap: var(--e4); margin: var(--e5) 0 var(--e6); }
 .niveau { display: flex; flex-direction: column; gap: var(--e2); align-items: flex-start; text-align: start; padding: var(--e5); border-radius: var(--r2); border: 1px solid var(--trait); background: #fff; color: var(--encre); font: inherit; min-height: 44px; transition: scale var(--ressort-duree) var(--ressort); }
@@ -1591,14 +1582,23 @@ label.rond-champ:focus-within { outline: 2px solid var(--accent); outline-offset
 .repartir-ligne .puce { flex: none; min-width: 72px; min-height: 40px; }
 .repartir-ligne .puce:disabled { opacity: .6; }
 
-/* ---------- Le foyer en direct (accueil) : une rangée de cartes vivantes, une par module ---------- */
-.foyer-direct { display: flex; align-items: flex-start; gap: var(--e4); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; margin: 0 -16px; padding: 2px 16px var(--e3); scrollbar-width: none; overscroll-behavior-x: contain; }
+/* ---------- Le foyer en direct (accueil) : une pile de cartes vivantes, une par module, comme une pile de widgets (components/Pile) ---------- */
+.pile { position: relative; }
+/* Pas de overscroll-behavior : au bout de la pile, le geste revient à la page. */
+.pile-cartes { display: grid; grid-auto-rows: minmax(max-content, 1fr); }
+.foyer-direct { height: calc(176 * var(--px)); max-height: 70svh; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; border-radius: var(--r3); background: var(--verre); box-shadow: inset 0 0 0 1px var(--bord), 0 6px 18px var(--ombre); }
 .foyer-direct::-webkit-scrollbar { display: none; }
-.carte-vivante { flex: 0 0 min(78%, 300px); scroll-snap-align: start; display: flex; flex-direction: column; gap: var(--e3); padding: 12px 14px 14px; border-radius: var(--r3); background: var(--verre); border: 1px solid var(--bord); box-shadow: 0 6px 18px var(--ombre); color: var(--encre); animation: cv-arrive var(--m-apparition) var(--douce) both; }
-.carte-vivante:nth-child(2) { animation-delay: var(--m-cascade); }
-.carte-vivante:nth-child(3) { animation-delay: calc(var(--m-cascade) * 2); }
-.carte-vivante:nth-child(4) { animation-delay: calc(var(--m-cascade) * 3); }
-.carte-vivante.urgente { box-shadow: 0 0 0 1.5px var(--accent), 0 6px 18px var(--ombre); }
+.carte-vivante { box-sizing: border-box; min-height: calc(176 * var(--px)); scroll-snap-align: start; scroll-snap-stop: always; display: flex; flex-direction: column; gap: var(--e3); padding: 12px 14px 14px; border-radius: var(--r3); color: var(--encre); }
+.carte-vivante .cv-action { margin-top: auto; }
+.carte-vivante.urgente { box-shadow: inset 0 0 0 1.5px var(--accent); }
+/* La carte qui part s'efface en glissant (sans rapetisser : ses boutons gardent 44 px). Sans cette fonction du navigateur, elle glisse simplement. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) { .carte-vivante { animation: cv-pile linear both; animation-timeline: view(block); } }
+}
+@keyframes cv-pile { 0%, 100% { opacity: 0; } 35%, 65% { opacity: 1; } }
+.pile-points { position: absolute; right: -11px; top: 50%; translate: 0 -50%; display: grid; gap: 5px; }
+.pile-points i { width: 6px; height: 6px; border-radius: 50%; background: rgb(18 40 58 / .25); }
+.pile-points .ici { background: var(--encre); }
 @keyframes cv-arrive { from { opacity: 0; transform: translateY(8px); } }
 .cv-tete { display: flex; align-items: center; gap: var(--e4); min-height: 44px; margin: -8px -4px -4px; padding: 0 4px; color: var(--encre); text-decoration: none; font-size: calc(15 * var(--px)); }
 .cv-tete b { flex: 1; font-weight: 700; }
@@ -1622,7 +1622,6 @@ label.rond-champ:focus-within { outline: 2px solid var(--accent); outline-offset
 .cv-liste .fait .cv-coche { background: var(--progres); border-color: var(--progres); }
 .cv-encore { font-size: var(--t-petit); color: var(--discret); padding: 4px 2px 0; }
 @media (prefers-reduced-motion: reduce) { .carte-vivante, .cv-liste { animation: none; } .cv-barre i { transition: none; } }
-.foyer-direct:empty { display: none; }
 
 /* Zones de toucher de 44 px (vérifiées par npm run accessibilite), sans changer l'allure : la zone déborde, pas le dessin. */
 .focus-titre { padding: 9px 0; margin: -9px 0; }
@@ -1657,19 +1656,10 @@ label.rond-champ:focus-within { outline: 2px solid var(--accent); outline-offset
 @keyframes autre-arrive { from { opacity: 0; translate: 0 -6px; } }
 @media (prefers-reduced-motion: reduce) { .journee .taches > .tache, .autre-fait { animation: none; } }
 
-/* Journée libre : le prochain rendez-vous et « prendre de l'avance » (components/JourLibre). */
-.jour-libre { align-self: stretch; display: flex; flex-direction: column; gap: var(--e2); margin-top: var(--e4); text-align: left; animation: apparition var(--m-apparition) var(--douce) both; }
-.jl-prochain { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px var(--e3); min-height: 44px; padding: 10px 14px; border: 0; border-radius: var(--r2); background: rgb(255 255 255 / .7); color: var(--encre); text-align: left; }
-.jl-prochain .lab { grid-column: 1 / -1; }
-.jl-prochain b { font-size: calc(16 * var(--px)); overflow-wrap: anywhere; }
-.jl-prochain small, .jl-titre small { color: var(--discret); font-weight: 700; font-size: var(--t-petit); font-variant-numeric: tabular-nums; }
-.jl-lab { margin: var(--e3) 0 0 4px; }
-.jl-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.jl-liste li { display: flex; align-items: center; gap: var(--e2); }
-.jl-titre { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; gap: 1px; border: 0; background: none; padding: 6px 4px; text-align: left; color: var(--encre); font-size: calc(15 * var(--px)); }
-.jl-titre span { overflow-wrap: anywhere; }
-.jl-ramener { flex: none; min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--bleu-pale); color: var(--accent-texte); font-weight: 700; font-size: calc(14 * var(--px)); }
-@media (prefers-reduced-motion: reduce) { .jour-libre { animation: none; } }
+/* Rien à faire aujourd'hui : une seule ligne « Prochain » (components/Prochain). */
+button.ligne-journee.prochain { width: 100%; font: inherit; text-align: left; cursor: pointer; }
+.prochain small { display: block; color: var(--discret); font-weight: 700; font-size: var(--t-petit); font-variant-numeric: tabular-nums; }
+.prochain b { overflow-wrap: anywhere; }
 
 /* Le point du soir (components/PointDuSoir) : une carte calme, en haut de l'accueil, le soir seulement. */
 .point-soir { animation: apparition var(--m-apparition) var(--douce) both; }
@@ -1696,10 +1686,6 @@ label.rond-champ:focus-within { outline: 2px solid var(--accent); outline-offset
 /* La pastille D ou S devant « Il te reste » (UN5), à la place de l'ancienne barre de couleur sur le côté. */
 .budget-qui { display: inline-flex; align-items: center; gap: var(--e3); }
 .budget-qui .av { width: calc(22 * var(--px)); height: calc(22 * var(--px)); }
-/* Qui y a pensé, qui l'a fait (V2, LI5) : sous le titre de la feuille, discret, sans chiffre. */
-.qui-a-fait { list-style: none; margin: calc(-1 * var(--e2)) 0 var(--e4); padding: 0; display: flex; flex-direction: column; gap: var(--e2); font-size: var(--t-petit); color: var(--discret); }
-.qui-a-fait li { display: flex; align-items: center; gap: var(--e3); }
-.qui-a-fait .av { width: calc(20 * var(--px)); height: calc(20 * var(--px)); }
 /* De qui on regarde l'Agenda (V2, AG7) : quatre mots et la même goutte de verre que les vues, plus discrets. */
 .vues-qui { width: min(calc(4 * 70 * var(--px)), 100%); margin-top: calc(-1 * var(--e3)); }
 .vues-qui button { font-size: calc(14 * var(--px)); }
