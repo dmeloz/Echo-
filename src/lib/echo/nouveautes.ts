@@ -4,7 +4,15 @@ export interface Nouveaute { jour: string; titre: string; points: string[] }
 
 export const NOUVEAUTES: Nouveaute[] = [
   {
-    jour: "2026-12-28", titre: "Plus de « qui a fait quoi »",
+    jour: "2026-12-29", titre: "Ajouter en une ligne, un accueil plus court, un ticket mieux rangé",
+    points: [
+      "Ajouter une tâche : tu tapes, Entrée ajoute, et tu peux enchaîner. Toucher ailleurs enregistre aussi ; le « i » ouvre la fiche complète.",
+      "Aujourd'hui : une journée sans rien tient en une ligne. Agenda, Cuisine, Maison et Budget forment une pile à glisser, et « Demain » et « Cette semaine » défilent sur une ligne.",
+      "Ticket de caisse : tu vérifies la liste, puis Echo demande « Combien ? » pour ce que le ticket ne dit pas, et s'en souvient. Chaque produit garde un seul nom.",
+    ],
+  },
+  {
+    jour: "2026-12-29", titre: "Plus de « qui a fait quoi »",
     points: [
       "Quand l'un de vous coche ou ajoute quelque chose, l'app ne dit plus qui l'a fait ni quand : plus de « fait par… », plus de message ni de « Merci » sur l'accueil, plus d'initiale sur les courses.",
       "Maison : plus de barre d'équilibre ni de « Sarah l'a fait » ou « Fait à deux ». Répartir la semaine ne regarde plus que vos horaires.",

@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarDays, Moon, Sun } from "pulsoicon-react";
+import { Moon } from "pulsoicon-react";
 import { useCallback, useEffect, useState } from "react";
 import { CartePremier } from "../components/CartePremier";
 import { LigneTache } from "../components/LigneTache";
@@ -24,12 +24,14 @@ import type { Module } from "../modules/contrat";
 import { tachesDuJour } from "../lib/journee";
 import { changementHoraire } from "../lib/changementHoraire";
 import { sansDoublons } from "../lib/doublons";
-import { JourLibre } from "../components/JourLibre";
+import { Banderole } from "../components/Banderole";
+import { Pile } from "../components/Pile";
+import { Prochain } from "../components/Prochain";
 import { PointDuSoir } from "../components/PointDuSoir";
 import { RAPPELS_DEFAUT, heureSoir, type Rappels } from "../data/rappels";
 import { finirOuverture, lireOuverture } from "../lib/ouverture";
 import { OUVRIR_DEPENSE } from "../modules/budget/donnees";
-import { aVenir } from "../lib/aVenir";
+import { prochainAVenir } from "../lib/aVenir";
 import { AjoutRapide } from "../components/AjoutRapide";
 
 interface Props { taches: Tache[]; noms: Noms; proprio: Personne; now: Date; modules: Module[]; onOuvrir: (t: Tache) => void; onAller: (id: string) => void; onCreer: (pre: Brouillon, photos: Blob[]) => void; pasRelie?: boolean; onRelier?: () => void }
@@ -58,18 +60,15 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
   // Le panier « Ce soir » (V2, AU3) : rempli dans la journée, il attend le soir à part ; le point du soir le reprend.
   const panier = ouvertes.filter((t) => t.soir && !t.heure && t.jour === today);
   const liste = ouvertes.filter((t) => !panier.includes(t)).sort(tri);
-  // Journée libre : la carte du milieu montre déjà le prochain et « prendre de l'avance » ; les listes plus bas ne les répètent pas.
-  const av = !ouvertes.length ? aVenir(taches, now, proprio) : null;
-  // Rien à faire mais un rendez-vous plus tard aujourd'hui : la journée n'est pas « libre », elle est calme.
-  const rdvDuJour = av?.prochain?.jour === today ? av.prochain : null;
-  const dejaMontres = new Set([av?.prochain?.id, ...(av?.avance ?? []).map((t) => t.id)]);
+  // Rien à faire aujourd'hui : une seule ligne « Prochain » ; les listes plus bas ne la répètent pas.
+  const prochain = !ouvertes.length ? prochainAVenir(taches, now) : undefined;
+  const dejaMontres = new Set([prochain?.id]);
   const pourDemainTout = taches.filter((t) => !t.fait && t.jour === demain).sort(tri);
   const pourDemain = pourDemainTout.filter((t) => !dejaMontres.has(t.id));
   // Cette semaine : après demain, jusqu'à dans six jours (tâches et rendez-vous), dans l'ordre des jours.
   const finSemaine = plusJours(today, 6);
   const cetteSemaine = taches.filter((t) => !t.fait && t.jour > demain && t.jour <= finSemaine && !dejaMontres.has(t.id))
     .sort((a, b) => a.jour.localeCompare(b.jour) || (a.heure ? minutes(a.heure) : 9999) - (b.heure ? minutes(b.heure) : 9999) || a.cree - b.cree);
-  const nomJour = (j: string) => new Date(j + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long" });
   const total = ouvertes.length + faites.length;
   const pct = total ? Math.round((faites.length / total) * 100) : 0;
   const [toutVoir, setToutVoir] = useState(false);
@@ -244,17 +243,10 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
         <section className="g vide fini" aria-live="polite">
           <svg className="sceau" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" pathLength={1} /><path d="M15 24.5l6 6 12-13" pathLength={1} /></svg>
           <h2>Tout est fait</h2>
-          <p>{pourDemain.length ? "La journée est libre. Demain est juste en dessous." : av?.prochain || av?.avance.length ? "La journée est libre." : "La journée est libre. Rien ne presse pour demain non plus."}</p>
-          <JourLibre taches={taches} now={now} proprio={proprio} onOuvrir={onOuvrir} />
+          <p>{pourDemain.length ? "La journée est libre. Demain est juste en dessous." : "La journée est libre."}</p>
         </section>
-      ) : (
-        <section className="g vide">
-          <span className="vide-icone" aria-hidden="true"><Sun size={26} strokeWidth={1.5} /></span>
-          <h2>{rdvDuJour ? "Journée calme" : "Journée libre"}</h2>
-          <p>{rdvDuJour ? "Rien à faire, juste un rendez-vous. Ajoute une chose, ou dis-la à Echo avec l'étoile en bas." : "Rien n'est prévu aujourd'hui. Ajoute une chose, ou dis-la à Echo avec l'étoile en bas."}</p>
-          <JourLibre taches={taches} now={now} proprio={proprio} onOuvrir={onOuvrir} />
-        </section>
-      )}
+      ) : null}
+      {prochain && <Prochain t={prochain} now={now} onOuvrir={onOuvrir} />}
       {/* Ajouter sans passer par Echo : une ligne à taper, sous la carte du moment (comme Rappels sur l'iPhone). */}
       <AjoutRapide noms={noms} proprio={proprio} now={now} onDetails={onCreer} />
 
@@ -295,39 +287,15 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
       )}
       {/* Le point du soir vient sous la journée : les blocs du haut gardent leur place à toute heure (V2, AU1). */}
       {pointSoir && <PointDuSoir today={today} faites={faitesMiennes} reste={resteSoir} avecBudget={avecBudget} onDepense={noterDepense} onFermer={() => setSoirDemande(false)}>{listeSoir}</PointDuSoir>}
-      {/* Le foyer en direct : une carte vivante par module (glisser pour passer de l'une à l'autre). Les cartes gardent leur place ;
-          la bande s'ouvre une fois sur la carte urgente (CarteVivante).
-          Un module sans carte garde sa ligne calme de la journée. */}
+      {/* Le foyer en direct : une carte vivante par module, dans une pile (components/Pile). Un module sans carte garde sa ligne calme de la journée. */}
       {modules.some((m) => m.Carte && m.etat === "construit") && (
-        <section className="foyer-direct" aria-label="Le foyer en direct">
+        <Pile now={now}>
           {modules.filter((m) => m.Carte && m.etat === "construit").map((m) => { const C = m.Carte!; return <C key={m.id} noms={noms} proprio={proprio} now={now} aller={onAller} ouvrir={onOuvrir} />; })}
-        </section>
+        </Pile>
       )}
       {modules.filter((m) => m.Journee && !m.Carte && m.etat === "construit").map((m) => { const J = m.Journee!; return <J key={m.id} noms={noms} proprio={proprio} now={now} aller={onAller} ouvrir={onOuvrir} />; })}
 
-      {pourDemain.length > 0 && (
-        <section className="g demain" aria-labelledby="lab-demain">
-          <div className="taches-tete"><span className="lab" id="lab-demain"><CalendarClock size={15} strokeWidth={1.5} animated={false} /> Demain</span><span className="compte">{pourDemain.length}</span></div>
-          <ul className="demain-liste">
-            {pourDemain.slice(0, 3).map((t) => (
-              <li key={t.id}><button onClick={() => onOuvrir(t)}><span>{t.titre}</span>{t.heure && <small>{heureFr(t.heure)}</small>}</button></li>
-            ))}
-          </ul>
-          {pourDemain.length > 3 && <p className="demain-plus">et {pourDemain.length - 3} autre{pourDemain.length - 3 > 1 ? "s" : ""}</p>}
-        </section>
-      )}
-
-      {cetteSemaine.length > 0 && (
-        <section className="g demain" aria-labelledby="lab-semaine">
-          <div className="taches-tete"><span className="lab" id="lab-semaine"><CalendarDays size={15} strokeWidth={1.5} animated={false} /> Cette semaine</span><span className="compte">{cetteSemaine.length}</span></div>
-          <ul className="demain-liste">
-            {cetteSemaine.slice(0, 3).map((t) => (
-              <li key={t.id}><button onClick={() => onOuvrir(t)}><span>{t.titre}</span><small>{nomJour(t.jour)}{t.heure ? `, ${heureFr(t.heure)}` : ""}</small></button></li>
-            ))}
-          </ul>
-          {cetteSemaine.length > 3 && <p className="demain-plus">et {cetteSemaine.length - 3} autre{cetteSemaine.length - 3 > 1 ? "s" : ""}</p>}
-        </section>
-      )}
+      {pourDemain.length + cetteSemaine.length > 0 && <Banderole demain={pourDemain} semaine={cetteSemaine} onOuvrir={onOuvrir} />}
     </>
   );
 }
