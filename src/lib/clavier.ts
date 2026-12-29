@@ -11,12 +11,17 @@ export function suivreClavier() {
   const zoome = () => vv.scale > 1.01;
   let image = 0, essais = 0, relecture = false;
   let minuteurs: number[] = [], taille = "";
-  const montrerAjout = () => setTimeout(() => {
+  // Ouvert en paysage, chaque page défile chez elle : la ligne d'ajout remonte en entier au-dessus du clavier, avec ses boutons (duo.css lui laisse la place).
+  const montrerAjout = () => {
+    if (!racine.classList.contains("duo-livre") || !racine.classList.contains("clavier-ouvert")) return;
     const f = document.activeElement?.closest<HTMLElement>(".ajout-rapide"), volet = f?.closest<HTMLElement>(".volet");
     if (!f || !volet) return;
     const trop = f.getBoundingClientRect().bottom + 12 - (vv.offsetTop + vv.height);
     if (trop > 0) volet.scrollTop += trop;
-  }, 350);
+  };
+  // Elle grandit pendant qu'on tape (ce qu'Echo a compris, les photos) : on la suit tant qu'on y écrit.
+  const suiviAjout = typeof ResizeObserver === "function" ? new ResizeObserver(montrerAjout) : null;
+  let dernier = "";
   const mesurer = () => {
     image = 0;
     // Sur l'iPhone Duo, innerHeight peut rétrécir avec le clavier : la hauteur de la page, elle, ne bouge pas.
@@ -26,10 +31,9 @@ export function suivreClavier() {
     // Un décalage négatif (la page restée trop bas après une rotation) n'est pas le clavier non plus.
     // Moins de 80 px : c'est la barre d'outils de Safari, pas le clavier.
     racine.style.setProperty("--clavier", cache > 80 ? `${cache}px` : "0px");
-    const ouvert = cache > 80, vient = ouvert && !racine.classList.contains("clavier-ouvert");
-    racine.classList.toggle("clavier-ouvert", ouvert);
-    // Ouvert en paysage, chaque page défile chez elle : la ligne d'ajout remonte en entier au-dessus du clavier, avec ses boutons (duo.css lui laisse la place).
-    if (vient && racine.classList.contains("duo-livre")) montrerAjout();
+    racine.classList.toggle("clavier-ouvert", cache > 80);
+    const place = `${cache}${racine.classList.contains("duo-livre")}`;
+    if (place !== dernier) { dernier = place; setTimeout(montrerAjout, 350); }
   };
   const planifier = () => { if (!image) image = requestAnimationFrame(mesurer); };
   // L'iPhone Duo garde parfois la page décalée après une rotation, un pliage ou un toucher dans la barre d'écriture : l'affichage paraît juste,
@@ -75,6 +79,11 @@ export function suivreClavier() {
     if (!(e.target as Element).closest?.(".barre-bas")) return;
     setTimeout(() => { scrollTo(0, 0); planifier(); }, 50);
     if (duo()) [300, 700].forEach((t) => setTimeout(recaler, t));
+  });
+  addEventListener("focusin", (e) => {
+    const f = (e.target as Element).closest?.(".ajout-rapide");
+    suiviAjout?.disconnect();
+    if (f && duo()) suiviAjout?.observe(f);
   });
   mesurer();
 }

@@ -65,16 +65,21 @@ export function suivreDuo() {
   document.addEventListener("visibilitychange", () => { if (!document.hidden) plusTard(); });
   // Fermé, en tournant vers le paysage, Safari garde les hauteurs calculées pour une colonne plus étroite : les lignes restent étirées.
   // Changer un instant la mise en page des deux volets les fait recalculer ; la page garde sa place et rien ne se voit.
-  // Dès qu'un doigt touche l'écran, on n'y revient plus : cela couperait son défilement.
-  let touche = false;
-  addEventListener("touchstart", () => { touche = true; }, { passive: true, capture: true });
+  // Un doigt posé ou un défilement en cours : on attend qu'il finisse, le recalcul le couperait.
+  let doigt = false, defile = 0, attente = 0;
+  const lever = (e: TouchEvent) => { doigt = e.touches.length > 0; };
+  addEventListener("touchstart", () => { doigt = true; }, { passive: true, capture: true });
+  addEventListener("touchend", lever, { passive: true, capture: true });
+  addEventListener("touchcancel", lever, { passive: true, capture: true });
+  addEventListener("scroll", (e) => { if ((e.target as Element).matches?.(".defile, .volet")) defile = Date.now(); }, { passive: true, capture: true });
   const relire = () => {
-    if (touche || !racine.classList.contains("duo-plie") || !tourne.matches) return;
+    if (!racine.classList.contains("duo-plie") || !tourne.matches) return;
+    if (doigt || Date.now() - defile < 250) { clearTimeout(attente); attente = window.setTimeout(relire, 400); return; }
     const place = placeActuelle(), volets = document.querySelectorAll<HTMLElement>(".volet.deux");
     volets.forEach((v) => { v.style.display = "block"; });
     void document.body.offsetHeight;
     volets.forEach((v) => { v.style.display = ""; });
     if (placeActuelle().some((y, i) => y !== place[i])) revenirA(place);
   };
-  tourne.addEventListener?.("change", () => { touche = false; plusTard(); [400, 1000, 1900].forEach((t) => setTimeout(relire, t)); });
+  tourne.addEventListener?.("change", () => { plusTard(); [400, 1000, 1900].forEach((t) => setTimeout(relire, t)); });
 }
