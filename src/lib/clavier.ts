@@ -12,34 +12,45 @@ export function suivreClavier() {
   let image = 0, essais = 0, relecture = false;
   let minuteurs: number[] = [], taille = "";
   // Ouvert en paysage, chaque page défile chez elle : la ligne d'ajout remonte en entier au-dessus du clavier, avec ses boutons (duo.css lui laisse la place).
-  const montrerAjout = () => {
+  const montrerAjout = (decale = vv.offsetTop) => {
     if (!racine.classList.contains("duo-livre") || !racine.classList.contains("clavier-ouvert")) return;
     const f = document.activeElement?.closest<HTMLElement>(".ajout-rapide"), volet = f?.closest<HTMLElement>(".volet");
     if (!f || !volet) return;
-    const trop = f.getBoundingClientRect().bottom + 12 - (vv.offsetTop + vv.height);
+    const trop = f.getBoundingClientRect().bottom + 12 - (decale + vv.height);
     // Trop haute pour tenir : le champ où l'on tape reste en vue ; si des choix viennent de s'ouvrir en bas, ce sont eux qu'on montre.
     if (trop > 0 && f.querySelector(".ar-panneau")) { volet.scrollTop += trop; return; }
     const marge = document.activeElement!.getBoundingClientRect().top - volet.getBoundingClientRect().top - 12;
     if (trop > 0 && marge > 0) volet.scrollTop += Math.min(trop, marge);
   };
   // Elle grandit pendant qu'on tape (ce qu'Echo a compris, les photos) : on la suit tant qu'on y écrit.
-  const suiviAjout = typeof ResizeObserver === "function" ? new ResizeObserver(montrerAjout) : null;
+  const suiviAjout = typeof ResizeObserver === "function" ? new ResizeObserver(() => montrerAjout()) : null;
   let dernier = "", remonter = 0;
-  const mesurer = () => {
+  // iOS, lui, fait monter toute la page pour montrer le champ : le bas de la ligne reste coupé et le clavier ne se voit plus dans les mesures.
+  // On remet la page en place et on fait défiler le volet à la place, d'un seul coup. Quatre fois au plus par champ : iOS a le dernier mot.
+  let reprises = 0, reprendre = 0;
+  const poserAjout = () => {
+    if (vv.offsetTop < 1 || zoome() || reprises >= 4 || !racine.classList.contains("duo-livre") || !document.activeElement?.closest(".ajout-rapide")) return;
+    reprises++;
+    scrollTo(0, 0);
+    mesurer(0);
+    montrerAjout(0);
+  };
+  const mesurer = (decale = vv.offsetTop) => {
     image = 0;
+    clearTimeout(reprendre); reprendre = window.setTimeout(poserAjout, 120);
     // Sur l'iPhone Duo, innerHeight peut rétrécir avec le clavier : la hauteur de la page, elle, ne bouge pas.
     const haut = duo() && !zoome() ? Math.max(innerHeight, racine.clientHeight) : innerHeight;
     // En pliant ou en dépliant l'iPhone Duo, iOS annonce un moment une page visible de 0 : ce n'est pas le clavier.
-    const cache = vv.height < 60 ? 0 : Math.max(0, Math.round(haut - vv.height - Math.max(0, vv.offsetTop)));
+    const cache = vv.height < 60 ? 0 : Math.max(0, Math.round(haut - vv.height - Math.max(0, decale)));
     // Un décalage négatif (la page restée trop bas après une rotation) n'est pas le clavier non plus.
     // Moins de 80 px : c'est la barre d'outils de Safari, pas le clavier.
     racine.style.setProperty("--clavier", cache > 80 ? `${cache}px` : "0px");
     racine.classList.toggle("clavier-ouvert", cache > 80);
     // La hauteur du clavier, et si la page est décalée ou non, pas de combien : faire défiler ne ramène pas à la ligne d'ajout.
-    const place = `${cache > 80}${Math.round(vv.height)}${Math.abs(vv.offsetTop) < 1}${racine.classList.contains("duo-livre")}`;
-    if (place !== dernier) { dernier = place; clearTimeout(remonter); remonter = window.setTimeout(montrerAjout, 350); }
+    const place = `${cache > 80}${Math.round(vv.height)}${Math.abs(decale) < 1}${racine.classList.contains("duo-livre")}`;
+    if (place !== dernier) { dernier = place; clearTimeout(remonter); remonter = window.setTimeout(() => montrerAjout(), 350); }
   };
-  const planifier = () => { if (!image) image = requestAnimationFrame(mesurer); };
+  const planifier = () => { if (!image) image = requestAnimationFrame(() => mesurer()); };
   // L'iPhone Duo garde parfois la page décalée après une rotation, un pliage ou un toucher dans la barre d'écriture : l'affichage paraît juste,
   // mais les touchers tombent à côté. La page elle-même ne défile jamais (c'est .defile qui défile) : on la remet à zéro.
   const recaler = () => {
@@ -87,6 +98,7 @@ export function suivreClavier() {
   addEventListener("focusin", (e) => {
     const f = (e.target as Element).closest?.(".ajout-rapide");
     suiviAjout?.disconnect();
+    reprises = 0;
     if (f) suiviAjout?.observe(f);
   });
   mesurer();
