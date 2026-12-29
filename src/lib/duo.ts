@@ -71,7 +71,7 @@ export function suivreDuo() {
   addEventListener("touchstart", () => { doigt = true; }, { passive: true, capture: true });
   addEventListener("touchend", lever, { passive: true, capture: true });
   addEventListener("touchcancel", lever, { passive: true, capture: true });
-  addEventListener("scroll", (e) => { if ((e.target as Element).matches?.(".defile, .volet")) defile = Date.now(); }, { passive: true, capture: true });
+  addEventListener("scroll", (e) => { if ((e.target as Element).closest?.(".defile, .volet")) defile = Date.now(); }, { passive: true, capture: true });
   const relire = () => {
     if (!racine.classList.contains("duo-plie") || !tourne.matches) return;
     if (doigt || Date.now() - defile < 250) { clearTimeout(attente); attente = window.setTimeout(relire, 400); return; }
@@ -81,5 +81,5 @@ export function suivreDuo() {
     volets.forEach((v) => { v.style.display = ""; });
     if (placeActuelle().some((y, i) => y !== place[i])) revenirA(place);
   };
-  tourne.addEventListener?.("change", () => { plusTard(); [400, 1000, 1900].forEach((t) => setTimeout(relire, t)); });
+  tourne.addEventListener?.("change", () => { doigt = false; plusTard(); [400, 1000, 1900].forEach((t) => setTimeout(relire, t)); });
 }
