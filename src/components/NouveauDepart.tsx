@@ -10,7 +10,7 @@ import { DEPART, routines } from "../lib/depart";
 import { bilanMois } from "../lib/horaires";
 import { auJour, nouvelId, plusJours } from "../lib/dates";
 import { echecEcriture } from "../lib/messages";
-import { autre, type Noms, type Personne } from "../lib/types";
+import type { Noms, Personne } from "../lib/types";
 import { InterrupteursEcho, SectionFoyer, SectionNotifications } from "../pages/Reglages";
 import { SectionTrajets } from "./Trajets";
 import { SectionIcloud } from "./Icloud";
@@ -68,7 +68,7 @@ export function NouveauDepart({ noms, proprio, actifs, now, onRelier, onFini }: 
     </> }] : []),
     { id: "echo", Icone: Sparkles, titre: "Echo, ton assistant", corps: <>
       <p>Choisis jusqu'où Echo peut aller seul. Il demande toujours dès que ça touche à l'argent.</p>
-      <section className="g reglages"><InterrupteursEcho autre={noms[autre(proprio)]} /></section>
+      <section className="g reglages"><InterrupteursEcho /></section>
     </> },
     { id: "fin", Icone: CircleCheck, titre: "C'est parti", corps: <>
       <p>Voici ce qui tourne à partir de maintenant :</p>

@@ -6,7 +6,7 @@ import { auJour, heureFr, minutes } from "../lib/dates";
 import { DUREE_RESPIRE, vibrer } from "../lib/gestes";
 import { niveau } from "../lib/importance";
 import { autre, type Noms, type Personne, type Tache } from "../lib/types";
-import { changerNiveau, cocher, direMerci, effacerExemples, prendre, ranger, rendre, vuRendue } from "../data/actions";
+import { changerNiveau, cocher, effacerExemples, prendre, ranger, rendre, vuRendue } from "../data/actions";
 import { SemaineAVenir } from "../components/SemaineAVenir";
 import { REGLAGE_SEMAINE_VUE } from "../lib/momentsLibres";
 import { enAttente, phraseProposition, propositionsPour, renduesA } from "../lib/proposer";
@@ -162,29 +162,10 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
     const apresDerniere = () => { const sans = liste.filter((x) => x.id !== t.id); const d = montres.filter((x) => x.id !== t.id).at(-1); return d ? sans[sans.indexOf(d) + 1]?.id ?? null : null; };
     ranger(liste, t.id, avantId === "haut" ? premiere.id : avantId ?? apresDerniere(), now);
   };
-  const ligne = (t: Tache) => <LigneTache key={t.id} t={t} n={niveau(t, now)} noms={noms} proprio={proprio} onCocher={cocher} onOuvrir={onOuvrir} onNiveau={changerNiveau} aPhoto={avecPhoto.has(t.id)} onRanger={t.fait ? undefined : poserLigne} />;
+  const ligne = (t: Tache) => <LigneTache key={t.id} t={t} n={niveau(t, now)} noms={noms} onCocher={cocher} onOuvrir={onOuvrir} onNiveau={changerNiveau} aPhoto={avecPhoto.has(t.id)} onRanger={t.fait ? undefined : poserLigne} />;
   // Une ligne du panier du soir : elle se coche et s'ouvre, mais ne se range pas parmi celles de la journée.
-  const ligneSoir = (t: Tache) => <LigneTache key={t.id} t={t} n={niveau(t, now)} noms={noms} proprio={proprio} onCocher={cocher} onOuvrir={onOuvrir} onNiveau={changerNiveau} aPhoto={avecPhoto.has(t.id)} />;
+  const ligneSoir = (t: Tache) => <LigneTache key={t.id} t={t} n={niveau(t, now)} noms={noms} onCocher={cocher} onOuvrir={onOuvrir} onNiveau={changerNiveau} aPhoto={avecPhoto.has(t.id)} />;
   const listeSoir = panier.length > 0 && <ul className="taches">{panier.map(ligneSoir)}</ul>;
-  // Ce que l'autre a coché aujourd'hui, dit en une phrase ; rien encore aujourd'hui : ce qu'il a fait hier (V2, VD5).
-  const hier = plusJours(today, -1);
-  const parLautreAuj = faites.filter((t) => t.faitPar === lautre);
-  const parLautre = (parLautreAuj.length ? parLautreAuj : taches.filter((t) => t.fait && t.faitLe === hier && t.faitPar === lautre && !t.ex))
-    .sort((a, b) => (b.fait ?? 0) - (a.fait ?? 0));
-  const deHier = !parLautreAuj.length && parLautre.length > 0;
-  const sansMerci = parLautre.filter((t) => !t.merci);
-  // Le merci de l'autre pour ce que j'ai fait cette semaine : dit sur l'accueil le jour où on le voit, puis plus jamais.
-  const mercisVus = useReglage<Record<string, string>>("mercisVus", {});
-  const mercis = taches.filter((t) => t.fait && t.faitPar === proprio && t.merci === lautre && (t.faitLe ?? "") >= plusJours(today, -7)
-    && (!mercisVus[t.id] || mercisVus[t.id] === today)).sort((a, b) => (b.fait ?? 0) - (a.fait ?? 0));
-  const idsMercis = mercis.map((t) => t.id).join(",");
-  useEffect(() => {
-    if (!idsMercis) return;
-    const garde = Object.fromEntries(Object.entries(mercisVus).filter(([, j]) => typeof j === "string" && j >= plusJours(today, -30)));
-    let neuf = false;
-    for (const id of idsMercis.split(",")) if (!garde[id]) { garde[id] = today; neuf = true; }
-    if (neuf) poserReglage("mercisVus", garde);
-  }, [idsMercis, mercisVus, today]);
   // La semaine à venir (V2, VD4) : le dimanche, une ligne propose d'y jeter un œil ; « Passer » la range jusqu'au dimanche suivant.
   const [semaineOuverte, setSemaineOuverte] = useState(false);
   const avecSemaine = useReglage("semaineDimanche", true), semaineVue = useReglage<string>(REGLAGE_SEMAINE_VUE, "");
@@ -212,14 +193,6 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
           <button type="button" className="bouton-texte" onClick={onRelier}>Relier</button>{" "}
           <button type="button" className="bouton-texte discret" onClick={() => poserReglage("relierPlusTard", now.getTime())}>Plus tard</button>
         </p>
-      )}
-      {parLautre.length > 0 && (
-        <p className="autre-fait" key={`${parLautre[0].id}-${parLautre.length}`}>{deHier ? "Hier, " : ""}{noms[lautre]} a fait « {parLautre[0].titre} »{parLautre.length > 1 ? ` et ${parLautre.length - 1} autre${parLautre.length > 2 ? "s" : ""} chose${parLautre.length > 2 ? "s" : ""}` : ""}.{" "}
-          {sansMerci.length > 0 ? <button type="button" className="bouton-texte" onClick={() => void direMerci(sansMerci, noms[lautre])}>Merci</button> : <small className="merci-dit">Merci dit.</small>}
-        </p>
-      )}
-      {mercis.length > 0 && (
-        <p className="autre-fait merci-recu" key={`merci-${mercis[0].id}`}>{noms[lautre]} te dit merci pour « {mercis[0].titre} »{mercis.length > 1 ? ` et ${mercis.length - 1} autre${mercis.length > 2 ? "s" : ""} chose${mercis.length > 2 ? "s" : ""}` : ""}.</p>
       )}
       {proposeSemaine && (
         <p className="autre-fait a-voir">La semaine à venir, en cinq minutes à deux ?{" "}

@@ -882,9 +882,6 @@ button.bandeau-travail { border: 0; width: 100%; text-align: left; font: inherit
 .releve-cat { display: block; margin: 0 0 10px 38px; min-height: 44px; max-width: calc(100% - 38px); padding: 8px 12px; border-radius: var(--r2); border: 1px solid var(--trait); background: rgb(255 255 255 / .8); font-size: calc(15 * var(--px)); }
 .releve-cote { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; line-height: 1.45; color: var(--discret); text-wrap: pretty; }
 .releve-pied { margin-top: var(--e2); }
-/* Le merci (V2, VD5) : dit une fois, sans compteur ; « Merci dit. » reste discret. */
-.merci-dit { color: var(--discret); font-weight: 500; font-size: inherit; }
-.autre-fait.merci-recu { color: var(--encre); font-weight: 500; }
 /* La semaine à venir (V2, VD4) : une sous-page calme, des blocs posés sur le fond, un seul bouton plein en bas. */
 .sav-chapeau { margin: -8px 4px 0; color: var(--discret); font-size: var(--t-petit); text-wrap: pretty; }
 .sav-bloc { display: flex; flex-direction: column; gap: 8px; margin: 0 4px; }
@@ -1318,15 +1315,6 @@ ol.recette-lue { gap: 8px; }
 .corvee-plus .lab { margin-top: var(--e3); }
 .corvee-gestes { gap: 0 var(--e3); margin-left: -8px; }
 .liste-stock .compte.attend { background: var(--etat-bientot-fond); color: var(--etat-bientot); }
-.equilibre { display: flex; flex-direction: column; gap: var(--e3); width: 100%; margin: var(--e2) 0 0; padding: var(--e4) var(--e2); border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: var(--r2); }
-.equilibre-phrase { font-size: var(--t-petit); font-weight: 600; color: var(--encre); }
-.equilibre small { font-size: var(--t-petit); color: var(--discret); line-height: 1.35; }
-.equilibre-ligne { display: flex; align-items: center; gap: var(--e4); }
-/* Une seule barre (V2, MA6) : le repère au milieu = l'objectif convenu, le point = où vous en êtes. Pas de couleur par personne. */
-.equilibre-barre { position: relative; flex: 1; height: 6px; border-radius: 999px; background: var(--progres-pale); }
-.equilibre-repere { position: absolute; left: 50%; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; border-radius: 999px; background: var(--discret); }
-.equilibre-barre i { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--progres); box-shadow: 0 0 0 3px #fff; }
-.equilibre-barre i.penche { background: var(--etat-bientot); }
 /* Les packs de départ de la Maison (V2, MA2) : trois niveaux côte à côte, le choisi bordé de bleu. */
 .niveaux { display: flex; flex-wrap: wrap; gap: var(--e4); margin: var(--e5) 0 var(--e6); }
 .niveau { display: flex; flex-direction: column; gap: var(--e2); align-items: flex-start; text-align: start; padding: var(--e5); border-radius: var(--r2); border: 1px solid var(--trait); background: #fff; color: var(--encre); font: inherit; min-height: 44px; transition: scale var(--ressort-duree) var(--ressort); }
@@ -1692,10 +1680,6 @@ label.rond-champ:focus-within { outline: 2px solid var(--accent); outline-offset
 /* La pastille D ou S devant « Il te reste » (UN5), à la place de l'ancienne barre de couleur sur le côté. */
 .budget-qui { display: inline-flex; align-items: center; gap: var(--e3); }
 .budget-qui .av { width: calc(22 * var(--px)); height: calc(22 * var(--px)); }
-/* Qui y a pensé, qui l'a fait (V2, LI5) : sous le titre de la feuille, discret, sans chiffre. */
-.qui-a-fait { list-style: none; margin: calc(-1 * var(--e2)) 0 var(--e4); padding: 0; display: flex; flex-direction: column; gap: var(--e2); font-size: var(--t-petit); color: var(--discret); }
-.qui-a-fait li { display: flex; align-items: center; gap: var(--e3); }
-.qui-a-fait .av { width: calc(20 * var(--px)); height: calc(20 * var(--px)); }
 /* De qui on regarde l'Agenda (V2, AG7) : quatre mots et la même goutte de verre que les vues, plus discrets. */
 .vues-qui { width: min(calc(4 * 70 * var(--px)), 100%); margin-top: calc(-1 * var(--e3)); }
 .vues-qui button { font-size: calc(14 * var(--px)); }

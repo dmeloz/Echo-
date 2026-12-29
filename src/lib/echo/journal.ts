@@ -31,7 +31,7 @@ export function faitDepuisHier(lignes: LigneJournal[], now = new Date(), max = 3
   const hier = new Date(now); hier.setDate(hier.getDate() - 1); hier.setHours(0, 0, 0, 0);
   const faites = lignes.filter((l) => !l.annule && l.quand >= hier.getTime() && l.quand <= now.getTime()).sort((a, b) => b.quand - a.quand);
   return {
-    lignes: faites.slice(0, max).map((l) => l.action + (l.par ? ` (demandé par ${l.par})` : "")),
+    lignes: faites.slice(0, max).map((l) => l.action), // sans dire qui l'a demandé (Dany, 28/12/2026)
     reste: Math.max(0, faites.length - max),
   };
 }

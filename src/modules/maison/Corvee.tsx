@@ -3,7 +3,7 @@ import { PastilleEtat } from "../../components/Etat";
 import { vibrer } from "../../lib/gestes";
 import { autre } from "../../lib/types";
 import type { ContexteModule } from "../contrat";
-import { changerCorvee, cocherADeux, cocherCorvee, cocherMini, reporterCorvee, retirerCorvee } from "./actions";
+import { changerCorvee, cocherCorvee, cocherMini, reporterCorvee, retirerCorvee } from "./actions";
 import { RYTHMES, RYTHMES_ENTRETIEN, SAISONS, TAILLES, aFaire, besoin, deborde, nomRythme, prisPar, type Corvee, type QuiCorvee } from "./donnees";
 
 // La ligne d'une corvée (ou d'un geste d'entretien) : le rond, le nom, son état, et ses réglages quand on la touche.
@@ -40,7 +40,7 @@ function Detail({ c, noms, proprio, now, onFermer }: Pick<ContexteModule, "noms"
   const qui: QuiCorvee = c.qui === "moi" || c.qui === "elle" ? c.qui : "libre";
   const semaine = prisPar(c, now);
   const aide = qui === "libre" && semaine ? `Libre. Cette semaine, c'est ${semaine === proprio ? "toi" : noms[semaine]} (répartition de la semaine).`
-    : qui === "libre" ? (c.par ? `Libre : celui qui la fait la coche. La dernière fois, c'était ${c.par === proprio ? "toi" : noms[c.par]}.` : "Libre : celui qui la fait la coche, l'app retient qui.") : "";
+    : qui === "libre" ? "Libre : celui qui la fait la coche." : "";
   return (
     <div className="stock-plus corvee-plus">
       <span className="lab">Ça revient</span>
@@ -67,8 +67,6 @@ function Detail({ c, noms, proprio, now, onFermer }: Pick<ContexteModule, "noms"
       )}
       <div className="rangee corvee-gestes">
         {c.mini && aFaire(c, now) && <button type="button" className="bouton-texte" onClick={() => { onFermer(); cocherMini(c, proprio); }}>Juste la version mini</button>}
-        <button type="button" className="bouton-texte" onClick={() => { onFermer(); cocherCorvee(c, l_autre, noms[l_autre]); }}>{noms[l_autre]} l'a fait</button>
-        <button type="button" className="bouton-texte" onClick={() => { onFermer(); cocherADeux(c, proprio); }}>Fait à deux</button>
         {aFaire(c, now) && <button type="button" className="bouton-texte" onClick={() => { onFermer(); reporterCorvee(c, now); }}>Pas cette fois</button>}
         <button type="button" className="bouton-texte danger" onClick={() => { onFermer(); retirerCorvee(c); }}>Retirer</button>
       </div>

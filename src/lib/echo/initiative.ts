@@ -9,8 +9,8 @@ import type { Mot } from "./discussions";
 import { sourcesDe } from "./memoire";
 
 // Echo prend l'initiative (réglage « Echo prend l'initiative », allumé par défaut) :
-// 1. un petit mot le matin, la première fois qu'on ouvre l'app entre 5 h et midi (une fois par jour) ;
-// 2. un message quand l'autre ajoute ou termine quelque chose (motDeLAutre dans discussions.ts, appelé par src/sync/moteur.ts, sans IA).
+// un petit mot le matin, la première fois qu'on ouvre l'app entre 5 h et midi (une fois par jour).
+// Rien quand l'autre ajoute ou coche quelque chose : qui a fait quoi et quand ne se dit pas (Dany, 28/12/2026).
 // Le mot arrive dans la discussion avec Echo, et un point sur l'étoile dit qu'il y a du nouveau.
 
 const CLE_BONJOUR = "echo-bonjour";

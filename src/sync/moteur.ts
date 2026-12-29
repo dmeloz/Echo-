@@ -8,7 +8,6 @@ import { nettoyerNoms, nettoyerTache } from "../lib/valider";
 import { serveur } from "./client";
 import { autrePrenom } from "../lib/types";
 import { GENRES, TABLES_MODULES } from "./genres";
-import { annoncer, motDeLAutre } from "../lib/echo/discussions";
 import { cleHoraire, garderBases, lireBases, lireFile, marquerDistante, noter, poserBase, retirer, surChangement, viderFile } from "./file";
 import { fusionner3, pareil } from "./fusion";
 import { noterVu, rattacherRappels, verifierSiLongtemps } from "../data/rappels";
@@ -429,7 +428,6 @@ function nettoyerHoraire(x: unknown): Horaire | null {
 
 // Applique les changements reçus. Ce qui attend encore d'être envoyé depuis ce téléphone n'est pas écrasé.
 export async function appliquer(lignes: Ligne[], premier: boolean, moi = foyer?.userId) {
-  const nouvelles: Array<{ par: string; texte: string }> = [];
   const membres = ((await db.reglages.get("membres"))?.valeur as Membre[] | undefined) ?? [];
   await db.transaction("rw", [db.taches, db.horaires, db.photos, db.corbeille, ...TABLES_MODULES], async (tx) => {
     marquerDistante(tx);
@@ -454,9 +452,6 @@ export async function appliquer(lignes: Ligne[], premier: boolean, moi = foyer?.
         if (!t || t.id !== l.cle) continue; // une tâche abîmée est ignorée, jamais appliquée
         await db.taches.put(t);
         await db.corbeille.delete(l.cle); // remise par l'autre : elle quitte la corbeille d'ici
-        if (premier || !l.par || l.par === moi) continue;
-        if (!avant) nouvelles.push({ par: l.par, texte: `a ajouté « ${t.titre} »` });
-        else if (!avant.fait && t.fait) nouvelles.push({ par: l.par, texte: `a terminé « ${t.titre} »` });
       } else if (l.genre in GENRES) {
         // Les données d'un module : la ligne nettoyée remplace celle d'ici ; abîmée, elle est ignorée.
         const g = GENRES[l.genre];
@@ -472,28 +467,6 @@ export async function appliquer(lignes: Ligne[], premier: boolean, moi = foyer?.
       }
     }
   });
-  if (nouvelles.length) await prevenir(nouvelles);
-}
-
-// « Sarah a terminé … » : un petit message quand l'autre ajoute ou termine quelque chose.
-async function prevenir(nouvelles: Array<{ par: string; texte: string }>) {
-  const membres = ((await db.reglages.get("membres"))?.valeur as Membre[] | undefined) ?? [];
-  const prenom = (id: string) => membres.find((m) => m.userId === id)?.prenom ?? "L'autre";
-  // Echo le dit aussi dans sa discussion (réglage « Echo prend l'initiative ») : on le retrouve en ouvrant Echo, et Echo le sait.
-  const initiative = (await db.reglages.get("echoInitiative"))?.valeur !== false && (await db.reglages.get("assistantEcho"))?.valeur !== false;
-  if (initiative) {
-    for (const par of new Set(nouvelles.map((n) => n.par))) {
-      const mot = motDeLAutre(prenom(par), nouvelles.filter((n) => n.par === par).map((n) => n.texte));
-      if (mot) annoncer(mot);
-    }
-  }
-  // Un message par personne pour les changements arrivés ensemble ; s'il serait trop long, le nombre suffit.
-  const parNom = new Map<string, string[]>();
-  for (const n of nouvelles) parNom.set(prenom(n.par), [...(parNom.get(prenom(n.par)) ?? []), n.texte]);
-  for (const [nom, textes] of parNom) {
-    const phrase = `${nom} ${textes.join(", puis ")}`;
-    toast(textes.length > 3 || phrase.length > 90 ? `${nom} a fait ${textes.length} changements` : phrase, { duration: 5000 });
-  }
 }
 
 // Les prénoms viennent du foyer : chacun a donné le sien au premier lancement.

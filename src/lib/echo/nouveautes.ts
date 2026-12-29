@@ -4,6 +4,13 @@ export interface Nouveaute { jour: string; titre: string; points: string[] }
 
 export const NOUVEAUTES: Nouveaute[] = [
   {
+    jour: "2026-12-28", titre: "Plus de « qui a fait quoi »",
+    points: [
+      "Quand l'un de vous coche ou ajoute quelque chose, l'app ne dit plus qui l'a fait ni quand : plus de « fait par… », plus de message ni de « Merci » sur l'accueil, plus d'initiale sur les courses.",
+      "Maison : plus de barre d'équilibre ni de « Sarah l'a fait » ou « Fait à deux ». Répartir la semaine ne regarde plus que vos horaires.",
+    ],
+  },
+  {
     jour: "2026-12-23", titre: "Comment chaque charge se paie",
     points: [
       "Budget, Charges : touche une charge pour noter si elle se paie par eBill, ordre permanent, QR-facture, TWINT, carte ou prélèvement (LSV).",
