@@ -18,6 +18,7 @@ import { Semaine } from "./Semaine";
 import { Stock } from "./Stock";
 import { ApercuTicket } from "./Ticket";
 import type { LectureTicket, Lieu } from "./donnees";
+import { enHaut } from "../../lib/defilement";
 
 // Le scanner (et sa bibliothèque de lecture) n'est chargé que quand on l'ouvre.
 const Scanner = lazy(() => import("./Scanner").then((m) => ({ default: m.Scanner })));
@@ -60,7 +61,7 @@ export function PageCuisine(ctx: ContexteModule) {
   const hier = auJour(-1, now);
   useEffect(() => { rangerFaits().then(() => remettreHabituels()).catch(() => {}); }, []);
   useEffect(() => { rangerBoites(hier).catch(() => {}); }, [hier]);
-  useEffect(() => { document.querySelector(".defile")?.scrollTo(0, 0); }, [partie, livre]);
+  useEffect(() => { enHaut(); }, [partie, livre]);
   // Le même rappel touché alors que Cuisine est déjà affichée : on quitte ce qui était ouvert par-dessus.
   useEffect(() => {
     finirOuverture("cuisine");

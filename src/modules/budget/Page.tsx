@@ -23,6 +23,7 @@ import { FIN_LSV, aUnCanal, nomCanal, parCanal,
   PART_PLAISIR, questionsDuPoint, type Pour, aRemplir, chfRond, parJour, resteDuMois, autresAVenir, clotureAnnee, debutAccepte, debutDuMois, estTreizieme, avances, avancee, avecTickets, bilan, bornes, chf, debutBudget, duA, estTicket, dernierSolde, duMois, enveloppes, jourLong, moisDe, nomMois, parMois, periode, plusMoisB, pointDuMois, resteAPayer, chargesFixes, chercher, frequentes, OUVRIR_DEPENSE, type Payeur, finsAChoisir, soldeEstime, estPayee, toutesCategories, tropVite, enveloppesTropPetites, valeurDe, vivants,
   type APayer, type Avenir, type Bilan, type Categorie, type CompteSolde, type Depense, type Enveloppe, type Poste, type Solde,
 } from "./donnees";
+import { enHaut, placeActuelle, revenirA } from "../../lib/defilement";
 
 type Partie = "mois" | "charges" | "comptes";
 const PARTIES: Partie[] = ["mois", "charges", "comptes"];
@@ -767,23 +768,21 @@ export function PageBudget({ noms, proprio, now }: ContexteModule) {
   const [solde, setSolde] = useState<CompteSolde | null>(null);
   const [groupe, setGroupe] = useState<string | null>(null);
   const [scan, setScan] = useState(false);
-  const hautAvantScan = useRef(0);
-  const ouvrirScan = () => { hautAvantScan.current = document.querySelector(".defile")?.scrollTop ?? 0; setScan(true); };
+  const hautAvantScan = useRef<number[] | null>(null);
+  const ouvrirScan = () => { hautAvantScan.current = placeActuelle(); setScan(true); };
   // Le relevé et « Comment chaque charge se paie » s'ouvrent en haut ; au retour, le Budget revient où il était (comme le scan).
-  const hautAvantReleve = useRef(0);
-  const ouvrirCanaux = () => { hautAvantReleve.current = document.querySelector(".defile")?.scrollTop ?? 0; setCanaux(true); };
-  const ouvrirReleve = () => { hautAvantReleve.current = document.querySelector(".defile")?.scrollTop ?? 0; setReleve(true); };
+  const hautAvantReleve = useRef<number[] | null>(null);
+  const ouvrirCanaux = () => { hautAvantReleve.current = placeActuelle(); setCanaux(true); };
+  const ouvrirReleve = () => { hautAvantReleve.current = placeActuelle(); setReleve(true); };
   useLayoutEffect(() => {
-    const page = document.querySelector(".defile");
-    if (releve || canaux) page?.scrollTo(0, 0);
-    else if (hautAvantReleve.current) { page?.scrollTo(0, hautAvantReleve.current); hautAvantReleve.current = 0; }
+    if (releve || canaux) enHaut();
+    else if (hautAvantReleve.current) { revenirA(hautAvantReleve.current); hautAvantReleve.current = null; }
   }, [releve, canaux]);
-  useEffect(() => { document.querySelector(".defile")?.scrollTo(0, 0); }, [partie, chacun, entreNous, point, cloture, decalage, enveloppe, recherche]);
+  useEffect(() => { enHaut(); }, [partie, chacun, entreNous, point, cloture, decalage, enveloppe, recherche]);
   // Le scan s'ouvre en haut ; quand on le quitte, le Budget revient où il était.
   useLayoutEffect(() => {
-    const page = document.querySelector(".defile");
-    if (scan) page?.scrollTo(0, 0);
-    else if (hautAvantScan.current) { page?.scrollTo(0, hautAvantScan.current); hautAvantScan.current = 0; }
+    if (scan) enHaut();
+    else if (hautAvantScan.current) { revenirA(hautAvantScan.current); hautAvantScan.current = null; }
   }, [scan]);
   // Le geste « retour » de l'app (glisser vers la droite) ferme le détail de chacun.
   useEffect(() => { const retour = () => { setChacun(null); setGroupe(null); setEntreNous(false); setCanaux(false); setPoint(false); setCloture(null); setEnveloppe(null); setRecherche(false); }; window.addEventListener("echo-retour", retour); return () => window.removeEventListener("echo-retour", retour); }, []);

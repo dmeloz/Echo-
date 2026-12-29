@@ -10,6 +10,7 @@ import { autre, type Noms, type Personne, type Qui } from "../../lib/types";
 import type { DocumentLu } from "../../../supabase/functions/lire-agenda/nettoyer";
 import { Coche } from "../../components/Coche";
 import { MAX_TEXTE, brouillonDe, corriger, dejaLa, lignesDe, lireDocument, type Ligne } from "./document";
+import { enHaut } from "../../lib/defilement";
 
 // Le bouton de l'Agenda. Il n'existe que si Echo peut lire (téléphone relié au foyer, ou code écrit).
 export function BoutonDocument({ onOuvrir }: { onOuvrir: () => void }) {
@@ -98,7 +99,7 @@ function Verifier({ lu, noms, proprio, now, onFini }: { lu: DocumentLu; noms: No
   const [choix, setLignes] = useState<Ligne[] | null>(null);
   const [ouverte, setOuverte] = useState<number | null>(null);
   const [envoi, setEnvoi] = useState(false);
-  useEffect(() => { document.querySelector(".defile")?.scrollTo(0, 0); }, []);
+  useEffect(() => { enHaut(); }, []);
   if (!taches) return null;
   const lignes = choix ?? lignesDe(lu, taches, today, proprio);
   const changer = (id: number, f: (l: Ligne) => Ligne) => setLignes(lignes.map((l) => (l.id === id ? f(l) : l)));

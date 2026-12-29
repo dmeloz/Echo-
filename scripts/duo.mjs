@@ -20,6 +20,7 @@ const CAS = [
   { nom: "paysage-gauche", l: 678, h: 461, g: 84, d: 0, cx: 47.8, cy: 47.8, zone: [0, 82], cote: "gauche" },
   { nom: "paysage-droite", l: 678, h: 461, g: 0, d: 84, cx: 630.2, cy: 413.2, zone: [379, 461], cote: "droite" },
   { nom: "ouvert-paysage", l: 951, h: 669, g: 0, d: 84, cx: 903.2, cy: 47.8, zone: [0, 164], cote: "droite", livre: true },
+  { nom: "ouvert-paysage-retourne", l: 951, h: 669, g: 84, d: 0, cx: 47.8, cy: 621.2, zone: [505, 669], cote: "gauche", livre: true }, // supposé, jamais mesuré
   { nom: "ouvert-paysage-bandeau", l: 951, h: 587, g: 0, d: 0, cx: 903.2, cy: 30, zone: null, cote: "haut", livre: true },
   { nom: "ouvert-portrait", l: 669, h: 951, g: 0, d: 0, t: 82, cx: 621.2, cy: 41, zone: null, cote: "haut" },
   { nom: "iphone-normal", l: 393, h: 852, g: 0, d: 0 },
@@ -32,7 +33,8 @@ const navigateur = await chromium.launch(process.env.CHROMIUM ? { executablePath
 const fautes = [];
 
 try {
-  for (const cas of CAS) {
+  // Un seul cas à la fois : CAS=portrait npm run duo
+  for (const cas of CAS.filter((c) => !process.env.CAS || process.env.CAS.split(",").includes(c.nom))) {
     const duo = cas.cx !== undefined;
     const dire = (quoi) => fautes.push(`${cas.nom} · ${quoi}`);
     const contexte = await navigateur.newContext({
@@ -154,6 +156,7 @@ try {
     const ecriture = await page.evaluate(() => { const r = document.querySelector(".barre-bas")?.getBoundingClientRect(); return r ? [r.left, r.right].map(Math.round) : null; });
     if (!ecriture) dire("l'étoile n'ouvre pas la barre d'écriture");
     else if (cas.cote === "gauche" ? ecriture[0] < BARRE : cas.cote === "droite" && ecriture[1] > cas.l - BARRE) dire(`la barre d'écriture passe sous la colonne (${ecriture})`);
+    else if (cas.livre && ecriture[0] < cas.l / 2) dire(`la barre d'écriture passe sur le pli (${ecriture})`);
     await page.screenshot({ path: `${DOSSIER}/${cas.nom}-ecriture.png` });
     await page.locator(".echo-btn").click();
     await page.waitForTimeout(500);

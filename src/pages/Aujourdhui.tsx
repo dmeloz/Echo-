@@ -30,6 +30,7 @@ import { RAPPELS_DEFAUT, heureSoir, type Rappels } from "../data/rappels";
 import { finirOuverture, lireOuverture } from "../lib/ouverture";
 import { OUVRIR_DEPENSE } from "../modules/budget/donnees";
 import { aVenir } from "../lib/aVenir";
+import { enHaut } from "../lib/defilement";
 
 interface Props { taches: Tache[]; noms: Noms; proprio: Personne; now: Date; modules: Module[]; onOuvrir: (t: Tache) => void; onAller: (id: string) => void; onCreer: () => void; pasRelie?: boolean; onRelier?: () => void }
 
@@ -189,7 +190,7 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
   const [semaineOuverte, setSemaineOuverte] = useState(false);
   const avecSemaine = useReglage("semaineDimanche", true), semaineVue = useReglage<string>(REGLAGE_SEMAINE_VUE, "");
   const proposeSemaine = avecSemaine && now.getDay() === 0 && semaineVue !== today;
-  const ouvrirSemaine = () => { setSemaineOuverte(true); document.querySelector(".defile")?.scrollTo(0, 0); };
+  const ouvrirSemaine = () => { setSemaineOuverte(true); enHaut(); };
   const fermerSemaine = useCallback(() => setSemaineOuverte(false), []);
 
   // « Elle respire » puis part : la carte grossit à peine, un trait se trace, puis la tâche est cochée.

@@ -10,6 +10,7 @@ import type { ContexteModule } from "../contrat";
 import { ajouterAppareil, ajouterContact, ajouterCorvees, ajouterReparation, changerAppareil, changerContact, changerReparation, etatReparation, memeNom, retirerAppareil, retirerContact, retirerReparation } from "./actions";
 import { LigneCorvee } from "./Corvee";
 import { ETATS_REPARATION, GARANTIES, aFaire, gestesPour, jourDu, lienSur, lireContact, lireCorvee, texteGarantie, type Appareil, type Contact, type Corvee, type Reparation } from "./donnees";
+import { enHaut } from "../../lib/defilement";
 
 // L'entretien : ce qui est cassé en haut, ce qui s'entretient en dessous, puis les appareils et les contacts.
 
@@ -90,7 +91,7 @@ function Carnet({ appareils, contacts, gestes, reparations, now, onQuitter }: { 
     addEventListener("echo-retour", onQuitter);
     return () => removeEventListener("echo-retour", onQuitter);
   }, [onQuitter]);
-  useEffect(() => { document.querySelector(".defile")?.scrollTo(0, 0); }, []);
+  useEffect(() => { enHaut(); }, []);
   return (
     <>
       <div className="partie-tete">

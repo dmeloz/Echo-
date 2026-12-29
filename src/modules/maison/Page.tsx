@@ -16,6 +16,7 @@ import { Papiers } from "./Papiers";
 import { Repartir } from "./Repartir";
 import { Pastilles } from "../../components/Pastille";
 import { MOTS_BESOIN, NIVEAUX, PACK_PAPIERS, PACK_SAISON, PIECES_PACK, TOUT_LE_PACK, modeleDuPack, modelesDu, type Niveau, aFaire, depuis, enPause, autourDe, equilibre, jourDu, lireCorvee, minutesDe, parts, pieces, pour, pourMoi, textePause, type Corvee, type Equilibre as Parts, type Modele } from "./donnees";
+import { enHaut } from "../../lib/defilement";
 
 // Le premier jour (et « Ajouter depuis les packs ») : un niveau, puis on touche ce qui existe chez soi (V2, MA2).
 // Ce qui est déjà dans la liste n'est pas doublé. Les deux packs en plus sont à part : rien n'est ajouté sans qu'on les touche.
@@ -86,7 +87,7 @@ export function PageMaison(ctx: ContexteModule) {
   const fermerRepartir = useCallback(() => setRepartir(false), []);
   const [texte, setTexte] = useState("");
   useEffect(() => { rangerFaits().then(() => rangerReparations()).catch(() => {}); }, []);
-  useEffect(() => { document.querySelector(".defile")?.scrollTo(0, 0); }, [partie]);
+  useEffect(() => { enHaut(); }, [partie]);
 
   if (toutes === undefined) return null;
   const corvees = toutes.filter((c) => !c.entretien);

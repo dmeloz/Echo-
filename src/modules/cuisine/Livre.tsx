@@ -10,6 +10,7 @@ import { ajouterRecette, oublierRecette } from "./actions";
 import { lienRecette, lireArticles, type Recette, type RecetteLue } from "./donnees";
 import { ErreurSemaine, importerRecette, lienSeul, prevoirRecette } from "./semaineEcho";
 import { Cuisiner } from "./Cuisiner";
+import { enHaut } from "../../lib/defilement";
 
 // Le livre de recettes : les plats qu'on a aimés (pouce en haut après le repas). On en remet un dans la semaine d'un toucher.
 // En bas, ce qu'Echo ne propose plus (pouce en bas), pour pouvoir changer d'avis.
@@ -149,7 +150,7 @@ export function Livre({ now, onQuitter }: ContexteModule & { onQuitter: () => vo
                   {r.etapes && <ol className="recette-lue">{r.etapes.map((x, k) => <li key={k}>{x}</li>)}</ol>}
                   {r.lien && <a className="bouton-texte" href={r.lien} target="_blank" rel="noopener noreferrer">Ouvrir la recette ({new URL(r.lien).hostname.replace(/^www\./, "")})</a>}
                   <div className="rangee">
-                    {(r.etapes?.length ?? 0) > 0 && <button type="button" className="bouton petit" onClick={() => { setCuisine(r.cle); document.querySelector(".defile")?.scrollTo(0, 0); }}>Cuisiner</button>}
+                    {(r.etapes?.length ?? 0) > 0 && <button type="button" className="bouton petit" onClick={() => { setCuisine(r.cle); enHaut(); }}>Cuisiner</button>}
                     <button type="button" className={`bouton petit${r.etapes?.length ? " second" : ""}`} onClick={() => { setOuvert(null); prevoirRecette(r, now); }}>Prévoir</button>
                     <button type="button" className="bouton-texte danger" onClick={() => { setOuvert(null); oublierRecette(r.cle); }}>Retirer du livre</button>
                   </div>

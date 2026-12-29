@@ -8,6 +8,7 @@ import { Coche } from "../../components/Coche";
 import { db } from "../../data/db";
 import { LIEUX, montant, type LectureTicket, type Rangement } from "./donnees";
 import { ErreurTicket, dejaRange, jourDuTicket, lireTicket, rangerTicket } from "./ticket";
+import { enHaut } from "../../lib/defilement";
 
 // Le bouton « Prendre le ticket en photo » : ouvre l'appareil photo, envoie la photo à Echo, rend la lecture.
 export function PhotoTicket({ onLu, discret = false }: { onLu: (lu: LectureTicket) => void; discret?: boolean }) {
@@ -55,7 +56,7 @@ export function ApercuTicket({ lu, now, onFini, finir = false }: { lu: LectureTi
   const [envoi, setEnvoi] = useState(false);
   const deja = useLiveQuery(() => dejaRange(lu), [lu], false);
   useEffect(() => {
-    document.querySelector(".defile")?.scrollTo(0, 0);
+    enHaut();
     addEventListener("echo-retour", onFini);
     return () => removeEventListener("echo-retour", onFini);
   }, [onFini]);

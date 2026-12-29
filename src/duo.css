@@ -22,6 +22,8 @@ html:is(.duo-plie, .duo-ouvert) { touch-action: manipulation; }
   html.duo-rail.rail-left { --rail: max(56px, env(safe-area-inset-left, 0px)); --rail-haut: 90px; --rail-bas: calc(8px + env(safe-area-inset-bottom, 0px)); }
   /* Ouvert : la caméra est en haut à droite, les boutons en bas à droite. */
   html.duo-rail.duo-livre { --rail-haut: 164px; --rail-bas: calc(10px + env(safe-area-inset-bottom, 0px)); }
+  /* Ouvert et retourné : la caméra est en bas à gauche, les boutons en haut à gauche. */
+  html.duo-rail.duo-livre.rail-left { --rail-haut: max(10px, env(safe-area-inset-top, 0px)); --rail-bas: 164px; }
 }
 html.duo-haut { --barre: max(60px, env(safe-area-inset-top, 0px)); }
 
@@ -34,7 +36,7 @@ html.duo-rail.rail-left .capsule { left: 0; right: auto; padding: var(--rail-hau
 html.duo-haut .capsule { top: 0; bottom: auto; left: 0; right: 0; width: auto; height: var(--barre); padding: 0 12px; flex-direction: row-reverse; }
 /* Fermé, colonne à droite en paysage : tout s'inverse, l'étoile est en haut. */
 @media (orientation: landscape) {
-  html.duo-rail:not(.rail-left, .duo-livre) :is(.capsule, .fente) { flex-direction: column-reverse; }
+  html.duo-rail:is(:not(.rail-left, .duo-livre), .rail-left.duo-livre) :is(.capsule, .fente) { flex-direction: column-reverse; }
 }
 /* Une barre ne se réduit pas en défilant et ne rétrécit pas sous une feuille : elle s'efface seulement. */
 html.duo-barre .halo-capsule, html.duo-barre .capsule .sep { display: none; }
@@ -98,11 +100,16 @@ html.duo-barre .defile { padding-bottom: calc(20px + env(safe-area-inset-bottom,
   html.duo-plie.duo-rail .volet.deux { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   /* Les ingrédients restent en vue pendant que les étapes avancent. */
   html.duo-plie.duo-rail .cuisiner > .v-g { position: sticky; top: 12px; max-height: calc(100dvh - 24px); overflow-y: auto; }
+  /* Sous les minuteurs, qui restent en haut eux aussi (64 pt chacun) ; à partir de trois, la place manque : la liste défile avec la page. */
+  html.duo-plie.duo-rail .cuisiner:has(> .minuteurs) > .v-g { top: 80px; max-height: calc(100dvh - 92px); }
+  html.duo-plie.duo-rail .cuisiner:has(> .minuteurs > :nth-child(2)) > .v-g { top: 144px; max-height: calc(100dvh - 156px); }
+  html.duo-plie.duo-rail .cuisiner:has(> .minuteurs > :nth-child(3)) > .v-g { position: static; max-height: none; }
 }
 
 /* ---------- Ouvert en paysage : la double page. Le pli est au milieu de l'écran (50vw) ; 36 pt libres de chaque côté. ---------- */
 html.duo-livre { --pli: 36px; --bord-g: 28px; --bord-d: 28px; --msg-g: 28px; --msg-d: calc(50vw + var(--pli)); }
 html.duo-livre.duo-rail { --bord-d: var(--rail); }
+html.duo-livre.duo-rail.rail-left { --bord-g: var(--rail); --bord-d: 28px; --msg-g: calc(var(--rail) + 8px); --msg-d: calc(50vw + var(--pli)); }
 html.duo-livre .cadre { max-width: none; }
 
 /* Une page à deux volets : chacun défile chez lui, le titre et les onglets restent en haut de la page de gauche. */
@@ -120,6 +127,7 @@ html.duo-livre .v-d { grid-column: 2; grid-row: 1 / -1; padding: calc(env(safe-a
 html.duo-livre.duo-haut .v-d, html.duo-livre.duo-haut main.cadre:has(.volet) > .entete { padding-top: 8px; }
 /* Les bandes qui défilent de côté restent dans leur page. */
 html.duo-livre .volet :is(.foyer-direct, .rayons) { margin-inline: 0; padding-inline: 0; }
+html.duo-livre.rail-left .volet :is(.semaine-nav, .budget-mois) { margin-left: 0; }
 /* Sans page derrière qui défile, la bande givrée du haut n'a rien à cacher. */
 html.duo-livre .scene:has(.volet)::before { display: none; }
 
@@ -129,11 +137,13 @@ html.duo-livre main.cadre:not(:has(.volet)) > :not(.cadre) { width: calc(50% - v
 html.duo-livre main.cadre > .cadre:not(:has(.volet, > .reglage-page)), html.duo-livre .reglage-page:not(:has(.volet), .volet *) { display: block; columns: 2; column-gap: calc(2 * var(--pli)); }
 html.duo-livre main.cadre > .cadre:not(:has(.volet, > .reglage-page)) > *, html.duo-livre .reglage-page:not(:has(.volet), .volet *) > * { break-inside: avoid; margin-bottom: 12px; }
 /* Un bouton collé en bas a besoin d'une seule colonne : la page reste à gauche du pli. */
-html.duo-livre main.cadre > .cadre:has(.ticket-pied), html.duo-livre .reglage-page:has(> .ticket-pied) { display: flex; columns: auto; width: calc(50% - var(--pli)); }
+html.duo-livre main.cadre > .cadre:has(.ticket-pied), html.duo-livre .reglage-page:has(.ticket-pied) { display: flex; columns: auto; }
+html.duo-livre main.cadre > .cadre:has(.ticket-pied) { width: calc(50% - var(--pli)); margin-left: 0; margin-right: auto; }
 
 /* Ce qui s'ouvre par-dessus tient sur la page de droite ; les messages, sur celle de gauche. */
 html.duo-livre :is(.feuille, .resume, .gouts, .barre-bas) { left: calc(50vw + var(--pli)); right: calc(var(--rail, 6px) + 8px); }
-html.duo-livre .bandeau-maj { left: var(--bord-g); right: calc(50vw + var(--pli)); }
+html.duo-livre.rail-left.duo-rail :is(.feuille, .resume, .gouts, .barre-bas) { left: calc(50vw + var(--pli)); right: 14px; }
+html.duo-livre:is(*, .rail-left.duo-rail) .bandeau-maj { left: var(--bord-g); right: calc(50vw + var(--pli)); }
 html.duo-livre .menu { left: calc(50vw + var(--pli)); }
 html.duo-livre [data-sonner-toaster] { left: var(--bord-g) !important; right: auto !important; transform: none !important; width: calc(50vw - var(--bord-g) - var(--pli)) !important; }
 html.duo-livre [data-sonner-toaster] > [data-sonner-toast] { width: 100%; }

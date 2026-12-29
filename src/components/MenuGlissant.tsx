@@ -5,7 +5,7 @@ import { ChevronLeft, Settings } from "pulsoicon-react";
 import { poserFente, useBarreDuo } from "../lib/duo";
 import { RESSORTS, frottement, raideur } from "../lib/ressorts";
 import { garderLaPlace } from "../lib/ancre";
-import { GRAND_ECRAN } from "../lib/largeur";
+import { estGrandEcran, GRAND_ECRAN } from "../lib/largeur";
 
 // Le menu glissant : la page vit devant, le menu derrière, en coulisses.
 // Ouvrir le menu = pousser la page vers la gauche ; elle recule, pivote et devient une carte.
@@ -49,7 +49,7 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
     const point = r.point.current!, bascule = r.bascule.current!, defile = r.defile.current!, lumiere = r.lumiere.current!, capsule = r.capsule.current!;
     const reduit = matchMedia("(prefers-reduced-motion: reduce)");
     // V2 (IP2) : sur grand écran, le menu est une barre fixe à gauche (finitions.css) : il ne s'ouvre ni ne se ferme, la page ne bouge pas.
-    const grand = matchMedia(GRAND_ECRAN);
+    const grandChange = matchMedia(GRAND_ECRAN), grand = { get matches() { return estGrandEcran(); } };
     const vibrer = (ms = 8) => { try { vibrerPartout(ms); } catch { /* rien */ } };
     const estOuvert = () => racine.classList.contains("menu-ouvert");
     const lignes = () => [...liste.querySelectorAll<HTMLAnchorElement>(".ligne")];
@@ -278,7 +278,7 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
         if (!estOuvert() && p < 0.01 && dx * S < 0) {
           // Vers la droite, menu fermé : sur une sous-page (elle montre le bouton retour), c'est le retour ; ailleurs, rien.
           // On attend la fin du geste : seul un vrai glisser (assez long, bien horizontal) compte comme retour.
-          if (scene.querySelector(".retour, .retour-agenda, .reglage-page") && !defileDeCote(g.cible)) { g.retour = [dx, dy]; if (e.cancelable) e.preventDefault(); suivreRetour(dx, dy); } else g = null;
+          if (scene.querySelector(racine.classList.contains("duo-livre") ? ".retour, .retour-agenda" : ".retour, .retour-agenda, .reglage-page") && !defileDeCote(g.cible)) { g.retour = [dx, dy]; if (e.cancelable) e.preventDefault(); suivreRetour(dx, dy); } else g = null;
           return;
         }
         if (grand.matches) { g = null; return; }
@@ -320,7 +320,7 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
     on(window, "resize", () => { rendu(); marquer(false); });
 
     // Passer d'un grand écran à un petit (fenêtre réduite, iPad tourné) : le menu se range derrière la page, et inversement.
-    on(grand, "change", () => {
+    on(grandChange, "change", () => {
       if (grand.matches && estOuvert()) { racine.classList.remove("menu-ouvert"); defile.inert = false; bascule.setAttribute("aria-expanded", "false"); bascule.setAttribute("aria-label", "Ouvrir le menu"); }
       cancelAnimationFrame(rafId); rafId = 0; p = cible = v = 0;
       menu.inert = !grand.matches;

@@ -75,7 +75,8 @@ export function Semaine({ now, noms, proprio, prochaine, setProchaine, onBatch, 
         <button type="button" aria-label="La semaine prochaine" data-va="apres" disabled={prochaine} onClick={() => { vibrer(4); setProchaine(true); setOuvert(null); }}><ChevronRight size={18} strokeWidth={2.4} animated={false} /></button>
       </div>
   );
-  if (!charge) return <>{avant}{tete}</>;
+  // Les mêmes volets pendant la lecture : « Ce soir » reste en place quand on change de semaine.
+  if (!charge) return <><div className="volet v-g">{avant}{tete}</div><div className="volet v-d" /></>;
 
   return (
     <>

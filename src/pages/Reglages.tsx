@@ -51,7 +51,7 @@ export function Reglages(props: { taches: Tache[]; noms: Noms; masques: string[]
   const relie = !!useReglage<Foyer | null>("foyer", null);
   const now = useMaintenant();
   const haut = () => document.querySelector(".defile")?.scrollTo(0, 0);
-  const ouvrir = (t: Theme | string) => { setTheme(t); haut(); };
+  const ouvrir = (t: Theme | string) => { setTheme(t); if (!livre) haut(); };
   const fermer = () => { setTheme(null); haut(); };
   // Ouvert depuis ailleurs (« d'après : … » sous une réponse d'Echo, V2 EC9) : « reglages/echo » ouvre la page d'Echo.
   useEffect(() => {
@@ -74,7 +74,7 @@ export function Reglages(props: { taches: Tache[]; noms: Noms; masques: string[]
   return (
     <>
     {(livre || !vu) && <div className="volet v-g"><Sommaire {...props} onOuvrir={ouvrir} ouvert={livre ? vu : null} /></div>}
-    {vu && <div className="volet v-d"><div className="reglage-page" key={vu}>
+    {vu && <div className="volet v-d" key={vu}><div className="reglage-page">
       {!livre && <button type="button" className="retour" onClick={fermer}><ChevronLeft size={20} strokeWidth={2.2} />Réglages</button>}
       <h2 className="reglage-titre">{module?.libelle ?? TITRES[vu as Theme]}</h2>
       {module?.Reglages && <module.Reglages noms={noms} proprio={proprio} now={now} aller={() => {}} ouvrir={() => {}} />}

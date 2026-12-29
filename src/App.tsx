@@ -40,6 +40,7 @@ import { suivreOuvertures } from "./lib/ouverture";
 import { Secours } from "./components/Secours";
 import { HorsLigne } from "./components/HorsLigne";
 import { EVT_PHOTO } from "./lib/echo/discussions";
+import { enHaut } from "./lib/defilement";
 
 // Un lien d'invitation (#rejoindre=…) ouvre l'accueil : le code est lu à part (src/lib/invitation.ts).
 // Une notification peut ouvrir une partie d'un module (#cuisine/semaine) : la page est le module (src/lib/ouverture.ts).
@@ -175,7 +176,7 @@ export default function App() {
       // Changer de module ne laisse pas de trace dans l'historique : le geste retour de l'iPhone
       // (glisser depuis le bord gauche) ne saute plus d'un module à l'autre au hasard.
       history.replaceState(null, "", "#" + id);
-      document.querySelector(".defile")?.scrollTo(0, 0);
+      enHaut();
     } else dispatchEvent(new CustomEvent("echo-retour", { detail: "debut" })); // rechoisir la page ouverte ramène à son début (sommaire des Réglages)
     setPage(id);
   };
