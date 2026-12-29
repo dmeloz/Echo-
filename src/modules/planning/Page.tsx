@@ -81,7 +81,7 @@ export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: Conte
   const [ajuste, setAjuste] = useState<{ jour?: [string, string]; heure?: [string, string] }>({});
   const lu = phrase.trim() ? comprendre(phrase, noms, now, proprio) : null;
   const apercu: Apercu | null = lu && {
-    titre: lu.titre, qui: lu.qui, evt: !lu.repete && estEvenement(lu.titre, lu.heure),
+    titre: lu.titre, qui: lu.qui, evt: !lu.repete && estEvenement(lu.titre, lu.heure, lu.jour === today),
     jour: ajuste.jour?.[0] === lu.jour ? ajuste.jour[1] : lu.jour,
     heure: ajuste.heure?.[0] === lu.heure ? ajuste.heure[1] : lu.heure,
   };

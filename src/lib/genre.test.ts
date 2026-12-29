@@ -26,4 +26,15 @@ describe("estEvenement", () => {
     expect(estEvenement("Prendre rendez-vous chez le dentiste", "")).toBe(false);
     expect(estEvenement("Penser à appeler le dentiste", "")).toBe(false);
   });
+  it("un nom ou un mot en -er, -ir, -re n'est pas un geste", () => {
+    for (const t of ["Notaire", "Pierre et Julie", "Claire", "Premier cours", "Plombier", "Soirée jeux"]) expect(estEvenement(t, "14:00")).toBe(true);
+    for (const t of ["Trier les papiers", "Rendre les livres", "Finir la lessive", "Faire le plein"]) expect(estEvenement(t, "14:00")).toBe(false);
+  });
+  it("sans heure, une chose à faire qui parle d'une occasion reste une tâche", () => {
+    for (const t of ["Cadeau anniversaire maman", "Billets de train", "Entretien voiture"]) expect(estEvenement(t, "")).toBe(false);
+  });
+  it("pour aujourd'hui sans heure : une tâche, que l'accueil montre", () => {
+    expect(estEvenement("Resto", "", true)).toBe(false);
+    expect(estEvenement("Resto", "20:00", true)).toBe(true);
+  });
 });

@@ -105,10 +105,11 @@ export async function rangerTicket(lu: LectureTicket, gardees: LigneTicket[], no
       else {
         // Un produit suivi et fini (V2, CU5) revient de zéro : les unités achetées, pas une de plus.
         const nb = present.vide ? q.nb : present.nb || q.nb ? Math.min(99, (present.nb ?? 1) + (q.nb ?? 1)) : undefined;
-        if (neufs.includes(present)) { if (nb) present.nb = nb; continue; }
-        if (present.avant === avant && !present.reste && !present.vide && present.nb === nb) continue;
+        if (neufs.includes(present)) { if (nb) present.nb = nb; if (q.qte && !present.qte) present.qte = q.qte; continue; }
+        // Ce que tu as répondu à « Combien ? » passe devant l'ancienne quantité.
+        const qte = l.dit ? q.qte ?? present.qte : present.qte ?? q.qte;
+        if (present.avant === avant && !present.reste && !present.vide && present.nb === nb && present.qte === qte) continue;
         if (!anciens.some((a) => a.id === present.id)) anciens.push({ ...present });
-        const qte = present.qte ?? q.qte;
         await db.cuisine_stock.update(present.id, { avant, reste: undefined, vide: undefined, nb, ...(qte ? { qte } : {}) });
         Object.assign(present, { avant, reste: undefined, vide: undefined, nb, qte });
       }

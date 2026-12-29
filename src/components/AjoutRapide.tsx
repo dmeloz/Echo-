@@ -30,6 +30,7 @@ export function AjoutRapide({ noms, proprio, now, onDetails }: Props) {
   const [choisi, setChoisi] = useState<Partial<Brouillon>>({});
   const [photos, setPhotos] = useState<Blob[]>([]);
   const [panneau, setPanneau] = useState<Panneau>("");
+  const enPreparation = useRef<Array<Promise<Blob[]>>>([]); // les photos de ce brouillon encore en train d'être réduites
   const vignettes = useMemo(() => photos.map((p) => URL.createObjectURL(p)), [photos]);
   useEffect(() => () => vignettes.forEach((u) => URL.revokeObjectURL(u)), [vignettes]);
 
@@ -37,16 +38,18 @@ export function AjoutRapide({ noms, proprio, now, onDetails }: Props) {
   const lu = sansLus(compris);
   const reuni: Brouillon = { ...lu, note: note.trim(), ...choisi };
   // Un événement ne se répète pas dans Echo : une phrase qui se répète reste une tâche.
-  const evt = choisi.evt ?? (!reuni.repete && estEvenement(reuni.titre, reuni.heure));
+  const evt = choisi.evt ?? (!reuni.repete && estEvenement(reuni.titre, reuni.heure, reuni.jour === auJour(0, now)));
   const brouillon: Brouillon = { ...reuni, evt, repete: evt ? "" : reuni.repete, niveau: evt ? null : reuni.niveau, soir: !evt && !reuni.heure && reuni.jour === auJour(0, now) && reuni.soir ? true : undefined };
 
-  const vider = () => { setTexte(""); setNote(""); setChoisi({}); setPhotos([]); setPanneau(""); };
+  const vider = () => { setTexte(""); setNote(""); setChoisi({}); setPhotos([]); setPanneau(""); enPreparation.current = []; };
   const fermer = () => { vider(); setOuvert(false); champ.current?.blur(); };
   const enregistrer = async () => {
     if (!texte.trim()) return;
-    const garde = { texte, note, choisi, photos };
+    const garde = { texte, note, choisi, photos }, attendues = enPreparation.current;
     vider();
     try {
+      // Une photo encore en préparation part avec sa tâche, jamais avec la suivante.
+      if (attendues.length) garde.photos = [...photos, ...(await Promise.all(attendues)).flat()];
       await ajouter(brouillon, garde.photos);
     } catch {
       // Rien n'est perdu : ce qui était écrit revient dans la ligne.
@@ -79,7 +82,7 @@ export function AjoutRapide({ noms, proprio, now, onDetails }: Props) {
 
   return (
     <form ref={cadre} className={`ajout-rapide${ouvert ? " g ouvert" : ""}`} autoComplete="off"
-      onSubmit={(e) => { e.preventDefault(); if (texte.trim()) { void enregistrer(); champ.current?.focus(); } else fermer(); }}
+      onSubmit={(e) => { e.preventDefault(); if (texte.trim()) { void enregistrer(); champ.current?.focus(); } else if (note.trim() || photos.length || enPreparation.current.length || Object.keys(choisi).length) champ.current?.focus(); else fermer(); }}
       onFocus={() => setOuvert(true)}
       // Un bouton du cadre ne prend pas le curseur : le clavier reste levé.
       onMouseDown={(e) => { if ((e.target as Element).closest("button")) e.preventDefault(); }}
@@ -89,7 +92,7 @@ export function AjoutRapide({ noms, proprio, now, onDetails }: Props) {
         <label className="vh" htmlFor={ID_AJOUT_RAPIDE}>Ajouter une tâche ou un événement</label>
         <input id={ID_AJOUT_RAPIDE} ref={champ} className="saisie" maxLength={140} enterKeyHint="done"
           placeholder={ouvert ? "Dentiste jeudi 14 h" : "Ajouter une tâche"} value={texte} onChange={(e) => setTexte(e.target.value)} />
-        {ouvert && <button type="button" className="rond-champ ar-details" aria-label="Tous les détails" onClick={() => { const p = photos; onDetails(texte.trim() ? brouillon : { ...brouillon, titre: "" }, p); fermer(); }}><Info size={22} strokeWidth={1.9} /></button>}
+        {ouvert && <button type="button" className="rond-champ ar-details" aria-label="Tous les détails" onClick={async () => { const pre = texte.trim() ? brouillon : { ...brouillon, titre: "" }, attendues = enPreparation.current; fermer(); onDetails(pre, attendues.length ? [...photos, ...(await Promise.all(attendues)).flat()] : photos); }}><Info size={22} strokeWidth={1.9} /></button>}
       </div>
       {ouvert && <>
         <div className="ar-ligne ar-note">
@@ -112,13 +115,17 @@ export function AjoutRapide({ noms, proprio, now, onDetails }: Props) {
             {outil("heure", <Clock {...taille} />, "Heure", brouillon.heure ? heureFr(brouillon.heure) : "")}
             {outil("qui", <User {...taille} />, "Pour qui", brouillon.qui === proprio ? "" : pourQui(brouillon.qui))}
             {!evt && outil("repete", <Repeat {...taille} />, "Répéter", brouillon.repete ? majuscule(REPETES[brouillon.repete]) : "")}
-            {!evt && <button type="button" className="ar-outil" aria-label="Important" aria-pressed={brouillon.niveau === 2} data-pose={brouillon.niveau === 2} onClick={() => choisir({ niveau: brouillon.niveau === 2 ? null : 2 }, true)}><Flag {...taille} /></button>}
+            {!evt && <button type="button" className="ar-outil" aria-label="Important" aria-pressed={brouillon.niveau === 2} data-pose={brouillon.niveau === 2} onClick={() => choisir(brouillon.niveau === 2 ? { niveau: null } : { niveau: 2, evt: false }, true)}><Flag {...taille} /></button>}
             <button type="button" className="ar-outil" aria-label="Ajouter une photo" data-pose={photos.length > 0} onClick={() => choixPhoto.current?.click()}><Camera {...taille} /></button>
           </div>
           <input ref={choixPhoto} type="file" accept="image/*" multiple hidden aria-label="Choisir une photo" onChange={async (e) => {
             const fichiers = [...(e.target.files || [])];
             e.target.value = "";
-            const reduites = await Promise.all(fichiers.map((f) => reduirePhoto(f)));
+            const lot = enPreparation.current, travail = Promise.all(fichiers.map((f) => reduirePhoto(f)));
+            lot.push(travail);
+            const reduites = await travail;
+            if (enPreparation.current !== lot) return; // déjà parties avec leur tâche
+            lot.splice(lot.indexOf(travail), 1);
             setPhotos((l) => [...l, ...reduites]);
           }} />
           <button type="submit" className="rond-champ plein" disabled={!texte.trim()} aria-label={texte.trim() ? `Ajouter « ${brouillon.titre} »` : "Ajouter"}><Check size={20} strokeWidth={2.4} animated={false} /></button>
