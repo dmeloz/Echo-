@@ -9,7 +9,7 @@ import { ErreurLecture } from "../../lib/lecture";
 import { autre, type Noms, type Personne, type Qui } from "../../lib/types";
 import type { DocumentLu } from "../../../supabase/functions/lire-agenda/nettoyer";
 import { Coche } from "../../components/Coche";
-import { MAX_TEXTE, brouillonDe, corriger, dejaLa, lignesDe, lireDocument, type Ligne } from "./document";
+import { MAX_TEXTE, brouillonDe, corriger, dejaLa, lignesDe, lireDocument, type Ligne } from "./lireDocument";
 import { enHaut } from "../../lib/defilement";
 
 // Le bouton de l'Agenda. Il n'existe que si Echo peut lire (téléphone relié au foyer, ou code écrit).

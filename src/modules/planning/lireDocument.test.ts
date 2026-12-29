@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { brouillonDe, corriger, dejaLa, lignesDe, type Ligne } from "./document";
+import { brouillonDe, corriger, dejaLa, lignesDe, type Ligne } from "./lireDocument";
 import type { Tache } from "../../lib/types";
 import { estPdf, preparerDocument } from "../../lib/lecture";
 
