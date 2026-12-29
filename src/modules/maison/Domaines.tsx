@@ -54,10 +54,12 @@ function Detail({ d, noms, proprio, onFermer }: Ctx & { d: Domaine; onFermer: ()
   );
 }
 
-export function Domaines({ noms, proprio }: Ctx) {
+// L'état vient de la page : ouvrir ou tourner l'iPhone Duo change le bloc de volet, et ce qu'on tape reste.
+export interface EtatDomaines { ouvert: string | null; texte: string }
+export function Domaines({ noms, proprio, etat, onEtat }: Ctx & { etat: EtatDomaines; onEtat: (x: EtatDomaines) => void }) {
   const domaines = useLiveQuery(() => db.maison_domaines.toArray(), [], undefined);
-  const [ouvert, setOuvert] = useState<string | null>(null);
-  const [texte, setTexte] = useState("");
+  const { ouvert, texte } = etat;
+  const setOuvert = (x: string | null) => onEtat({ ...etat, ouvert: x }), setTexte = (x: string) => onEtat({ ...etat, texte: x });
   if (!domaines) return null;
   const tries = [...domaines].sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
   const proposes = DOMAINES_PROPOSES.filter((n) => !domaines.some((d) => memeNom(d.nom, n)));

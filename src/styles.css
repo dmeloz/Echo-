@@ -354,7 +354,7 @@ details.faites summary { padding: 6px 4px; color: var(--discret); }
 @media (prefers-reduced-motion: reduce) {
   .lueur.l1, .lueur.l2, .lueur.l3 { animation: none; } /* aussi précis que .lueur.l1 plus haut, sinon la règle perd */
   .barre-bas { transition-property: opacity; } /* la barre d'écriture s'efface sans glisser */
-  .respire, .respire .glisse, .tremble, .arrivee > *, .sceau *, .trace-respire, .squelette i, .reglage-page { animation: none !important; }
+  .respire, .respire .glisse, .tremble, .arrivee > *, .volet > *, .sceau *, .trace-respire, .squelette i, .reglage-page { animation: none !important; }
   .point, .interrupteur::before, .interrupteur::after, .capsule, .capsule button, .bascule path, .zone-echo, .barre-bas .ajout, .ligne, .feuille, .toast { transition-duration: 0s !important; }
   .echo-btn.ecoute::after, .ajout .ecoute-ic { animation: none; }
 }
@@ -501,6 +501,14 @@ details.faites summary { padding: 6px 4px; color: var(--discret); }
 .arrivee > :nth-child(4) { animation-delay: calc(var(--m-cascade) * 3); }
 .arrivee > :nth-child(5) { animation-delay: calc(var(--m-cascade) * 4); }
 .arrivee > :nth-child(n+6) { animation-delay: calc(var(--m-cascade) * 5); }
+/* Les volets (<div class="volet v-g"> et "volet v-d") : les deux pages de l'iPhone Duo (src/duo.css). Partout ailleurs, ils ne comptent pas. */
+.volet { display: contents; }
+.volet > * { animation: apparition var(--m-apparition) var(--douce) both; }
+.volet > :nth-child(2) { animation-delay: calc(var(--m-cascade) * 1); }
+.volet > :nth-child(3) { animation-delay: calc(var(--m-cascade) * 2); }
+.volet > :nth-child(4) { animation-delay: calc(var(--m-cascade) * 3); }
+.volet > :nth-child(n+5) { animation-delay: calc(var(--m-cascade) * 4); }
+.reglage-page > .volet > * { animation: none; }
 @keyframes apparition { from { opacity: var(--op, 0); translate: var(--dx, 0px) var(--dy, 10px); } } /* --dx, --dy : le sens d'arrivée (finitions.css, lot 2) */
 
 /* Geste 1, « elle respire » : c'est fait */
@@ -602,7 +610,7 @@ details.faites summary { padding: 6px 4px; color: var(--discret); }
 .focus-haut .lab { flex: 1; }
 .tourner { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--discret); display: grid; place-items: center; }
 .tourner:active { background: rgb(18 40 58 / .06); }
-.arrivee > .focus.deja-tournee { animation: none; }
+:is(.arrivee, .volet) > .focus.deja-tournee { animation: none; }
 .focus.tourne-sort { animation: carte-sort 170ms ease-in forwards; }
 .focus.tourne-entre { animation: carte-entre 320ms var(--douce); }
 @keyframes carte-sort { to { transform: perspective(900px) rotateY(88deg); } }
@@ -852,6 +860,7 @@ button.bandeau-travail { border: 0; width: 100%; text-align: left; font: inherit
 /* ===== Réglages : sommaire et sous-pages ===== */
 .sommaire { display: flex; flex-direction: column; padding: var(--e2); }
 .sommaire-ligne { display: flex; align-items: center; gap: var(--e5); width: 100%; padding: 11px 10px; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: 0; }
+.sommaire-ligne[aria-current="true"] { background: rgb(44 102 248 / .08); }
 .sommaire-ligne + .sommaire-ligne { border-top: 1px solid var(--trait); }
 .sommaire-ligne:first-child { border-radius: var(--r3) var(--r3) 0 0; }
 .sommaire-ligne:last-child { border-radius: 0 0 var(--r3) var(--r3); }

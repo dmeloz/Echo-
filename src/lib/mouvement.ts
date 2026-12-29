@@ -4,6 +4,8 @@
 //    (data-va sur le bouton) : pareil. html[data-sens] le dit, finitions.css fait le reste.
 //    Le sens ne dure que le temps de l'arrivée, puis tout revient au mouvement de base (monter doucement).
 // 2. Le chemin du retour : une sous-page s'ouvre en haut, et le retour ramène là où l'on était dans la page d'avant.
+import { enHaut, placeActuelle, revenirA } from "./defilement";
+
 export type Sens = "droite" | "gauche" | "retour" | "avant" | "apres";
 
 const DUREE = 700; // la plus longue arrivée (cascade comprise) est finie avant
@@ -36,11 +38,11 @@ export function sensDuChoix(avant: number, apres: number): Sens | null {
   return apres > avant ? "droite" : "gauche";
 }
 
-// La mémoire du chemin : pour chaque page quittée vers une sous-page, la hauteur où l'on était.
+// La mémoire du chemin : pour chaque page quittée vers une sous-page, la place où l'on était (la page et ses volets).
 // Une page se reconnaît à son module et au mot de son bouton retour (rien pour la page de départ).
-export interface Etape { page: string; haut: number }
+export interface Etape { page: string; haut: number[] }
 // Au retour : la hauteur à retrouver pour la page où l'on arrive, et ce qui reste du chemin.
-export function reprendre(pile: Etape[], page: string): { haut: number | null; pile: Etape[] } {
+export function reprendre(pile: Etape[], page: string): { haut: number[] | null; pile: Etape[] } {
   const i = pile.map((e) => e.page).lastIndexOf(page);
   return i < 0 ? { haut: null, pile } : { haut: pile[i].haut, pile: pile.slice(0, i) };
 }
@@ -48,7 +50,6 @@ export function reprendre(pile: Etape[], page: string): { haut: number | null; p
 // À lancer une fois, au démarrage. Écoute en « capture » : le sens est posé avant que la page ne change.
 export function suivreMouvement() {
   let pile: Etape[] = [], module = location.hash;
-  const defile = () => document.querySelector<HTMLElement>(".defile");
   const bouton = () => document.querySelector(".scene .retour, .scene .retour-agenda");
   const ici = () => `${location.hash}|${bouton()?.textContent?.trim() ?? ""}`;
   // Changer de module efface le chemin : on ne « revient » pas d'un module à l'autre.
@@ -63,7 +64,7 @@ export function suivreMouvement() {
       if (page === avant) return;
       const suite = reprendre(pile, page);
       pile = suite.pile;
-      if (suite.haut !== null) defile()?.scrollTo(0, suite.haut);
+      if (suite.haut !== null) revenirA(suite.haut);
     });
   };
 
@@ -83,14 +84,14 @@ export function suivreMouvement() {
     }
     // Ce toucher ouvre-t-il une sous-page ? On le voit à l'image suivante : un bouton retour est apparu (ou a changé de mot).
     memeModule();
-    const avant = ici(), haut = defile()?.scrollTop ?? 0;
+    const avant = ici(), haut = placeActuelle();
     requestAnimationFrame(() => {
       // Plus de bouton retour : on est sur la page de départ, il n'y a plus de chemin à garder
       // (une sous-page fermée autrement, par « Enregistrer » ou un onglet, ne laisse pas de vieille hauteur).
       if (!bouton()) { pile = []; return; }
       if (location.hash !== module || ici() === avant) return;
       pile = [...pile.slice(-7), { page: avant, haut }];
-      defile()?.scrollTo(0, 0);
+      enHaut();
     });
   }, true);
   // Le geste (glisser vers la droite) et le menu envoient « echo-retour » : même chemin que le bouton retour.

@@ -100,6 +100,7 @@ export function Stock({ now, lieu, setLieu, onTicket, onScanner }: ContexteModul
 
   return (
     <>
+      <div className="volet v-g">
       <PhotoTicket onLu={onTicket} />
       <button type="button" className="g ligne-lien" onClick={onScanner}>
         <span className="tuile-icone" aria-hidden="true"><ScanBarcode size={18} strokeWidth={1.8} animated={false} /></span>
@@ -134,6 +135,8 @@ export function Stock({ now, lieu, setLieu, onTicket, onScanner }: ContexteModul
           )}
         </section>
       )}
+      </div>
+      <div className="volet v-d">
       {/* V2 (UN4) : un stock tout vide a un seul état vide, pas quatre tuiles « Vide ». Les lieux restent là pour ajouter à la main. */}
       {lus === undefined ? null : !produits.length ? (
         <section className="g vide">
@@ -156,6 +159,7 @@ export function Stock({ now, lieu, setLieu, onTicket, onScanner }: ContexteModul
         })}
       </div>}
       {(dernier || produits.length > 0) && <p className="note-donnees">{dernier ? `Dernier ticket : ${[dernier.magasin, libelleJour(dernier.date, now).toLowerCase(), dernier.total ? montant(dernier.total, dernier.monnaie) : ""].filter(Boolean).join(", ")}.` : "Pas besoin de tout noter : la photo du ticket remplit le stock, et tu peux ajouter à la main ce que tu veux suivre."}</p>}
+      </div>
     </>
   );
 }

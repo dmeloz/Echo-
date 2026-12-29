@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import { confirmer, echecEcriture } from "../../lib/messages";
 import { useState } from "react";
@@ -42,7 +43,8 @@ export function FormGouts({ qui, depart, onFini, onPlusTard }: { qui: Personne; 
 
 // La première fois qu'on ouvre Cuisine : le questionnaire arrive en popup.
 export function PopupGouts({ noms, proprio, onFini }: ContexteModule & { onFini: () => void }) {
-  return (
+  // Hors des volets : le voile couvre toute la page, même quand la page est faite de deux volets.
+  return createPortal(
     <>
       <div className="resume-fond" aria-hidden="true" />
       <div className="gouts" role="dialog" aria-modal="true" aria-labelledby="gouts-titre">
@@ -50,7 +52,9 @@ export function PopupGouts({ noms, proprio, onFini }: ContexteModule & { onFini:
         <p>Trois questions pour qu'Echo propose des repas qui te plaisent. Tu pourras changer tes réponses dans les Réglages.</p>
         <FormGouts qui={proprio} depart={null} onFini={() => { onFini(); toast("C'est noté"); }} onPlusTard={onFini} />
       </div>
-    </>
+    </>,
+    // Dans la scène, pas dans <body> : en aperçu depuis le menu, il reste dans la carte de la page.
+    document.querySelector(".scene") ?? document.body,
   );
 }
 

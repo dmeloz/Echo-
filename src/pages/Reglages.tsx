@@ -1,3 +1,4 @@
+import { enHaut } from "../lib/defilement";
 import { useEffect, useState } from "react";
 import { confirmer, echecEcriture, quandFait } from "../lib/messages";
 import { Bell, Calendar, CalendarDays, ChevronLeft, ChevronRight, HardDrive, House, LayoutGrid, RefreshCw, ShoppingBasket, SlidersHorizontal, Sparkles, Users, Wallet } from "pulsoicon-react";
@@ -17,6 +18,7 @@ import { fichiersBudget } from "../modules/budget/export";
 import { annulables, annulerDuJournal, DUREE_RETOUR } from "../lib/echo/retour";
 import { NOUVEAUTES } from "../lib/echo/nouveautes";
 import { estConnecte, inviter, type Foyer, type Membre } from "../sync/moteur";
+import { useLivre } from "../lib/duo";
 import { MODULES, basculerModule, useModulesActifs } from "../modules/registre";
 import { exporter, importer, preparerSauvegarde } from "../data/sauvegarde";
 import { COUPES, RAPPELS_DEFAUT, SOIR_DEFAUT, envoyerTest, jourRepas, reglerRappels, soirDe, suivreRepas, type Rappels } from "../data/rappels";
@@ -46,11 +48,11 @@ const avecReglages = (masques: string[]) => MODULES.filter((m) => m.etat === "co
 // Rien n'est écrit dans l'historique du navigateur : le geste retour de l'iPhone n'a ainsi rien à « rejouer ».
 export function Reglages(props: { taches: Tache[]; noms: Noms; masques: string[]; proprio: Personne; onGuide: () => void; onRelier: () => void }) {
   const [theme, setTheme] = useState<Theme | string | null>(null);
+  const livre = useLivre();
   const relie = !!useReglage<Foyer | null>("foyer", null);
   const now = useMaintenant();
-  const haut = () => document.querySelector(".defile")?.scrollTo(0, 0);
-  const ouvrir = (t: Theme | string) => { setTheme(t); haut(); };
-  const fermer = () => { setTheme(null); haut(); };
+  const ouvrir = (t: Theme | string) => { setTheme(t); if (!livre) enHaut(); };
+  const fermer = () => { setTheme(null); enHaut(); };
   // Ouvert depuis ailleurs (« d'après : … » sous une réponse d'Echo, V2 EC9) : « reglages/echo » ouvre la page d'Echo.
   useEffect(() => {
     const prendre = () => { const p = lireOuverture("reglages"); if (p && (p in TITRES || avecReglages(props.masques).some((m) => m.id === p))) setTheme(p); finirOuverture("reglages"); };
@@ -60,26 +62,30 @@ export function Reglages(props: { taches: Tache[]; noms: Noms; masques: string[]
   }, [props.masques]);
   useEffect(() => {
     if (!theme) return;
-    const retour = () => { setTheme(null); haut(); };
+    const retour = () => { setTheme(null); enHaut(); };
     addEventListener("echo-retour", retour);
     return () => removeEventListener("echo-retour", retour);
   }, [theme]);
 
-  if (!theme) return <Sommaire {...props} onOuvrir={ouvrir} />;
   const { taches, noms, masques, proprio, onGuide, onRelier } = props;
-  const module = avecReglages(masques).find((m) => m.id === theme);
+  // iPhone Duo ouvert en paysage : le sommaire reste sur la page de gauche, le thème choisi est à droite (le foyer pour commencer ; dès qu'on y touche, il reste choisi si on referme).
+  const vu = theme ?? (livre ? "foyer" : null);
+  const module = avecReglages(masques).find((m) => m.id === vu);
   return (
-    <div className="reglage-page" key={theme}>
-      <button type="button" className="retour" onClick={fermer}><ChevronLeft size={20} strokeWidth={2.2} />Réglages</button>
-      <h2 className="reglage-titre">{module?.libelle ?? TITRES[theme as Theme]}</h2>
+    <>
+    {(livre || !vu) && <div className="volet v-g"><Sommaire {...props} onOuvrir={ouvrir} ouvert={livre ? vu : null} /></div>}
+    {vu && <div className="volet v-d" key={vu} onPointerDownCapture={() => { if (!theme) setTheme(vu); }}><div className="reglage-page">
+      {!livre && <button type="button" className="retour" onClick={fermer}><ChevronLeft size={20} strokeWidth={2.2} />Réglages</button>}
+      <h2 className="reglage-titre">{module?.libelle ?? TITRES[vu as Theme]}</h2>
       {module?.Reglages && <module.Reglages noms={noms} proprio={proprio} now={now} aller={() => {}} ouvrir={() => {}} />}
-      {theme === "foyer" && <SectionFoyer noms={noms} proprio={proprio} onRelier={onRelier} />}
-      {theme === "echo" && <SectionEcho />}
-      {theme === "notifications" && <SectionNotifications noms={noms} proprio={proprio} />}
-      {theme === "agenda" && <><SectionMomentsLibres autre={noms[autre(proprio)]} /><SectionTrajets /><SectionIcloud relie={relie} /></>}
-      {theme === "modules" && <SectionModules masques={masques} />}
-      {theme === "app" && <SectionApp taches={taches} onGuide={onGuide} />}
-    </div>
+      {vu === "foyer" && <SectionFoyer noms={noms} proprio={proprio} onRelier={onRelier} />}
+      {vu === "echo" && <SectionEcho />}
+      {vu === "notifications" && <SectionNotifications noms={noms} proprio={proprio} />}
+      {vu === "agenda" && <><SectionMomentsLibres autre={noms[autre(proprio)]} /><SectionTrajets /><SectionIcloud relie={relie} /></>}
+      {vu === "modules" && <SectionModules masques={masques} />}
+      {vu === "app" && <SectionApp taches={taches} onGuide={onGuide} />}
+    </div></div>}
+    </>
   );
 }
 
@@ -120,7 +126,7 @@ const ICONE_MODULE: Record<string, typeof Users> = { planning: CalendarDays, cui
 
 const TITRES: Record<Theme, string> = { foyer: "Foyer", echo: "Echo", notifications: "Notifications", agenda: "Agenda", modules: "Modules", app: "Données et app" };
 
-function Sommaire({ taches, noms, masques, proprio, onOuvrir }: { taches: Tache[]; noms: Noms; masques: string[]; proprio: Personne; onOuvrir: (t: Theme | string) => void }) {
+function Sommaire({ taches, noms, masques, proprio, onOuvrir, ouvert }: { ouvert: string | null; taches: Tache[]; noms: Noms; masques: string[]; proprio: Personne; onOuvrir: (t: Theme | string) => void }) {
   const foyer = useReglage<Foyer | null>("foyer", null);
   const membres = useReglage<Membre[]>("membres", []);
   const r = useReglage<Rappels>("rappels", RAPPELS_DEFAUT);
@@ -144,7 +150,7 @@ function Sommaire({ taches, noms, masques, proprio, onOuvrir }: { taches: Tache[
     <>
       <nav className="g sommaire" aria-label="Réglages">
         {lignes.map(({ id, Icone, etat }) => (
-          <button key={id} type="button" className="sommaire-ligne" onClick={() => onOuvrir(id)}>
+          <button key={id} type="button" className="sommaire-ligne" aria-current={ouvert === id ? "true" : undefined} onClick={() => onOuvrir(id)}>
             <span className="sommaire-ico"><Icone size={19} strokeWidth={2} /></span>
             <span className="sommaire-txt"><b>{TITRES[id]}</b><small>{etat}</small></span>
             <ChevronRight size={18} strokeWidth={2} className="sommaire-chev" />
@@ -158,7 +164,7 @@ function Sommaire({ taches, noms, masques, proprio, onOuvrir }: { taches: Tache[
           {avecReglages(masques).map((m) => {
             const Icone = ICONE_MODULE[m.id] ?? SlidersHorizontal;
             return (
-              <button key={m.id} type="button" className="sommaire-ligne" onClick={() => onOuvrir(m.id)}>
+              <button key={m.id} type="button" className="sommaire-ligne" aria-current={ouvert === m.id ? "true" : undefined} onClick={() => onOuvrir(m.id)}>
                 <span className="sommaire-ico"><Icone size={19} strokeWidth={2} /></span>
                 <span className="sommaire-txt"><b>{m.libelle}</b><small>{m.resume}</small></span>
                 <ChevronRight size={18} strokeWidth={2} className="sommaire-chev" />
