@@ -2,7 +2,7 @@
 // La clé Anthropic reste ici (secret ANTHROPIC_API_KEY) : elle n'est jamais dans l'app.
 // Qui peut l'appeler : un membre connecté d'un foyer, ou le code secret du foyer (voir ../_shared/garde.ts). Appels comptés.
 import Anthropic from "npm:@anthropic-ai/sdk@1.12.0";
-import { MAX_CORPS, MAX_JETONS, blocDocument, lireBorne } from "../_shared/document.ts";
+import { MAX_CORPS, MAX_JETONS, blocDocument, delaiLecture, lireBorne } from "../_shared/document.ts";
 import { garder } from "../_shared/garde.ts";
 import { arret, journalCout } from "../_shared/reponse.ts";
 import { CODES, nettoyer } from "./nettoyer.ts";
@@ -63,6 +63,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return repondre({ erreur: "methode" }, 405, origine);
 
   // Le document est reçu en entier avant toute autre réponse, même un refus (voir lireBorne).
+  const depart = Date.now();
   let recu: string | null;
   try { recu = await lireBorne(req, MAX_CORPS); } catch { return repondre({ erreur: "requete" }, 400, origine); }
   if (recu === null) return repondre({ erreur: "gros" }, 413, origine);
@@ -85,9 +86,10 @@ Deno.serve(async (req) => {
   const premier = new Date(Date.UTC(a, m - 1, 1)).toLocaleDateString("fr-FR", { weekday: "long", timeZone: "UTC" });
 
   const client = new Anthropic();
+  const limite = AbortSignal.timeout(delaiLecture(depart));
   const messages = [{ role: "user" as const, content: [bloc, { type: "text" as const, text: CONSIGNE(nom.trim(), mois, nbJours, premier) }] }];
   try {
-    if (bloc.type === "document" && (await client.beta.messages.countTokens({ model: "claude-opus-5-5", messages })).input_tokens > MAX_JETONS)
+    if (bloc.type === "document" && (await client.beta.messages.countTokens({ model: "claude-opus-5-5", messages }, { signal: limite })).input_tokens > MAX_JETONS)
       return repondre({ erreur: "gros" }, 413, origine);
     const reponse = await client.beta.messages.create({
       model: "claude-opus-5-5",
@@ -96,13 +98,14 @@ Deno.serve(async (req) => {
       fallbacks: "default",
       output_config: { effort: "high", format: { type: "json_schema", schema: SCHEMA } },
       messages,
-    });
+    }, { signal: limite });
     journalCout("lire-horaires", reponse.model, reponse.usage);
     const fin = arret(reponse.stop_reason);
     if (fin) return repondre({ erreur: fin }, fin === "refus" ? 422 : 502, origine);
     const texte = reponse.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
     return repondre(nettoyer(JSON.parse(texte), nbJours), 200, origine);
   } catch (e) {
+    if (limite.aborted || e instanceof Anthropic.APIConnectionTimeoutError) return repondre({ erreur: "long" }, 504, origine);
     if (e instanceof Anthropic.AuthenticationError) return repondre({ erreur: "cle" }, 503, origine);
     if (e instanceof Anthropic.RateLimitError) return repondre({ erreur: "occupe" }, 429, origine);
     if (e instanceof Anthropic.BadRequestError) return repondre({ erreur: "image" }, 400, origine);
