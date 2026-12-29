@@ -141,15 +141,20 @@ html.duo-livre .bienvenue { padding-left: calc(50vw + var(--pli)); padding-right
 /* Ouvert en portrait : une grande page, sur toute la largeur à côté de la barre. */
 html.duo-ouvert:not(.duo-livre) .cadre { max-width: none; }
 html.duo-ouvert:not(.duo-livre) .defile { padding-left: 28px; }
-/* En paysage, le clavier laisse peu de hauteur : la barre garde le menu et l'étoile. */
-@media (orientation: landscape) {
-  html.duo-rail.clavier-ouvert .capsule .fente { display: none; }
-  html.duo-livre.clavier-ouvert:not(.rail-left) { --rail-haut: 90px; }
-  html.duo-livre.clavier-ouvert.rail-left { --rail-bas: 0px; }
-}
+/* Pendant qu'on écrit, le clavier ne laisse parfois que 168 pt : la barre ne garde que l'étoile (elle range aussi la barre d'écriture).
+   Le clavier couvre le bas de la colonne : une caméra posée en bas ne compte plus. */
+html.duo-rail.clavier-ouvert .capsule :is(.fente, .retour-barre, .bascule) { display: none; }
+html.duo-rail.clavier-ouvert { --rail-bas: 8px; }
+html.duo-rail.clavier-ouvert:is(.duo-ouvert, .duowide, .rail-left):not(.duo-livre.rail-left) { --rail-haut: 90px; }
 html.duo-rail .bienvenue { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px + var(--clavier)); }
-/* Une tâche dans une colonne étroite : l'heure suit le titre, sans trou entre les deux. */
-@container (max-width: 20em) {
-  html.duo-rail .tache .glisse:has(> .heure) > .corps { min-height: 0; }
-  html.duo-rail .tache .glisse:not(:has(> .heure)) > .corps { grid-row: 1 / span 2; }
+/* Fermé en paysage, la colonne d'une tâche est toujours étroite : l'heure passe sous le titre, sans trou. Écrit ici plutôt que mesuré
+   (@container, finitions.css) : iOS garde parfois l'ancienne mesure après une rotation, et les lignes restaient étirées. */
+@media (orientation: landscape) {
+  html.duo-plie.duo-rail .volet.deux .taches > .tache { container-type: normal; }
+  html.duo-plie.duo-rail .volet.deux .tache .glisse { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; }
+  html.duo-plie.duo-rail .volet.deux .tache .glisse > .coche { grid-row: 1 / span 2; }
+  html.duo-plie.duo-rail .volet.deux .tache .glisse > .corps { grid-column: 2; grid-row: 1 / span 2; }
+  html.duo-plie.duo-rail .volet.deux .tache .glisse:has(> .heure) > .corps { grid-row: 1; min-height: 0; }
+  html.duo-plie.duo-rail .volet.deux .tache .glisse > .heure { grid-column: 2; grid-row: 2; justify-self: start; }
+  html.duo-plie.duo-rail .volet.deux .tache .glisse > .pour { grid-column: 3; grid-row: 1 / span 2; }
 }

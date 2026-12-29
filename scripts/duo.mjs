@@ -206,18 +206,20 @@ try {
       await page.locator(".capsule .bascule").click();
       await page.waitForTimeout(700);
       await page.setViewportSize({ width: 951, height: 669 });
-      await page.waitForTimeout(1600);
+      await page.waitForTimeout(2300); // clavier.ts remesure encore 1,8 s après
       if (await page.evaluate(() => document.documentElement.classList.contains("menu-ouvert") || document.querySelector(".defile").inert)) dire("déplié menu ouvert : la page ne répond plus");
     }
-    // Le clavier (300 pt) ouvert en paysage : le menu et l'étoile restent entiers au-dessus.
-    if (cas.livre) {
-      const caches = await page.evaluate(() => {
-        const r = document.documentElement; r.style.setProperty("--clavier", "300px"); r.classList.add("clavier-ouvert");
-        const l = [...document.querySelectorAll(".capsule .bascule, .capsule .echo-btn")].filter((e) => { const b = e.getBoundingClientRect(); return b.top < 0 || b.bottom > innerHeight - 300; }).map((e) => e.className);
+    // Le clavier (298 pt, relevé au simulateur) : l'étoile reste entière au-dessus, hors de la caméra.
+    {
+      const mal = await page.evaluate(async ({ cy }) => {
+        const r = document.documentElement; r.style.setProperty("--clavier", "298px"); r.classList.add("clavier-ouvert");
+        await new Promise((f) => setTimeout(f, 600));
+        const b = document.querySelector(".capsule .echo-btn").getBoundingClientRect();
+        const bon = b.height >= 44 && b.top >= 0 && b.bottom <= innerHeight - 298 && (cy > innerHeight - 298 || cy < 0 || b.top >= cy + 20 || b.bottom <= cy - 20);
         r.style.setProperty("--clavier", "0px"); r.classList.remove("clavier-ouvert");
-        return l;
-      });
-      if (caches.length) dire(`le clavier cache des boutons de la barre (${caches})`);
+        return bon ? null : [b.top, b.bottom, innerHeight - 298].map(Math.round);
+      }, { cy: cas.cy });
+      if (mal) dire(`clavier ouvert : l'étoile n'est pas entière (${mal})`);
     }
 
     // Ouvrir, fermer, tourner : la bonne mise en page revient, et ce qu'on écrivait est toujours là.
