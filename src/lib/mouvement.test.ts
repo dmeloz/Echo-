@@ -14,10 +14,10 @@ describe("le sens du mouvement", () => {
 });
 
 describe("le chemin du retour", () => {
-  const pile = [{ page: "#reglages|", haut: 120 }, { page: "#reglages|Réglages", haut: 40 }];
+  const pile = [{ page: "#reglages|", haut: [120] }, { page: "#reglages|Réglages", haut: [40] }];
   it("revenir à une page déjà vue rend sa hauteur et oublie ce qui suit", () => {
-    expect(reprendre(pile, "#reglages|")).toEqual({ haut: 120, pile: [] });
-    expect(reprendre(pile, "#reglages|Réglages")).toEqual({ haut: 40, pile: [pile[0]] });
+    expect(reprendre(pile, "#reglages|")).toEqual({ haut: [120], pile: [] });
+    expect(reprendre(pile, "#reglages|Réglages")).toEqual({ haut: [40], pile: [pile[0]] });
   });
   it("une page inconnue ne change rien", () => {
     expect(reprendre(pile, "#cuisine|")).toEqual({ haut: null, pile });

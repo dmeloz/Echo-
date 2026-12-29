@@ -1,3 +1,4 @@
+import { useLivre } from "../../lib/duo";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Broom, Check, ChevronRight, Plus } from "pulsoicon-react";
 import { useCallback, useEffect, useState } from "react";
@@ -9,11 +10,12 @@ import { autre } from "../../lib/types";
 import type { ContexteModule } from "../contrat";
 import { ajouterCorvees, ajouterPacks, rangerFaits, rangerReparations } from "./actions";
 import { LigneCorvee } from "./Corvee";
-import { Domaines } from "./Domaines";
+import { Domaines, type EtatDomaines } from "./Domaines";
 import { Entretien } from "./Entretien";
 import { Papiers } from "./Papiers";
 import { Repartir } from "./Repartir";
 import { MOTS_BESOIN, NIVEAUX, PACK_PAPIERS, PACK_SAISON, PIECES_PACK, TOUT_LE_PACK, modeleDuPack, modelesDu, type Niveau, aFaire, depuis, enPause, jourDu, lireCorvee, minutesDe, pieces, pour, pourMoi, textePause, type Corvee, type Modele } from "./donnees";
+import { enHaut } from "../../lib/defilement";
 
 // Le premier jour (et « Ajouter depuis les packs ») : un niveau, puis on touche ce qui existe chez soi (V2, MA2).
 // Ce qui est déjà dans la liste n'est pas doublé. Les deux packs en plus sont à part : rien n'est ajouté sans qu'on les touche.
@@ -70,6 +72,7 @@ const PARTIES = [["corvees", "Corvées"], ["entretien", "Entretien"], ["papiers"
 // La page Maison : les corvées, l'entretien et les papiers.
 export function PageMaison(ctx: ContexteModule) {
   const { noms, proprio, now } = ctx;
+  const livre = useLivre(); // iPhone Duo ouvert en paysage : deux pages côte à côte
   const toutes = useLiveQuery(() => db.maison_corvees.toArray(), [], undefined);
   const partie = useReglage<"corvees" | "entretien" | "papiers">("maisonPartie", "corvees");
   const departVu = useReglage("maisonDepartVu", false);
@@ -79,8 +82,9 @@ export function PageMaison(ctx: ContexteModule) {
   const [repartirOuvert, setRepartir] = useState(false);
   const fermerRepartir = useCallback(() => setRepartir(false), []);
   const [texte, setTexte] = useState("");
+  const [domaines, setDomaines] = useState<EtatDomaines>({ ouvert: null, texte: "" });
   useEffect(() => { rangerFaits().then(() => rangerReparations()).catch(() => {}); }, []);
-  useEffect(() => { document.querySelector(".defile")?.scrollTo(0, 0); }, [partie]);
+  useEffect(() => { enHaut(); }, [partie]);
 
   if (toutes === undefined) return null;
   const corvees = toutes.filter((c) => !c.entretien);
@@ -114,9 +118,28 @@ export function PageMaison(ctx: ContexteModule) {
   // La fraîcheur pièce par pièce (V2, MA1) : une barre qui se vide doucement, jamais un compteur de retard.
   const parPiece = pieces(corvees, now);
 
+  // L'ajout et les domaines : sous les corvées ; sur l'iPhone Duo ouvert en paysage, au bas de la page de gauche.
+  const bas = <>
+      {corvees.length > 0 && (
+        <form className="g ajout-courses" autoComplete="off" onSubmit={(ev) => { ev.preventDefault(); ajouter(); }}>
+          <label className="vh" htmlFor="ajout-corvee">Ajouter une corvée</label>
+          <input id="ajout-corvee" enterKeyHint="done" maxLength={80} placeholder="Ajouter : « litière tous les 2 jours »" value={texte} onChange={(ev) => setTexte(ev.target.value)} />
+          {texte.trim() && <button type="submit" className="rond-champ plein" aria-label="Ajouter la corvée"><Plus size={20} strokeWidth={2.4} /></button>}
+        </form>
+      )}
+      {corvees.length > 0 && (
+        <div className="rangee repartir-pied">
+          {corvees.some((c) => c.qui !== "moi" && c.qui !== "elle") && <button type="button" className="bouton second" onClick={() => { vibrer(); setRepartir(true); }}>Répartir la semaine</button>}
+          <button type="button" className="bouton-texte" onClick={() => setChoisir(true)}>Ajouter depuis les packs</button>
+        </div>
+      )}
+      {corvees.length > 0 && <Domaines noms={noms} proprio={proprio} etat={domaines} onEtat={setDomaines} />}
+  </>;
+
   return (
     <>
       {choix}
+      <div className="volet v-g">
       {corvees.length === 0 ? (
         <section className="g vide">
           <span className="vide-icone" aria-hidden="true"><Broom size={24} strokeWidth={1.8} animated={false} /></span>
@@ -144,6 +167,9 @@ export function PageMaison(ctx: ContexteModule) {
           </ul>
         </section>
       )}
+      {livre && bas}
+      </div>
+      <div className="volet v-d">
       {miennes.length > 0 && <section className="g liste-stock corvees"><span className="lab">C'est le moment</span><ul>{miennes.map((c) => ligne(c, sousDue(c)))}</ul></section>}
       {siennes.length > 0 && <section className="g liste-stock corvees"><span className="lab">Pour {noms[l_autre]}</span><ul>{siennes.map((c) => ligne(c, sousDue(c)))}</ul></section>}
       {autres.length > 0 && (
@@ -156,20 +182,8 @@ export function PageMaison(ctx: ContexteModule) {
           {voirAutres && <ul>{autres.map((c) => ligne(c, plusTard(c)))}</ul>}
         </section>
       )}
-      {corvees.length > 0 && (
-        <form className="g ajout-courses" autoComplete="off" onSubmit={(ev) => { ev.preventDefault(); ajouter(); }}>
-          <label className="vh" htmlFor="ajout-corvee">Ajouter une corvée</label>
-          <input id="ajout-corvee" enterKeyHint="done" maxLength={80} placeholder="Ajouter : « litière tous les 2 jours »" value={texte} onChange={(ev) => setTexte(ev.target.value)} />
-          {texte.trim() && <button type="submit" className="rond-champ plein" aria-label="Ajouter la corvée"><Plus size={20} strokeWidth={2.4} /></button>}
-        </form>
-      )}
-      {corvees.length > 0 && (
-        <div className="rangee repartir-pied">
-          {corvees.some((c) => c.qui !== "moi" && c.qui !== "elle") && <button type="button" className="bouton second" onClick={() => { vibrer(); setRepartir(true); }}>Répartir la semaine</button>}
-          <button type="button" className="bouton-texte" onClick={() => setChoisir(true)}>Ajouter depuis les packs</button>
-        </div>
-      )}
-      {corvees.length > 0 && <Domaines noms={noms} proprio={proprio} />}
+      {!livre && bas}
+      </div>
     </>
   );
 }

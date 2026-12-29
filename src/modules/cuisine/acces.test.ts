@@ -9,7 +9,7 @@ vi.stubGlobal("fetch", envoi);
 
 import { db } from "../../data/db";
 import { lireTicket, ErreurTicket } from "./ticket";
-import { lireDocument } from "../planning/document";
+import { lireDocument } from "../planning/lireDocument";
 import { ErreurLecture } from "../../lib/lecture";
 
 const photo = new File([new Uint8Array([1, 2, 3])], "ticket.jpg", { type: "image/jpeg" });

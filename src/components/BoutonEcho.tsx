@@ -1,11 +1,13 @@
 import { Sparkles, Square, X } from "pulsoicon-react";
 import { useEffect, useRef, useState } from "react";
+import { placeEtoile } from "../lib/duo";
 import { EVT_ARRETER, EVT_NON_LU, EVT_PENSE, nonLu } from "../lib/echo/discussions";
 
 
 interface Props {
   ouverte: boolean; ecoute: boolean; onToucher: () => void; onMaintenir: () => void;
   // V2 (EC8) : pendant qu'on parle, le doigt encore sur l'étoile glisse vers le haut (bloquer) ou la gauche (annuler), puis se lève.
+  // Sur l'iPhone Duo l'étoile change de place : le sens suit (src/lib/duo.ts, placeEtoile), le nom du geste reste.
   onGlisser?: (sens: "haut" | "gauche") => void; onLacher?: () => void;
 }
 
@@ -51,10 +53,12 @@ export function BoutonEcho({ ouverte, ecoute, onToucher, onMaintenir, onGlisser,
         const d = depart.current;
         if (!d || d.fait || !long.current || !onGlisser) return;
         const dx = e.clientX - d.x, dy = e.clientY - d.y;
-        if (dy < -48 && -dy > Math.abs(dx)) { d.fait = true; onGlisser("haut"); }
+        const { enHaut, aGauche } = placeEtoile(e.currentTarget);
+        const monte = enHaut ? dy : -dy;
+        if (monte > 48 && monte > Math.abs(dx)) { d.fait = true; onGlisser("haut"); }
         else {
-          // Annuler : on s'éloigne du bord. Sur l'iPhone Duo en paysage, quand la barre est à gauche, l'étoile est collée au bord gauche : on glisse vers la droite.
-          const loin = document.documentElement.classList.contains("rail-left") ? dx : -dx;
+          // Annuler : on s'éloigne du bord. Quand l'étoile est à gauche de l'écran, on glisse vers la droite.
+          const loin = aGauche ? dx : -dx;
           if (loin > 56 && loin > Math.abs(dy)) { d.fait = true; onGlisser("gauche"); }
         }
       }}

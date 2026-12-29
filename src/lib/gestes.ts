@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { enHaut } from "./defilement";
 // Les quatre gestes d'Echo (respire, tremble, sceau). Durées tenues dans styles.css (--m-*).
 export const DUREE_RESPIRE = 420;
 
@@ -47,7 +48,7 @@ export function useEcranAllume() {
     const retour = () => { if (!document.hidden) prendre(); };
     prendre();
     document.addEventListener("visibilitychange", retour);
-    document.querySelector(".defile")?.scrollTo(0, 0);
+    enHaut();
     return () => { parti = true; verrou?.release().catch(() => {}); document.removeEventListener("visibilitychange", retour); };
   }, []);
 }

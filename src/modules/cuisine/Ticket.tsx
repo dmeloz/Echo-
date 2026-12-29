@@ -8,6 +8,7 @@ import { Coche } from "../../components/Coche";
 import { db } from "../../data/db";
 import { LIEUX, montant, type LectureTicket, type Rangement } from "./donnees";
 import { ErreurTicket, dejaRange, formatsConnus, jourDuTicket, lireTicket, rangerTicket } from "./ticket";
+import { enHaut } from "../../lib/defilement";
 
 // Le bouton du ticket : ouvre l'appareil photo, envoie la photo à Echo, rend la lecture. Petit dans le Stock, un lien sous les courses.
 export function PhotoTicket({ onLu, forme = "grand" }: { onLu: (lu: LectureTicket) => void; forme?: "grand" | "petit" | "lien" }) {
@@ -73,7 +74,7 @@ export function ApercuTicket({ lu, now, onFini, finir = false }: { lu: LectureTi
     addEventListener("echo-retour", retour);
     return () => removeEventListener("echo-retour", retour);
   }, [retour]);
-  useEffect(() => { document.querySelector(".defile")?.scrollTo(0, 0); }, [etape]);
+  useEffect(() => { enHaut(); }, [etape]);
 
   const gardees = lignes.filter((l) => l.garde);
   // Ce qu'Echo demande : ce qui va au stock et dont le ticket ne dit pas la quantité.

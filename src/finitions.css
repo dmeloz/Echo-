@@ -271,29 +271,30 @@ html[data-sens="droite"] .arrivee > .agenda-barre, html[data-sens="gauche"] .arr
 
 /* IP2 : sur grand écran (iPad en paysage, grande fenêtre), le menu devient une barre fixe à gauche et la page vit à côté, sans bouger.
    La capsule garde l'étoile Echo ; son bouton de menu n'a plus rien à ouvrir. Le détail d'un élément s'ouvre dans un panneau à droite.
-   La même limite que GRAND_ECRAN (src/lib/largeur.ts). Pas de barre d'onglets en bas. */
+   La même limite que GRAND_ECRAN (src/lib/largeur.ts). Pas de barre d'onglets en bas.
+   L'iPhone Duo ouvert (951 pt) garde sa double page (src/duo.css) : « :where » l'écarte sans rendre ces règles plus fortes. */
 @media (min-width: 900px) {
-  :root { --laterale: calc(272px + env(safe-area-inset-left, 0px)); }
-  .coulisses { right: auto; width: var(--laterale); }
-  .menu { left: 0; right: auto; width: 100%; align-items: stretch; text-align: left;
+  :root:where(:not(.duo-ouvert, .duo-plie)) { --laterale: calc(272px + env(safe-area-inset-left, 0px)); }
+  :where(html:not(.duo-ouvert, .duo-plie)) .coulisses { right: auto; width: var(--laterale); }
+  :where(html:not(.duo-ouvert, .duo-plie)) .menu { left: 0; right: auto; width: 100%; align-items: stretch; text-align: left;
     padding: calc(env(safe-area-inset-top, 0px) + 28px) 16px calc(env(safe-area-inset-bottom, 0px) + 24px) max(20px, calc(env(safe-area-inset-left, 0px) + 12px)); }
-  .menu > * { will-change: auto; }
-  .qui { flex-direction: row; }
-  .liste { align-items: stretch; margin: 0 0 auto; padding: 28px 0; }
-  .ligne { flex-direction: row; align-items: center; justify-content: space-between; min-height: 44px; padding: 6px 10px 6px 22px; font-size: calc(22 * var(--px)); transform-origin: 0 50%; }
-  .ligne .pastille { transform: none; }
-  .point { right: auto; left: 4px; }
-  .pied { flex-direction: row; }
-  .lumiere { display: none; }
-  .scene { left: var(--laterale); }
-  .ombrage, .capsule .bascule, .capsule .sep { display: none; }
-  .barre-bas, .bandeau-maj { left: calc(var(--laterale) + 14px); }
-  .cadre { max-width: 720px; }
+  :where(html:not(.duo-ouvert, .duo-plie)) .menu > * { will-change: auto; }
+  :where(html:not(.duo-ouvert, .duo-plie)) .qui { flex-direction: row; }
+  :where(html:not(.duo-ouvert, .duo-plie)) .liste { align-items: stretch; margin: 0 0 auto; padding: 28px 0; }
+  :where(html:not(.duo-ouvert, .duo-plie)) .ligne { flex-direction: row; align-items: center; justify-content: space-between; min-height: 44px; padding: 6px 10px 6px 22px; font-size: calc(22 * var(--px)); transform-origin: 0 50%; }
+  :where(html:not(.duo-ouvert, .duo-plie)) .ligne .pastille { transform: none; }
+  :where(html:not(.duo-ouvert, .duo-plie)) .point { right: auto; left: 4px; }
+  :where(html:not(.duo-ouvert, .duo-plie)) .pied { flex-direction: row; }
+  :where(html:not(.duo-ouvert, .duo-plie)) .lumiere { display: none; }
+  :where(html:not(.duo-ouvert, .duo-plie)) .scene { left: var(--laterale); }
+  :where(html:not(.duo-ouvert, .duo-plie)) .ombrage, :where(html:not(.duo-ouvert, .duo-plie)) .capsule .bascule, :where(html:not(.duo-ouvert, .duo-plie)) .capsule .sep { display: none; }
+  :where(html:not(.duo-ouvert, .duo-plie)) .barre-bas, :where(html:not(.duo-ouvert, .duo-plie)) .bandeau-maj { left: calc(var(--laterale) + 14px); }
+  :where(html:not(.duo-ouvert, .duo-plie)) .cadre { max-width: 720px; }
 
-  .feuille[data-vaul-drawer-direction="right"] { top: 8px; bottom: 8px; left: auto; right: max(8px, env(safe-area-inset-right, 0px)); margin-bottom: 0;
+  :where(html:not(.duo-ouvert, .duo-plie)) .feuille[data-vaul-drawer-direction="right"] { top: 8px; bottom: 8px; left: auto; right: max(8px, env(safe-area-inset-right, 0px)); margin-bottom: 0;
     width: min(460px, 44vw); max-height: none; border-radius: var(--r4) var(--r-ecran) var(--r-ecran) var(--r4); box-shadow: -10px 0 40px rgb(20 60 100 / .18); }
-  .feuille[data-vaul-drawer-direction="right"] .feuille-defile { flex: 1; min-height: 0; }
-  .feuille[data-vaul-drawer-direction="right"] .poignee { display: none; }
+  :where(html:not(.duo-ouvert, .duo-plie)) .feuille[data-vaul-drawer-direction="right"] .feuille-defile { flex: 1; min-height: 0; }
+  :where(html:not(.duo-ouvert, .duo-plie)) .feuille[data-vaul-drawer-direction="right"] .poignee { display: none; }
 }
 /* PL5 : quand le titre et les boutons du haut ne tiennent plus sur une ligne (grand texte), les boutons passent dessous au lieu de le couvrir. */
 .entete { flex-wrap: wrap; row-gap: var(--e3); }

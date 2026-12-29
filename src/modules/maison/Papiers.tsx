@@ -11,6 +11,7 @@ import type { ContexteModule } from "../contrat";
 import { ajouterPapier, ajouterPhotosPapier, changerPapier, papierFait, retirerPapier, retirerPhotoPapier } from "./actions";
 import { DOSSIERS, QUOIS, REPETES, aFairePapier, bientot, joursAvant, lireMontant, lirePapier, nomDossier, quandPapier, texteMontant, type Dossier, type Papier } from "./donnees";
 import { envoyerEnAttente, garderPhoto, oublierPhotos, photosDe } from "./photosPapiers";
+import { enHaut } from "../../lib/defilement";
 
 // Les papiers du foyer : en haut ce qui arrive bientôt, puis les dossiers. Tout se fait à la main ; Echo aide, il n'est pas obligé.
 
@@ -115,7 +116,7 @@ export function Papiers({ now, choix }: ContexteModule & { choix: ReactNode }) {
     addEventListener("echo-retour", retour);
     return () => removeEventListener("echo-retour", retour);
   }, [dossier]);
-  useEffect(() => { document.querySelector(".defile")?.scrollTo(0, 0); }, [dossier]);
+  useEffect(() => { enHaut(); }, [dossier]);
   const cherche = sansAccents(texte.trim());
   const trouves = useMemo(() => (cherche.length < 2 || !papiers ? [] : papiers.filter((p) => sansAccents(`${p.titre} ${p.emetteur} ${p.note} ${nomDossier(p.dossier)}`).includes(cherche)).sort(trier)), [cherche, papiers]);
   if (papiers === undefined) return null;

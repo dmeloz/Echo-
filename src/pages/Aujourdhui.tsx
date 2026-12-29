@@ -33,6 +33,7 @@ import { finirOuverture, lireOuverture } from "../lib/ouverture";
 import { OUVRIR_DEPENSE } from "../modules/budget/donnees";
 import { prochainAVenir } from "../lib/aVenir";
 import { AjoutRapide } from "../components/AjoutRapide";
+import { enHaut } from "../lib/defilement";
 
 interface Props { taches: Tache[]; noms: Noms; proprio: Personne; now: Date; modules: Module[]; onOuvrir: (t: Tache) => void; onAller: (id: string) => void; onCreer: (pre: Brouillon, photos: Blob[]) => void; pasRelie?: boolean; onRelier?: () => void }
 
@@ -170,7 +171,7 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
   const [semaineOuverte, setSemaineOuverte] = useState(false);
   const avecSemaine = useReglage("semaineDimanche", true), semaineVue = useReglage<string>(REGLAGE_SEMAINE_VUE, "");
   const proposeSemaine = avecSemaine && now.getDay() === 0 && semaineVue !== today;
-  const ouvrirSemaine = () => { setSemaineOuverte(true); document.querySelector(".defile")?.scrollTo(0, 0); };
+  const ouvrirSemaine = () => { setSemaineOuverte(true); enHaut(); };
   const fermerSemaine = useCallback(() => setSemaineOuverte(false), []);
 
   // « Elle respire » puis part : la carte grossit à peine, un trait se trace, puis la tâche est cochée.
@@ -184,6 +185,8 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
   if (semaineOuverte) return <SemaineAVenir taches={taches} horaires={horaires} noms={noms} proprio={proprio} now={now} modules={modules} onFermer={fermerSemaine} onAller={onAller} onOuvrir={onOuvrir} />;
   return (
     <>
+      {/* Deux volets : sur l'iPhone Duo, les deux pages de part et d'autre du pli (src/duo.css). Ailleurs ils ne se voient pas. */}
+      <div className="volet v-g deux">
       <p className="phrase">{phrase}</p>
       {ciel && <p className="ciel">{ciel}</p>}
       {/* Un téléphone hors du foyer garde tout pour lui : ça se dit ici, pas seulement dans les Réglages
@@ -250,6 +253,8 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
       {/* Ajouter sans passer par Echo : une ligne à taper, sous la carte du moment (comme Rappels sur l'iPhone). */}
       <AjoutRapide noms={noms} proprio={proprio} now={now} onDetails={onCreer} />
 
+      </div>
+      <div className="volet v-d deux">
       {(resteTout.length > 0 || faites.length > 0) && (
         <section className="g journee" aria-labelledby="lab-journee">
           <div className="taches-tete"><span className="lab" id="lab-journee">Ensuite</span>{faites.length > 0 && <span className="compte"><Chiffre valeur={faites.length} /> sur <Chiffre valeur={total} /> faites</span>}</div>
@@ -296,6 +301,7 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
       {modules.filter((m) => m.Journee && !m.Carte && m.etat === "construit").map((m) => { const J = m.Journee!; return <J key={m.id} noms={noms} proprio={proprio} now={now} aller={onAller} ouvrir={onOuvrir} />; })}
 
       {pourDemain.length + cetteSemaine.length > 0 && <Banderole demain={pourDemain} semaine={cetteSemaine} onOuvrir={onOuvrir} />}
+      </div>
     </>
   );
 }

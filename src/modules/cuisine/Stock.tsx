@@ -100,6 +100,7 @@ export function Stock({ now, lieu, setLieu, onTicket, onScanner }: ContexteModul
 
   return (
     <>
+      <div className="volet v-g">
       {/* D'abord les quatre endroits (Dany, 28/12) : un toucher, et on voit ce qu'il y a dedans. */}
       {/* V2 (UN4) : un stock tout vide a un seul état vide, pas quatre tuiles « Vide ». Les lieux restent là pour ajouter à la main. */}
       {lus === undefined ? null : !produits.length ? (
@@ -122,6 +123,8 @@ export function Stock({ now, lieu, setLieu, onTicket, onScanner }: ContexteModul
           );
         })}
       </div>}
+      </div>
+      <div className="volet v-d">
       {vite.length > 0 && (
         <button type="button" className="ligne-vite" aria-haspopup="dialog" onClick={() => setVoirVite(true)}>
           <Clock size={18} strokeWidth={2} animated={false} aria-hidden="true" />
@@ -135,6 +138,7 @@ export function Stock({ now, lieu, setLieu, onTicket, onScanner }: ContexteModul
         <button type="button" className="puce" onClick={onScanner}><ScanBarcode size={18} strokeWidth={1.9} animated={false} />Code-barres</button>
       </div>
       {dernier && <p className="note-donnees">{`Dernier ticket : ${[dernier.magasin, libelleJour(dernier.date, now).toLowerCase(), dernier.total ? montant(dernier.total, dernier.monnaie) : ""].filter(Boolean).join(", ")}.`}</p>}
+      </div>
       {voirVite && vite.length > 0 && <FeuilleVite produits={vite} quand={quand} today={today} onFermer={() => setVoirVite(false)} />}
     </>
   );

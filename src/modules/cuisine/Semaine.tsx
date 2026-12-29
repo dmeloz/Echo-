@@ -1,6 +1,6 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { ChevronLeft, ChevronRight, CookingPot, Snowflake, Sparkles, ThumbsDown, ThumbsUp, X } from "pulsoicon-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Drawer } from "vaul";
 import { focusFeuille } from "../../lib/focusFeuille";
 import { useSensFeuille } from "../../lib/largeur";
@@ -19,7 +19,7 @@ const court = (j: string, o: Intl.DateTimeFormatOptions) => new Date(j + "T12:00
 
 // La semaine du lundi au dimanche, un jour = une ligne. « Prévoir ma semaine » : Echo propose les repas du soir
 // selon les horaires, les goûts et le stock ; on change un plat ou on valide, et ce qu'il manque part aux courses.
-export function Semaine({ now, noms, proprio, prochaine, setProchaine, onBatch }: ContexteModule & { prochaine: boolean; setProchaine: (p: boolean) => void; onBatch: (semaine: string) => void }) {
+export function Semaine({ now, noms, proprio, prochaine, setProchaine, onBatch, avant }: ContexteModule & { avant?: ReactNode; prochaine: boolean; setProchaine: (p: boolean) => void; onBatch: (semaine: string) => void }) {
   const today = auJour(0, now);
   const lundi = plusJours(today, -((now.getDay() + 6) % 7));
   const debut = plusJours(lundi, prochaine ? 7 : 0);
@@ -75,10 +75,13 @@ export function Semaine({ now, noms, proprio, prochaine, setProchaine, onBatch }
         <button type="button" aria-label="La semaine prochaine" data-va="apres" disabled={prochaine} onClick={() => { vibrer(4); setProchaine(true); setOuvert(null); }}><ChevronRight size={18} strokeWidth={2.4} animated={false} /></button>
       </div>
   );
-  if (!charge) return tete;
+  // Les mêmes volets pendant la lecture : « Ce soir » reste en place quand on change de semaine.
+  if (!charge) return <><div className="volet v-g">{avant}{tete}</div><div className="volet v-d" /></>;
 
   return (
     <>
+      <div className="volet v-g">
+      {avant}
       {tete}
 
       {pense === "semaine" && (
@@ -101,6 +104,8 @@ export function Semaine({ now, noms, proprio, prochaine, setProchaine, onBatch }
 
       {perime && !prochaine && aPrevoir.length > 0 && <p className="aide-champ">{perime} Echo part de là quand il propose.</p>}
 
+      </div>
+      <div className="volet v-d">
       {rienDuTout && !ecrit && pense !== "semaine" ? (
         <section key={jours[0]} className="g vide">
           <span className="vide-icone" aria-hidden="true"><Sparkles size={24} strokeWidth={1.8} animated={false} /></span>
@@ -170,6 +175,7 @@ export function Semaine({ now, noms, proprio, prochaine, setProchaine, onBatch }
           <ChevronRight size={18} strokeWidth={2.2} className="signe" animated={false} />
         </button>
       )}
+      </div>
     </>
   );
 }

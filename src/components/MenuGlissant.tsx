@@ -5,7 +5,7 @@ import { ChevronLeft, Settings } from "pulsoicon-react";
 import { poserFente, useBarreDuo } from "../lib/duo";
 import { RESSORTS, frottement, raideur } from "../lib/ressorts";
 import { garderLaPlace } from "../lib/ancre";
-import { GRAND_ECRAN } from "../lib/largeur";
+import { estGrandEcran, GRAND_ECRAN } from "../lib/largeur";
 
 // Le menu glissant : la page vit devant, le menu derrière, en coulisses.
 // Ouvrir le menu = pousser la page vers la gauche ; elle recule, pivote et devient une carte.
@@ -49,7 +49,7 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
     const point = r.point.current!, bascule = r.bascule.current!, defile = r.defile.current!, lumiere = r.lumiere.current!, capsule = r.capsule.current!;
     const reduit = matchMedia("(prefers-reduced-motion: reduce)");
     // V2 (IP2) : sur grand écran, le menu est une barre fixe à gauche (finitions.css) : il ne s'ouvre ni ne se ferme, la page ne bouge pas.
-    const grand = matchMedia(GRAND_ECRAN);
+    const grandChange = matchMedia(GRAND_ECRAN), grand = { get matches() { return estGrandEcran(); } };
     const vibrer = (ms = 8) => { try { vibrerPartout(ms); } catch { /* rien */ } };
     const estOuvert = () => racine.classList.contains("menu-ouvert");
     const lignes = () => [...liste.querySelectorAll<HTMLAnchorElement>(".ligne")];
@@ -66,6 +66,8 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
 
     let p = 0, v = 0, cible = 0, rafId = 0, tPrec = 0, rafRendu = 0;
     const largeur = () => innerWidth;
+    // iPhone Duo ouvert en paysage : la carte s'arrête sur la page de gauche, le menu tient sur celle de droite, rien sur le pli.
+    const decalage = () => (racine.classList.contains("duo-livre") ? 0.54 : MOUVEMENT.carte.decalage);
     const elastique = (d: number, max = 0.08) => (1 - 1 / (d * 0.55 / max + 1)) * max;
     function rendu() {
       if (grand.matches) {
@@ -74,7 +76,7 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
         return;
       }
       const C = MOUVEMENT.carte, q = Math.max(0, p);
-      const tx = q * C.decalage * largeur();
+      const tx = q * decalage() * largeur();
       const s = 1 - Math.min(1, q) * (1 - C.echelle);
       scene.style.transform = q > 0.0005 ? `perspective(1400px) translate3d(${S * tx}px, 0, 0) rotateY(${-S * Math.min(1, q) * C.pivot}deg) scale(${s})` : "";
       scene.classList.toggle("en-carte", q > 0.0005);
@@ -276,7 +278,7 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
         if (!estOuvert() && p < 0.01 && dx * S < 0) {
           // Vers la droite, menu fermé : sur une sous-page (elle montre le bouton retour), c'est le retour ; ailleurs, rien.
           // On attend la fin du geste : seul un vrai glisser (assez long, bien horizontal) compte comme retour.
-          if (scene.querySelector(".retour, .retour-agenda, .reglage-page") && !defileDeCote(g.cible)) { g.retour = [dx, dy]; if (e.cancelable) e.preventDefault(); suivreRetour(dx, dy); } else g = null;
+          if (scene.querySelector(racine.classList.contains("duo-livre") ? ".retour, .retour-agenda" : ".retour, .retour-agenda, .reglage-page") && !defileDeCote(g.cible)) { g.retour = [dx, dy]; if (e.cancelable) e.preventDefault(); suivreRetour(dx, dy); } else g = null;
           return;
         }
         if (grand.matches) { g = null; return; }
@@ -285,7 +287,7 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
         g.base = p; g.x0 = t.clientX;
       }
       if (e.cancelable) e.preventDefault();
-      const span = MOUVEMENT.carte.decalage * largeur();
+      const span = decalage() * largeur();
       g.traces.push([e.timeStamp, t.clientX]);
       while (g.traces.length > 2 && e.timeStamp - g.traces[0][0] > 100) g.traces.shift();
       allumer(t);
@@ -304,7 +306,7 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
         lacherRetour(revenu);
         return;
       }
-      const span = MOUVEMENT.carte.decalage * largeur();
+      const span = decalage() * largeur();
       const [t0, x0] = traces[0] || [0, 0], [t1, x1] = traces.at(-1) || [0, 0];
       const vitesse = t1 - t0 > 0 ? S * (x1 - x0) / span / (t1 - t0) * 1000 : 0;
       cancelAnimationFrame(rafRendu); rafRendu = 0;
@@ -318,8 +320,9 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
     on(window, "resize", () => { rendu(); marquer(false); });
 
     // Passer d'un grand écran à un petit (fenêtre réduite, iPad tourné) : le menu se range derrière la page, et inversement.
-    on(grand, "change", () => {
-      if (grand.matches && estOuvert()) { racine.classList.remove("menu-ouvert"); defile.inert = false; bascule.setAttribute("aria-expanded", "false"); bascule.setAttribute("aria-label", "Ouvrir le menu"); }
+    on(grandChange, "change", () => {
+      // Un menu ouvert se ferme en entier, aussi quand l'iPhone Duo passe cette limite en s'ouvrant : sinon la page resterait inerte.
+      if (estOuvert()) { racine.classList.remove("menu-ouvert"); defile.inert = false; bascule.setAttribute("aria-expanded", "false"); bascule.setAttribute("aria-label", "Ouvrir le menu"); }
       cancelAnimationFrame(rafId); rafId = 0; p = cible = v = 0;
       menu.inert = !grand.matches;
       rendu(); marquer(false);

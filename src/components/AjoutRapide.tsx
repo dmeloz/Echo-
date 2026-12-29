@@ -130,7 +130,7 @@ export function AjoutRapide({ noms, proprio, now, onDetails }: Props) {
           }} />
           <button type="submit" className="rond-champ plein" disabled={!texte.trim()} aria-label={texte.trim() ? `Ajouter « ${brouillon.titre} »` : "Ajouter"}><Check size={20} strokeWidth={2.4} animated={false} /></button>
         </div>
-        {panneau && <div className="puces ar-panneau">
+        {panneau && <div className="puces ar-panneau" data-choix={panneau}>
           {panneau === "jour" && <>
             {joursProposes(now).map((j) => puce(brouillon.jour === j.jour && !brouillon.soir, j.nom, () => choisir({ jour: j.jour, soir: undefined })))}
             <ChoixNatif id="ajout-date" type="date" nom="Autre date" valeur={brouillon.jour} texte={autreJour ? libelleJour(brouillon.jour, now) : "Autre date"} choisie={autreJour} onChange={(v) => v && choisir({ jour: v, soir: undefined }, true)} />

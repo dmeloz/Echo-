@@ -8,6 +8,7 @@ import type { ContexteModule } from "../contrat";
 import { poserRepartition } from "./actions";
 import { type Corvee } from "./donnees";
 import { heuresDites, minutesDeChacun, repartir } from "./repartition";
+import { enHaut } from "../../lib/defilement";
 
 // « Répartir la semaine » : l'app propose qui prend quoi d'après les horaires.
 // On change une ligne d'un toucher sur le prénom, puis on valide. Rien n'est écrit avant « Valider ».
@@ -20,7 +21,7 @@ export function Repartir({ corvees, noms, proprio, now, onQuitter }: Pick<Contex
     addEventListener("echo-retour", onQuitter);
     return () => removeEventListener("echo-retour", onQuitter);
   }, [onQuitter]);
-  useEffect(() => { document.querySelector(".defile")?.scrollTo(0, 0); }, []);
+  useEffect(() => { enHaut(); }, []);
 
   const l_autre = autre(proprio);
   const parts = prop.parts.map((p) => ({ ...p, qui: changes[p.corvee.id] ?? p.qui }));
