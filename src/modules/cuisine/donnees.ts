@@ -41,13 +41,8 @@ export type Reste = "moitie" | "peu";
 export const RESTES: Array<{ id: Reste | "plein"; nom: string }> = [{ id: "plein", nom: "Plein" }, { id: "moitie", nom: "À moitié" }, { id: "peu", nom: "Presque fini" }];
 // repas : pour une boîte du batch, le jour où elle sera mangée.
 // nb : le nombre d'unités qu'il reste, quand le produit se compte (6 briques de crème). qte : la taille d'une unité (« 25 cl »).
-// suivi : « toujours à la maison » (V2, CU5), une courte liste qu'on suit en paquets ; fini, il reste dans la liste, vide (à racheter).
+// suivi, vide : l'ancien « Toujours à la maison » (retiré le 29/12/2026). Plus rien ne les pose ; on lit encore ceux déjà enregistrés.
 export interface Produit { id: string; nom: string; lieu: Lieu; avant?: string; reste?: Reste; nb?: number; qte?: string; repas?: string; suivi?: true; vide?: true; cree: number }
-// Ce qu'on propose de suivre quand la liste est vide : des paquets du quotidien, pas des grammes.
-export const SUIVIS_PROPOSES: Array<{ nom: string; lieu: Lieu }> = [
-  { nom: "Café", lieu: "placard" }, { nom: "Lait", lieu: "frigo" }, { nom: "Œufs", lieu: "frigo" }, { nom: "Pâtes", lieu: "placard" },
-  { nom: "Riz", lieu: "placard" }, { nom: "Papier toilette", lieu: "maison" },
-];
 
 // « 6 x 25 cl » = 6 unités de 25 cl ; « 6 » = 6 unités ; « 500 g » = une quantité, pas un nombre. Une seule unité ne se compte pas.
 export function lireQuantite(texte: string): { nb?: number; qte?: string } {

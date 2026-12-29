@@ -27,4 +27,9 @@ suivreDuo();
 // Pas dans l'Atelier (l'app y tourne dans un cadre) : il relève les textes de l'écran pour les retrouver dans le code, tels quels.
 if (window.top === window.self) suivreTypo();
 
-createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
+const demarrer = () => createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
+// La maquette interne : ses données d'essai d'abord, puis elle s'ouvre sur la Cuisine.
+if (import.meta.env.VITE_LABO) {
+  if (!location.hash) history.replaceState(null, "", "#cuisine");
+  import("./labo/labo").then((m) => m.preparer()).finally(demarrer);
+} else demarrer();

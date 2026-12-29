@@ -10,7 +10,7 @@ vi.stubGlobal("localStorage", { getItem: (k: string) => stock.get(k) ?? null, se
 import { db } from "../../data/db";
 import { lireFile } from "../../sync/file";
 import { appliquer } from "../../sync/moteur";
-import { ajouterArticles, cocherArticle, noterReste, rangerArticle, rangerFaits, remettreHabituels, retirerArticle, suivreNouveau, suivreProduit } from "./actions";
+import { ajouterArticles, cocherArticle, noterReste, mangerProduit, rangerArticle, rangerFaits, remettreHabituels, retirerArticle } from "./actions";
 import { cuisine } from "./index";
 import { preparerDemande, refuserProposition, validerSemaine, versTravail } from "./semaineEcho";
 import { aAcheter, additionner, besoins, dejaAuStock, manquants, nettoyerRepas, phraseStock } from "./donnees";
@@ -341,32 +341,37 @@ describe("cuisine : vos basiques", () => {
   });
 });
 
-describe("toujours à la maison (V2, CU5)", () => {
-  it("fini, un produit suivi reste dans la liste, vide, et part aux courses ; racheté, il revient", async () => {
-    await suivreNouveau("café", "placard");
-    const cafe = (await db.cuisine_stock.toArray())[0];
-    expect(cafe).toMatchObject({ nom: "Café", suivi: true });
-    await noterReste(cafe.id, "fini");
-    expect(await db.cuisine_stock.get(cafe.id)).toMatchObject({ suivi: true, vide: true });
+describe("un produit fini", () => {
+  it("fini, il sort du stock et part aux courses, même s'il était « toujours à la maison »", async () => {
+    await db.cuisine_stock.put({ id: "c", nom: "Café", lieu: "placard", suivi: true, cree: 1 });
+    await noterReste("c", "fini");
+    expect(await db.cuisine_stock.get("c")).toBeUndefined();
     expect((await db.cuisine_courses.toArray()).map((a) => a.nom)).toEqual(["Café"]);
-    // Deux fois « fini » ne fait rien de plus.
-    await noterReste(cafe.id, "fini");
-    expect(await db.cuisine_courses.count()).toBe(1);
-    // Cocher aux courses propose « + au stock ».
-    await cocherArticle((await db.cuisine_courses.toArray())[0].id);
+  });
+  it("« Mangé » enlève une unité, puis le produit, sans rien mettre aux courses ; Annuler remet", async () => {
+    await db.cuisine_stock.put({ id: "y", nom: "Yaourts", lieu: "frigo", nb: 2, cree: 1 });
+    await mangerProduit("y");
+    expect((await db.cuisine_stock.get("y"))?.nb).toBe(1);
+    await mangerProduit("y");
+    expect(await db.cuisine_stock.get("y")).toBeUndefined();
+    await (toast.mock.calls.at(-1)![1] as { action: { onClick: () => Promise<void> } }).action.onClick();
+    expect((await db.cuisine_stock.get("y"))?.nb).toBe(1);
+    expect(await db.cuisine_courses.count()).toBe(0);
+  });
+  it("un produit presque fini, racheté : cocher aux courses propose de le remettre plein", async () => {
+    await db.cuisine_stock.put({ id: "r", nom: "Riz", lieu: "placard", reste: "peu", cree: 1 });
+    const [a] = await ajouterArticles([{ nom: "Riz", qte: "" }], true);
+    await cocherArticle(a.id);
+    expect(toast.mock.calls.at(-1)![0]).toBe("Riz : acheté");
+  });
+  it("un ancien produit resté « à racheter » revient quand on le coche aux courses", async () => {
+    await db.cuisine_stock.put({ id: "c", nom: "Café", lieu: "placard", suivi: true, vide: true, cree: 1 });
+    const [a] = await ajouterArticles([{ nom: "Café", qte: "" }], true);
+    await cocherArticle(a.id);
     const offre = toast.mock.calls.at(-1)!;
     expect(offre[0]).toBe("Café : acheté");
     await (offre[1] as { action: { onClick: () => Promise<void> } }).action.onClick();
-    expect((await db.cuisine_stock.get(cafe.id))?.vide).toBeUndefined();
-  });
-  it("un produit non suivi fini sort du stock ; ne plus suivre un produit vide le retire ; suivre un produit déjà là ne le double pas", async () => {
-    await db.cuisine_stock.put({ id: "l", nom: "Lait", lieu: "frigo", cree: 1 });
-    await suivreNouveau("lait", "frigo");
-    expect(await db.cuisine_stock.count()).toBe(1);
-    expect((await db.cuisine_stock.get("l"))?.suivi).toBe(true);
-    await noterReste("l", "fini");
-    await suivreProduit("l", false);
-    expect(await db.cuisine_stock.get("l")).toBeUndefined();
+    expect((await db.cuisine_stock.get("c"))?.vide).toBeUndefined();
     expect(nettoyerProduit({ id: "x", nom: "Riz", lieu: "placard", vide: true, cree: 1 })).toEqual({ id: "x", nom: "Riz", lieu: "placard", cree: 1 }); // vide sans suivi : rien
     expect(nettoyerProduit({ id: "x", nom: "Riz", lieu: "placard", suivi: true, vide: true, cree: 1 })).toMatchObject({ suivi: true, vide: true });
   });

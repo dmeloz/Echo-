@@ -13,7 +13,8 @@ export interface Photo { id: string; tacheId: string; blob: Blob; cree: number }
 // La corbeille : une tâche effacée reste 30 jours sur ce téléphone, avec qui l'a effacée et quand.
 export interface Efface { id: string; tache: Tache; par: string; quand: number }
 
-export const db = new Dexie("echo") as Dexie & {
+// La maquette interne (VITE_LABO) garde ses données dans une autre base.
+export const db = new Dexie(import.meta.env.VITE_LABO ? "echo-labo" : "echo") as Dexie & {
   taches: EntityTable<Tache, "id">;
   reglages: EntityTable<Reglage, "cle">;
   photos: EntityTable<Photo, "id">;

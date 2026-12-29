@@ -17,6 +17,7 @@
     "duo": "node scripts/duo.mjs",
     "captures": "node scripts/captures.mjs",
     "atelier": "ATELIER=1 VITE_APP=app.html vite build && node scripts/atelier-page.mjs",
+    "labo": "VITE_LABO=1 vite build && node scripts/labo-page.mjs",
     "essais": "vitest run --config vitest.essais.config.ts"
   },
   "dependencies": {

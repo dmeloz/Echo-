@@ -4,6 +4,14 @@ export interface Nouveaute { jour: string; titre: string; points: string[] }
 
 export const NOUVEAUTES: Nouveaute[] = [
   {
+    jour: "2026-12-29", titre: "Un Stock plus simple",
+    points: [
+      "Cuisine, Stock : Frigo, Congélateur, Placard et Ménage sont tout en haut. Touche-en un pour voir ce qu'il y a dedans.",
+      "« À manger vite » tient en une ligne qui ouvre une petite fenêtre ; « Mangé » retire le produit sans l'ajouter aux courses. Ticket et Code-barres sont deux petits boutons.",
+      "« Toujours à la maison » est retiré. Un produit marqué « Fini » sort du stock et va aux courses.",
+    ],
+  },
+  {
     jour: "2026-12-29", titre: "Ajouter en une ligne, un accueil plus court, un ticket mieux rangé",
     points: [
       "Ajouter une tâche : tu tapes, Entrée ajoute, et tu peux enchaîner. Toucher ailleurs enregistre aussi ; le « i » ouvre la fiche complète.",

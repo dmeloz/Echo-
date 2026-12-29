@@ -695,12 +695,10 @@ details.faites summary { padding: 6px 4px; color: var(--discret); }
 .jr-puce.plus { background: rgb(18 40 58 / .06); color: var(--discret); }
 .jr-libre { font-size: calc(14 * var(--px)); color: var(--discret); padding-top: 8px; }
 /* Toujours à la maison (V2, CU5) : une ligne par produit, son état en mots, un seul geste. */
-.suivis { display: flex; flex-direction: column; gap: var(--e4); }
-.suivis ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.suivis li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; min-height: 48px; }
-.suivis li + li { border-top: 1px solid var(--trait, rgb(18 40 58 / .08)); }
-.suivis li > span { font-size: var(--t-petit); color: var(--discret); }
-.a-racheter, .suivis li > span.a-racheter { color: var(--accent-texte); font-weight: 600; }
+/* Ajouter au stock : le ticket et le code-barres, côte à côte. */
+.ajouts-stock { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e3); }
+.ajouts-stock .puce { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.a-racheter { color: var(--accent-texte); font-weight: 600; }
 /* Nos moments libres (V2, AG3) : une phrase posée sur la page, au-dessus de la semaine. */
 .moments-libres { font-size: calc(15 * var(--px)); line-height: 1.45; margin: 4px 2px 12px; text-wrap: pretty; }
 .moments-libres b { font-weight: 600; }
@@ -1062,9 +1060,16 @@ button.jour-repas:active { background: rgb(255 255 255 / .55); }
 
 /* Stock : ce qu'il faut manger vite, puis quatre endroits. */
 .lieux { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5em), 1fr)); gap: var(--e4); }
-.lieux .tuile { font: inherit; color: var(--encre); }
-.manger-vite { display: flex; flex-direction: column; gap: var(--e3); background: rgb(207 238 233 / .55); }
-.manger-vite .lab { color: var(--progres); }
+.lieux .tuile { font: inherit; color: var(--encre); display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; }
+.lieux .tuile-icone { grid-row: span 2; margin: 0; }
+.ligne-vite { display: flex; align-items: center; gap: var(--e4); width: 100%; min-height: 44px; padding: 0 14px; border: 1px solid var(--bord); border-radius: 999px; background: rgb(207 238 233 / .55); color: var(--progres); font: inherit; text-align: left; }
+.ligne-vite b { flex: 1; font-size: calc(15 * var(--px)); font-weight: 700; }
+.ligne-vite span { font-size: calc(15 * var(--px)); font-weight: 700; }
+.ligne-vite:active { scale: var(--presse-ligne); }
+.manger-vite { list-style: none; margin: 0; padding: 0; }
+ul.manger-vite li { min-height: 56px; }
+.manger-vite b i { font-style: normal; font-weight: 500; color: var(--discret); }
+.titre-vite { margin: 0 0 var(--e3); font-size: calc(20 * var(--px)); font-weight: 800; }
 .manger-vite li, .liste-stock li { display: flex; align-items: center; gap: var(--e5); min-height: 44px; }
 .manger-vite li + li, .liste-stock li + li { border-top: 1px solid var(--trait); }
 .manger-vite b, .liste-stock b { flex: 1; min-width: 0; font-size: calc(16 * var(--px)); font-weight: 600; }
@@ -1391,7 +1396,7 @@ ol.recette-lue { gap: 8px; }
 :root:has(.gouts) .capsule { opacity: 0; scale: .8; pointer-events: none; }
 :root:has(.gouts) .astuce { visibility: hidden; }
 /* « À manger vite » dans Ce soir : un lien vers le Stock, écrit comme les autres lignes de la carte. */
-.ce-soir .vite-lien { display: flex; align-items: flex-start; gap: var(--e3); min-height: 44px; padding: 0; border: 0; background: none; text-align: left; font-size: calc(15 * var(--px)); line-height: 1.35; color: var(--progresexte); font-weight: 600; }
+.ce-soir .vite-lien { display: flex; align-items: flex-start; gap: var(--e3); min-height: 44px; padding: 0; border: 0; background: none; text-align: left; font-size: calc(15 * var(--px)); line-height: 1.35; color: var(--progres); font-weight: 600; }
 .ce-soir .vite-lien svg { flex: none; margin-top: 2px; }
 /* La ligne du jour d'un module (« Maison · 2 corvées pour toi, 20 min ») : calme, sous la journée, elle ouvre le module. */
 .ligne-journee { display: flex; align-items: center; gap: var(--e5); min-height: 48px; padding: 8px 14px 8px 10px; border-radius: var(--r3); background: rgb(255 255 255 / .55); border: 1px solid var(--bord); font-size: calc(15 * var(--px)); color: var(--encre); }

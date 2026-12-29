@@ -54,6 +54,7 @@ export async function preparerDemande(aPrevoir: Besoin[], noms: Noms, semaine: s
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function appeler(corps: unknown, messages: Record<string, string> = MESSAGES): Promise<any> {
+  if (import.meta.env.VITE_LABO) return (await import("../../labo/faux")).fauxCuisine(corps); // la maquette interne, sans serveur
   if (!navigator.onLine) throw new ErreurSemaine("Pas de connexion internet. Echo a besoin du réseau.");
   const code = String((await db.reglages.get("codeEcho"))?.valeur ?? "").trim();
   // Ni relié au foyer ni code : le serveur refuserait. On le dit tout de suite.

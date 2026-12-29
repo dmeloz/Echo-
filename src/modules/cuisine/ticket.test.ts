@@ -241,12 +241,25 @@ describe("un seul nom, et la quantité qu'on a dite", () => {
     await rangerTicket(lu, [ligne("Lait", { qte: "6 x 1 L", dit: true })], NOW);
     expect(await db.cuisine_stock.toArray()).toEqual([{ id: "lait", nom: "Lait", lieu: "frigo", suivi: true, nb: 6, qte: "1 L", cree: 1 }]);
   });
+  it("un produit du frigo lu « placard » n'est pas doublé non plus : il gagne les unités achetées", async () => {
+    await db.cuisine_stock.add({ id: "l", nom: "Lait", lieu: "frigo", nb: 2, cree: 1 });
+    await rangerTicket(lu, [ligne("Lait", { qte: "6" })], NOW);
+    expect((await db.cuisine_stock.toArray()).map((x) => [x.lieu, x.nb])).toEqual([["frigo", 8]]);
+  });
+  it("une date à manger ne se perd pas : le frais et la conserve restent séparés", async () => {
+    await db.cuisine_stock.bulkAdd([{ id: "t", nom: "Tomates", lieu: "placard", cree: 1 }, { id: "l", nom: "Lait", lieu: "frigo", avant: "2026-11-28", reste: "moitie", cree: 2 }]);
+    await rangerTicket(lu, [ligne("Tomates", { lieu: "frigo", jours: 6 }), ligne("Lait", { qte: "6" })], NOW);
+    const s = await db.cuisine_stock.toArray();
+    expect(s).toHaveLength(4);
+    expect(s.find((x) => x.nom === "Tomates" && x.lieu === "frigo")!.avant).toBeTruthy();
+    expect(s.find((x) => x.id === "l")).toMatchObject({ avant: "2026-11-28", reste: "moitie" });
+  });
   it("avec le même nom à deux endroits, il ne choisit pas à ta place", async () => {
     await db.cuisine_stock.bulkAdd([{ id: "a", nom: "Beurre", lieu: "frigo", suivi: true, cree: 1 }, { id: "b", nom: "Beurre", lieu: "maison", suivi: true, cree: 2 }]);
     await rangerTicket(lu, [ligne("Beurre")], NOW);
     expect(await db.cuisine_stock.count()).toBe(3);
   });
-  it("le frais ne se mélange pas au congelé, ni à un produit qu'on ne suit pas", async () => {
+  it("le frais ne se mélange pas au congelé, ni la cuisine au ménage", async () => {
     await db.cuisine_stock.bulkAdd([{ id: "p", nom: "Poulet", lieu: "congelateur", suivi: true, cree: 1 }, { id: "q", nom: "Pain", lieu: "placard", cree: 2 }]);
     await rangerTicket(lu, [ligne("Poulet", { lieu: "frigo", jours: 2 }), ligne("Pain", { lieu: "maison" })], NOW);
     const s = await db.cuisine_stock.toArray();

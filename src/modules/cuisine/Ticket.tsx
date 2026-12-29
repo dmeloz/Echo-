@@ -10,8 +10,8 @@ import { LIEUX, montant, type LectureTicket, type Rangement } from "./donnees";
 import { ErreurTicket, dejaRange, formatsConnus, jourDuTicket, lireTicket, rangerTicket } from "./ticket";
 import { enHaut } from "../../lib/defilement";
 
-// Le bouton « Prendre le ticket en photo » : ouvre l'appareil photo, envoie la photo à Echo, rend la lecture.
-export function PhotoTicket({ onLu, discret = false }: { onLu: (lu: LectureTicket) => void; discret?: boolean }) {
+// Le bouton du ticket : ouvre l'appareil photo, envoie la photo à Echo, rend la lecture. Petit dans le Stock, un lien sous les courses.
+export function PhotoTicket({ onLu, forme = "grand" }: { onLu: (lu: LectureTicket) => void; forme?: "grand" | "petit" | "lien" }) {
   const [lit, setLit] = useState(false);
   // Un long ticket se lit en une minute ou plus : au bout de 15 secondes, on le dit, pour ne pas laisser croire à une panne.
   const [longue, setLongue] = useState(false);
@@ -31,7 +31,11 @@ export function PhotoTicket({ onLu, discret = false }: { onLu: (lu: LectureTicke
   };
   return (
     <>
-      {discret ? (
+      {forme === "petit" ? (
+        <button type="button" className="puce" disabled={lit} aria-label={lit ? attente : "Prendre le ticket en photo"} onClick={() => champ.current?.click()}>
+          <Camera size={18} strokeWidth={1.9} play={lit} /><span aria-live="polite">{lit ? (longue ? "Encore un instant…" : "Echo lit…") : "Ticket"}</span>
+        </button>
+      ) : forme === "lien" ? (
         <button type="button" className="bouton-texte lien-ticket" disabled={lit} onClick={() => champ.current?.click()}>
           <Camera size={17} strokeWidth={2} play={lit} />{lit ? attente : "Cocher avec le ticket de caisse"}
         </button>
