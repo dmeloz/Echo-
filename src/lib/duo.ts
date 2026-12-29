@@ -4,6 +4,7 @@
 // Ouvert en paysage : html.duo-livre, la double page de part et d'autre du pli. Jamais de barre couchée en haut, à côté de l'île :
 // iOS garde la bande de l'heure pour lui, les boutons n'y répondent pas (simulateur, iOS 27.3).
 // Fermé en portrait sans duowide (la page n'a pas pu passer sous la colonne), la capsule habituelle reste : rien ne serait touchable dessous.
+import { placeActuelle, revenirA } from "./defilement";
 import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 
 // Où est la barre : "" (pas de barre, la capsule habituelle), ou debout à "droite" ou à "gauche". Les écrans s'y abonnent pour y poser leurs boutons.
@@ -40,8 +41,9 @@ export function suivreDuo() {
   const sonde = document.createElement("div");
   sonde.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)";
   document.body.appendChild(sonde);
+  const tourne = matchMedia("(orientation: landscape)");
   function cote() {
-    const paysage = innerWidth > innerHeight;
+    const paysage = tourne.matches; // jamais innerHeight : le clavier peut la réduire
     const cs = getComputedStyle(sonde), g = parseFloat(cs.paddingLeft) || 0, d = parseFloat(cs.paddingRight) || 0;
     const a = (nom: string) => racine.classList.contains(nom);
     const ouvert = a("duo-ouvert");
@@ -61,5 +63,15 @@ export function suivreDuo() {
   addEventListener("resize", plusTard);
   addEventListener("orientationchange", plusTard);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) plusTard(); });
-  matchMedia("(orientation: landscape)").addEventListener?.("change", plusTard);
+  // Fermé, en tournant vers le paysage, Safari garde les hauteurs calculées pour une colonne plus étroite : les lignes restent étirées.
+  // Changer un instant la mise en page des deux volets les fait recalculer ; la page garde sa place et rien ne se voit.
+  const relire = () => {
+    if (!racine.classList.contains("duo-plie") || !tourne.matches) return;
+    const place = placeActuelle(), volets = document.querySelectorAll<HTMLElement>(".volet.deux");
+    volets.forEach((v) => { v.style.display = "block"; });
+    void document.body.offsetHeight;
+    volets.forEach((v) => { v.style.display = ""; });
+    if (volets.length) revenirA(place);
+  };
+  tourne.addEventListener?.("change", () => { plusTard(); [400, 1000, 1900].forEach((t) => setTimeout(relire, t)); });
 }

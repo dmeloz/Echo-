@@ -68,13 +68,13 @@ export function Reglages(props: { taches: Tache[]; noms: Noms; masques: string[]
   }, [theme]);
 
   const { taches, noms, masques, proprio, onGuide, onRelier } = props;
-  // iPhone Duo ouvert en paysage : le sommaire reste sur la page de gauche, le thème choisi est à droite (le foyer pour commencer).
+  // iPhone Duo ouvert en paysage : le sommaire reste sur la page de gauche, le thème choisi est à droite (le foyer pour commencer ; dès qu'on y touche, il reste choisi si on referme).
   const vu = theme ?? (livre ? "foyer" : null);
   const module = avecReglages(masques).find((m) => m.id === vu);
   return (
     <>
     {(livre || !vu) && <div className="volet v-g"><Sommaire {...props} onOuvrir={ouvrir} ouvert={livre ? vu : null} /></div>}
-    {vu && <div className="volet v-d" key={vu}><div className="reglage-page">
+    {vu && <div className="volet v-d" key={vu} onPointerDownCapture={() => { if (!theme) setTheme(vu); }}><div className="reglage-page">
       {!livre && <button type="button" className="retour" onClick={fermer}><ChevronLeft size={20} strokeWidth={2.2} />Réglages</button>}
       <h2 className="reglage-titre">{module?.libelle ?? TITRES[vu as Theme]}</h2>
       {module?.Reglages && <module.Reglages noms={noms} proprio={proprio} now={now} aller={() => {}} ouvrir={() => {}} />}

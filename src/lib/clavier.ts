@@ -10,7 +10,7 @@ export function suivreClavier() {
   // Page agrandie avec deux doigts : la partie visible rétrécit aussi, sans clavier ni décalage.
   const zoome = () => vv.scale > 1.01;
   let image = 0, essais = 0, relecture = false;
-  let minuteurs: number[] = [];
+  let minuteurs: number[] = [], taille = "";
   const mesurer = () => {
     image = 0;
     // Sur l'iPhone Duo, innerHeight peut rétrécir avec le clavier : la hauteur de la page, elle, ne bouge pas.
@@ -31,6 +31,7 @@ export function suivreClavier() {
     // Un champ de la page, clavier ouvert : iOS l'a peut-être remonté exprès pour le montrer.
     if (actif?.matches(CHAMP) && !actif.closest(".barre-bas")) return;
     if (Math.abs(scrollY) < 1 && Math.abs(vv.offsetTop) < 1) { essais = 0; return; }
+    scrollTo(0, 1); // un décalage négatif ne s'annule que si la page bouge vraiment
     scrollTo(0, 0);
     // Le décalage reste sans défilement à annuler : faire relire le réglage de la page à iOS, trois fois au plus.
     if (Math.abs(vv.offsetTop) >= 1 && !actif?.matches(CHAMP) && essais < 3 && !relecture) {
@@ -49,8 +50,10 @@ export function suivreClavier() {
   // Une rotation envoie « resize » et « orientationchange » : une seule série de mesures, et trois nouveaux essais.
   const bientot = () => {
     minuteurs.forEach(clearTimeout);
-    essais = 0;
-    minuteurs = [0, 300, 1000, 1800].map((t) => window.setTimeout(() => { planifier(); if (t) recaler(); }, t));
+    // Relire le réglage de la page peut envoyer « resize » : sans changement de taille, les essais ne repartent pas à zéro.
+    const t = `${racine.clientWidth}×${racine.clientHeight}`;
+    if (t !== taille) { taille = t; essais = 0; }
+    minuteurs = [0, 300, 1000, 1800, 3200].map((t) => window.setTimeout(() => { planifier(); if (t) recaler(); }, t));
   };
   vv.addEventListener("resize", planifier);
   vv.addEventListener("scroll", planifier);

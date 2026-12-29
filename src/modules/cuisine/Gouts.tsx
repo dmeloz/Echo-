@@ -53,7 +53,8 @@ export function PopupGouts({ noms, proprio, onFini }: ContexteModule & { onFini:
         <FormGouts qui={proprio} depart={null} onFini={() => { onFini(); toast("C'est noté"); }} onPlusTard={onFini} />
       </div>
     </>,
-    document.body,
+    // Dans la scène, pas dans <body> : en aperçu depuis le menu, il reste dans la carte de la page.
+    document.querySelector(".scene") ?? document.body,
   );
 }
 

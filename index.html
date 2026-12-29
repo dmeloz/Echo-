@@ -13,6 +13,8 @@
         var ios = /iP(hone|od)/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
         function vp() { return document.getElementById("vp"); }
         function de() { return document.documentElement; }
+        /* Tourné ou non : la hauteur de la fenêtre peut rétrécir avec le clavier, elle ne le dit pas. */
+        function paysage() { return matchMedia("(orientation: landscape)").matches; }
         /* Fermé : 461 × 678 (466 en affichage zoomé). Ouvert, le vrai téléphone garde ces nombres ; le simulateur donne 669 × 951. Un Duo le reste : reconnu une fois, c'est dit. */
         var DUO = false;
         function duo() {
@@ -27,13 +29,13 @@
           classes();
           /* Ouvert : la page garde sa vraie largeur. Si on vient de l'ouvrir, on lâche d'abord la largeur du téléphone fermé. */
           if (ouvert()) { if (W) { reset(); setTimeout(check, 250); } return; }
-          var sw = Math.min(screen.width, screen.height), iw = innerWidth, ih = innerHeight;
-          if (W) { if (ih < iw || sw !== S0) { reset(); setTimeout(check, 250); } return; }
+          var sw = Math.min(screen.width, screen.height), iw = innerWidth;
+          if (W) { if (paysage() || sw !== S0) { reset(); setTimeout(check, 250); } return; }
           var sc = (window.visualViewport && visualViewport.scale) || 1, viewW = Math.round(iw * sc), strip = 0;
-          if (ios && ih > iw && iw - viewW >= 50 && iw - viewW <= 120) { strip = iw - viewW; W = iw; MODE = "shrink"; }
-          else if (ios && ih > iw && iw >= 460 && iw <= 472 && Math.abs(sw - iw) <= 2) { strip = 84; W = iw; MODE = "shrink"; }
-          else if (ios && ih > iw && iw >= 360 && iw <= 400 && sw - iw >= 50 && sw - iw <= 120) { strip = sw - iw; W = sw; MODE = "narrow"; }
-          else if (ios && ih > iw && iw >= 380 && iw <= 384 && sw <= 480) { strip = 84; W = iw + 84; MODE = "narrow"; }
+          if (ios && !paysage() && iw - viewW >= 50 && iw - viewW <= 120) { strip = iw - viewW; W = iw; MODE = "shrink"; }
+          else if (ios && !paysage() && iw >= 460 && iw <= 472 && Math.abs(sw - iw) <= 2) { strip = 84; W = iw; MODE = "shrink"; }
+          else if (ios && !paysage() && iw >= 360 && iw <= 400 && sw - iw >= 50 && sw - iw <= 120) { strip = sw - iw; W = sw; MODE = "narrow"; }
+          else if (ios && !paysage() && iw >= 380 && iw <= 384 && sw <= 480) { strip = 84; W = iw + 84; MODE = "narrow"; }
           if (!W) return;
           S0 = sw;
           vp().setAttribute("content", MODE === "shrink"

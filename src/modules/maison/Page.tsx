@@ -10,7 +10,7 @@ import { autre } from "../../lib/types";
 import type { ContexteModule } from "../contrat";
 import { ajouterCorvees, ajouterPacks, rangerFaits, rangerReparations } from "./actions";
 import { LigneCorvee } from "./Corvee";
-import { Domaines } from "./Domaines";
+import { Domaines, type EtatDomaines } from "./Domaines";
 import { Entretien } from "./Entretien";
 import { Papiers } from "./Papiers";
 import { Repartir } from "./Repartir";
@@ -82,6 +82,7 @@ export function PageMaison(ctx: ContexteModule) {
   const [repartirOuvert, setRepartir] = useState(false);
   const fermerRepartir = useCallback(() => setRepartir(false), []);
   const [texte, setTexte] = useState("");
+  const [domaines, setDomaines] = useState<EtatDomaines>({ ouvert: null, texte: "" });
   useEffect(() => { rangerFaits().then(() => rangerReparations()).catch(() => {}); }, []);
   useEffect(() => { enHaut(); }, [partie]);
 
@@ -132,7 +133,7 @@ export function PageMaison(ctx: ContexteModule) {
           <button type="button" className="bouton-texte" onClick={() => setChoisir(true)}>Ajouter depuis les packs</button>
         </div>
       )}
-      {corvees.length > 0 && <Domaines noms={noms} proprio={proprio} />}
+      {corvees.length > 0 && <Domaines noms={noms} proprio={proprio} etat={domaines} onEtat={setDomaines} />}
   </>;
 
   return (
