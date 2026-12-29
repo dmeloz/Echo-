@@ -69,6 +69,7 @@ export function suivreDuo() {
   let doigt = false, defile = 0, attente = 0;
   const lever = (e: TouchEvent) => { doigt = e.touches.length > 0; };
   addEventListener("touchstart", () => { doigt = true; }, { passive: true, capture: true });
+  addEventListener("touchmove", () => { doigt = true; }, { passive: true, capture: true });
   addEventListener("touchend", lever, { passive: true, capture: true });
   addEventListener("touchcancel", lever, { passive: true, capture: true });
   addEventListener("scroll", (e) => { if ((e.target as Element).closest?.(".defile, .volet")) defile = Date.now(); }, { passive: true, capture: true });

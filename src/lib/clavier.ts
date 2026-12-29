@@ -17,7 +17,8 @@ export function suivreClavier() {
     const f = document.activeElement?.closest<HTMLElement>(".ajout-rapide"), volet = f?.closest<HTMLElement>(".volet");
     if (!f || !volet) return;
     const trop = f.getBoundingClientRect().bottom + 12 - (vv.offsetTop + vv.height);
-    // Trop haute pour tenir (photo, choix ouverts) : le champ où l'on tape reste en vue.
+    // Trop haute pour tenir : le champ où l'on tape reste en vue ; si des choix viennent de s'ouvrir en bas, ce sont eux qu'on montre.
+    if (trop > 0 && f.querySelector(".ar-panneau")) { volet.scrollTop += trop; return; }
     const marge = document.activeElement!.getBoundingClientRect().top - volet.getBoundingClientRect().top - 12;
     if (trop > 0 && marge > 0) volet.scrollTop += Math.min(trop, marge);
   };
@@ -34,8 +35,8 @@ export function suivreClavier() {
     // Moins de 80 px : c'est la barre d'outils de Safari, pas le clavier.
     racine.style.setProperty("--clavier", cache > 80 ? `${cache}px` : "0px");
     racine.classList.toggle("clavier-ouvert", cache > 80);
-    // La hauteur du clavier, sans le décalage de la page : faire défiler ne ramène pas à la ligne d'ajout.
-    const place = `${cache > 80}${Math.round(vv.height)}${racine.classList.contains("duo-livre")}`;
+    // La hauteur du clavier, et si la page est décalée ou non, pas de combien : faire défiler ne ramène pas à la ligne d'ajout.
+    const place = `${cache > 80}${Math.round(vv.height)}${Math.abs(vv.offsetTop) < 1}${racine.classList.contains("duo-livre")}`;
     if (place !== dernier) { dernier = place; clearTimeout(remonter); remonter = window.setTimeout(montrerAjout, 350); }
   };
   const planifier = () => { if (!image) image = requestAnimationFrame(mesurer); };
