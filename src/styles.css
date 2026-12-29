@@ -812,8 +812,6 @@ button.bandeau-travail { border: 0; width: 100%; text-align: left; font: inherit
 .travail-accueil { align-self: flex-start; margin: -4px 2px 2px; padding: 4px 10px; border-radius: 999px; font-size: calc(13 * var(--px)); font-weight: 700; background: var(--code); color: var(--code-t); }
 .idee p svg { display: inline; vertical-align: -2px; color: var(--accent); }
 .reglages select { width: 100%; margin-top: 6px; padding: 10px 12px; border-radius: var(--r2); border: 1px solid var(--trait, rgb(18 40 58 / .12)); background: rgb(255 255 255 / .8); font-size: calc(15 * var(--px)); }
-.feuille-evt .seul-tache { display: none; }
-.puce label[for="f-fin"] { font-size: calc(13 * var(--px)); font-weight: 700; color: var(--discret); margin-right: 4px; }
 
 /* ---------- Horaires fixes et vacances de l'année ---------- */
 .code-fix { --code: var(--c5); --code-t: var(--c5-t); }
