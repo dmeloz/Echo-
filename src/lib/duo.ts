@@ -65,13 +65,16 @@ export function suivreDuo() {
   document.addEventListener("visibilitychange", () => { if (!document.hidden) plusTard(); });
   // Fermé, en tournant vers le paysage, Safari garde les hauteurs calculées pour une colonne plus étroite : les lignes restent étirées.
   // Changer un instant la mise en page des deux volets les fait recalculer ; la page garde sa place et rien ne se voit.
+  // Dès qu'un doigt touche l'écran, on n'y revient plus : cela couperait son défilement.
+  let touche = false;
+  addEventListener("touchstart", () => { touche = true; }, { passive: true, capture: true });
   const relire = () => {
-    if (!racine.classList.contains("duo-plie") || !tourne.matches) return;
+    if (touche || !racine.classList.contains("duo-plie") || !tourne.matches) return;
     const place = placeActuelle(), volets = document.querySelectorAll<HTMLElement>(".volet.deux");
     volets.forEach((v) => { v.style.display = "block"; });
     void document.body.offsetHeight;
     volets.forEach((v) => { v.style.display = ""; });
-    if (volets.length) revenirA(place);
+    if (placeActuelle().some((y, i) => y !== place[i])) revenirA(place);
   };
-  tourne.addEventListener?.("change", () => { plusTard(); [400, 1000, 1900].forEach((t) => setTimeout(relire, t)); });
+  tourne.addEventListener?.("change", () => { touche = false; plusTard(); [400, 1000, 1900].forEach((t) => setTimeout(relire, t)); });
 }

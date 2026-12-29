@@ -11,6 +11,12 @@ export function suivreClavier() {
   const zoome = () => vv.scale > 1.01;
   let image = 0, essais = 0, relecture = false;
   let minuteurs: number[] = [], taille = "";
+  const montrerAjout = () => setTimeout(() => {
+    const f = document.activeElement?.closest<HTMLElement>(".ajout-rapide"), volet = f?.closest<HTMLElement>(".volet");
+    if (!f || !volet) return;
+    const trop = f.getBoundingClientRect().bottom + 12 - (vv.offsetTop + vv.height);
+    if (trop > 0) volet.scrollTop += trop;
+  }, 350);
   const mesurer = () => {
     image = 0;
     // Sur l'iPhone Duo, innerHeight peut rétrécir avec le clavier : la hauteur de la page, elle, ne bouge pas.
@@ -20,7 +26,10 @@ export function suivreClavier() {
     // Un décalage négatif (la page restée trop bas après une rotation) n'est pas le clavier non plus.
     // Moins de 80 px : c'est la barre d'outils de Safari, pas le clavier.
     racine.style.setProperty("--clavier", cache > 80 ? `${cache}px` : "0px");
-    racine.classList.toggle("clavier-ouvert", cache > 80);
+    const ouvert = cache > 80, vient = ouvert && !racine.classList.contains("clavier-ouvert");
+    racine.classList.toggle("clavier-ouvert", ouvert);
+    // Ouvert en paysage, chaque page défile chez elle : la ligne d'ajout remonte en entier au-dessus du clavier, avec ses boutons (duo.css lui laisse la place).
+    if (vient && racine.classList.contains("duo-livre")) montrerAjout();
   };
   const planifier = () => { if (!image) image = requestAnimationFrame(mesurer); };
   // L'iPhone Duo garde parfois la page décalée après une rotation, un pliage ou un toucher dans la barre d'écriture : l'affichage paraît juste,
@@ -59,7 +68,7 @@ export function suivreClavier() {
   vv.addEventListener("scroll", planifier);
   // La fenêtre peut finir de changer sans que la partie visible le redise : on remesure.
   addEventListener("resize", bientot);
-  addEventListener("orientationchange", bientot);
+  addEventListener("orientationchange", () => { taille = ""; bientot(); }); // un demi-tour garde la même taille : les essais repartent quand même
   addEventListener("focusout", () => setTimeout(recaler, 400));
   // iOS fait parfois défiler toute la page pour montrer le champ : on la remet en place.
   addEventListener("focusin", (e) => {

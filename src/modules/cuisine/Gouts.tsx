@@ -43,7 +43,7 @@ export function FormGouts({ qui, depart, onFini, onPlusTard }: { qui: Personne; 
 
 // La première fois qu'on ouvre Cuisine : le questionnaire arrive en popup.
 export function PopupGouts({ noms, proprio, onFini }: ContexteModule & { onFini: () => void }) {
-  // Hors de la page : le voile couvre tout l'écran, même quand la page est faite de deux volets.
+  // Hors des volets : le voile couvre toute la page, même quand la page est faite de deux volets.
   return createPortal(
     <>
       <div className="resume-fond" aria-hidden="true" />

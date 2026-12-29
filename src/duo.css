@@ -145,6 +145,7 @@ html.duo-ouvert:not(.duo-livre) .defile { padding-left: 28px; }
    Le clavier couvre le bas de la colonne : une caméra posée en bas ne compte plus. */
 html.duo-rail.clavier-ouvert .capsule :is(.fente, .retour-barre, .bascule) { display: none; }
 html.duo-rail.clavier-ouvert { --rail-bas: 8px; }
+html.duo-livre.clavier-ouvert .volet { padding-bottom: calc(24px + var(--clavier)); }
 html.duo-rail.clavier-ouvert:is(.duo-ouvert, .duowide, .rail-left):not(.duo-livre.rail-left) { --rail-haut: 90px; }
 html.duo-rail .bienvenue { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px + var(--clavier)); }
 /* Une tâche dans une colonne étroite : l'heure suit le titre, sans trou entre les deux. */
