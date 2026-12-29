@@ -321,7 +321,8 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
 
     // Passer d'un grand écran à un petit (fenêtre réduite, iPad tourné) : le menu se range derrière la page, et inversement.
     on(grandChange, "change", () => {
-      if (grand.matches && estOuvert()) { racine.classList.remove("menu-ouvert"); defile.inert = false; bascule.setAttribute("aria-expanded", "false"); bascule.setAttribute("aria-label", "Ouvrir le menu"); }
+      // Un menu ouvert se ferme en entier, aussi quand l'iPhone Duo passe cette limite en s'ouvrant : sinon la page resterait inerte.
+      if (estOuvert()) { racine.classList.remove("menu-ouvert"); defile.inert = false; bascule.setAttribute("aria-expanded", "false"); bascule.setAttribute("aria-label", "Ouvrir le menu"); }
       cancelAnimationFrame(rafId); rafId = 0; p = cible = v = 0;
       menu.inert = !grand.matches;
       rendu(); marquer(false);

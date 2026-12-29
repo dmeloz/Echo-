@@ -141,9 +141,11 @@ html.duo-livre .bienvenue { padding-left: calc(50vw + var(--pli)); padding-right
 /* Ouvert en portrait : une grande page, sur toute la largeur à côté de la barre. */
 html.duo-ouvert:not(.duo-livre) .cadre { max-width: none; }
 html.duo-ouvert:not(.duo-livre) .defile { padding-left: 28px; }
-/* Fermé en paysage, le clavier ne laisse que 200 pt : la barre garde le menu et l'étoile. */
+/* En paysage, le clavier laisse peu de hauteur : la barre garde le menu et l'étoile. */
 @media (orientation: landscape) {
-  html.duo-plie.clavier-ouvert .capsule .fente { display: none; }
+  html.duo-rail.clavier-ouvert .capsule .fente { display: none; }
+  html.duo-livre.clavier-ouvert:not(.rail-left) { --rail-haut: 90px; }
+  html.duo-livre.clavier-ouvert.rail-left { --rail-bas: 0px; }
 }
 html.duo-rail .bienvenue { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px + var(--clavier)); }
 /* Une tâche dans une colonne étroite : l'heure suit le titre, sans trou entre les deux. */

@@ -201,6 +201,25 @@ try {
       if (titre !== "Agenda") dire(`le menu n'a pas ouvert l'Agenda (page : ${titre})`);
     }
 
+    // Le menu ouvert pendant qu'on déplie : il se range en entier et la page répond.
+    if (cas.nom === "ouvert-portrait") {
+      await page.locator(".capsule .bascule").click();
+      await page.waitForTimeout(700);
+      await page.setViewportSize({ width: 951, height: 669 });
+      await page.waitForTimeout(1600);
+      if (await page.evaluate(() => document.documentElement.classList.contains("menu-ouvert") || document.querySelector(".defile").inert)) dire("déplié menu ouvert : la page ne répond plus");
+    }
+    // Le clavier (300 pt) ouvert en paysage : le menu et l'étoile restent entiers au-dessus.
+    if (cas.livre) {
+      const caches = await page.evaluate(() => {
+        const r = document.documentElement; r.style.setProperty("--clavier", "300px"); r.classList.add("clavier-ouvert");
+        const l = [...document.querySelectorAll(".capsule .bascule, .capsule .echo-btn")].filter((e) => { const b = e.getBoundingClientRect(); return b.top < 0 || b.bottom > innerHeight - 300; }).map((e) => e.className);
+        r.style.setProperty("--clavier", "0px"); r.classList.remove("clavier-ouvert");
+        return l;
+      });
+      if (caches.length) dire(`le clavier cache des boutons de la barre (${caches})`);
+    }
+
     // Ouvrir, fermer, tourner : la bonne mise en page revient, et ce qu'on écrivait est toujours là.
     if (cas.nom === "portrait") {
       await aller("cuisine");
