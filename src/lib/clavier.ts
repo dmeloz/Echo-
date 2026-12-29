@@ -16,7 +16,8 @@ export function suivreClavier() {
     // Sur l'iPhone Duo, innerHeight peut rétrécir avec le clavier : la hauteur de la page, elle, ne bouge pas.
     const haut = duo() && !zoome() ? Math.max(innerHeight, racine.clientHeight) : innerHeight;
     // En pliant ou en dépliant l'iPhone Duo, iOS annonce un moment une page visible de 0 : ce n'est pas le clavier.
-    const cache = vv.height < 60 ? 0 : Math.max(0, Math.round(haut - vv.height - vv.offsetTop));
+    const cache = vv.height < 60 ? 0 : Math.max(0, Math.round(haut - vv.height - Math.max(0, vv.offsetTop)));
+    // Un décalage négatif (la page restée trop bas après une rotation) n'est pas le clavier non plus.
     // Moins de 80 px : c'est la barre d'outils de Safari, pas le clavier.
     racine.style.setProperty("--clavier", cache > 80 ? `${cache}px` : "0px");
     racine.classList.toggle("clavier-ouvert", cache > 80);
@@ -29,10 +30,10 @@ export function suivreClavier() {
     const actif = document.activeElement;
     // Un champ de la page, clavier ouvert : iOS l'a peut-être remonté exprès pour le montrer.
     if (actif?.matches(CHAMP) && !actif.closest(".barre-bas")) return;
-    if (scrollY < 1 && vv.offsetTop < 1) { essais = 0; return; }
+    if (Math.abs(scrollY) < 1 && Math.abs(vv.offsetTop) < 1) { essais = 0; return; }
     scrollTo(0, 0);
     // Le décalage reste sans défilement à annuler : faire relire le réglage de la page à iOS, trois fois au plus.
-    if (vv.offsetTop >= 1 && !actif?.matches(CHAMP) && essais < 3 && !relecture) {
+    if (Math.abs(vv.offsetTop) >= 1 && !actif?.matches(CHAMP) && essais < 3 && !relecture) {
       essais++;
       const vp = document.querySelector<HTMLMetaElement>("#vp"), avant = vp?.content;
       if (vp && avant) {
