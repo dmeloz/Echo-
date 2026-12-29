@@ -5,6 +5,7 @@
 // iOS garde la bande de l'heure pour lui, les boutons n'y répondent pas (simulateur, iOS 27.3).
 // Fermé en portrait sans duowide (la page n'a pas pu passer sous la colonne), la capsule habituelle reste : rien ne serait touchable dessous.
 import { placeActuelle, revenirA } from "./defilement";
+import { doigtPose, oublierDoigt } from "./doigt";
 import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 
 // Où est la barre : "" (pas de barre, la capsule habituelle), ou debout à "droite" ou à "gauche". Les écrans s'y abonnent pour y poser leurs boutons.
@@ -66,21 +67,16 @@ export function suivreDuo() {
   // Fermé, en tournant vers le paysage, Safari garde les hauteurs calculées pour une colonne plus étroite : les lignes restent étirées.
   // Changer un instant la mise en page des deux volets les fait recalculer ; la page garde sa place et rien ne se voit.
   // Un doigt posé ou un défilement en cours : on attend qu'il finisse, le recalcul le couperait.
-  let doigt = false, defile = 0, attente = 0;
-  const lever = (e: TouchEvent) => { doigt = e.touches.length > 0; };
-  addEventListener("touchstart", () => { doigt = true; }, { passive: true, capture: true });
-  addEventListener("touchmove", () => { doigt = true; }, { passive: true, capture: true });
-  addEventListener("touchend", lever, { passive: true, capture: true });
-  addEventListener("touchcancel", lever, { passive: true, capture: true });
+  let defile = 0, attente = 0;
   addEventListener("scroll", (e) => { if ((e.target as Element).closest?.(".defile, .volet")) defile = Date.now(); }, { passive: true, capture: true });
   const relire = () => {
     if (!racine.classList.contains("duo-plie") || !tourne.matches) return;
-    if (doigt || Date.now() - defile < 250) { clearTimeout(attente); attente = window.setTimeout(relire, 400); return; }
+    if (doigtPose() || Date.now() - defile < 250) { clearTimeout(attente); attente = window.setTimeout(relire, 400); return; }
     const place = placeActuelle(), volets = document.querySelectorAll<HTMLElement>(".volet.deux");
     volets.forEach((v) => { v.style.display = "block"; });
     void document.body.offsetHeight;
     volets.forEach((v) => { v.style.display = ""; });
     if (placeActuelle().some((y, i) => y !== place[i])) revenirA(place);
   };
-  tourne.addEventListener?.("change", () => { doigt = false; plusTard(); [400, 1000, 1900].forEach((t) => setTimeout(relire, t)); });
+  tourne.addEventListener?.("change", () => { oublierDoigt(); plusTard(); [400, 1000, 1900].forEach((t) => setTimeout(relire, t)); });
 }

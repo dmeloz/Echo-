@@ -1,3 +1,5 @@
+import { doigtPose } from "./doigt";
+
 // Le clavier de l'iPhone se pose par-dessus la page sans la raccourcir : la barre d'écriture serait cachée dessous.
 // On mesure la place qu'il prend (la partie visible de l'écran rétrécit) et on remonte la barre et la capsule d'autant.
 const CHAMP = "input, textarea, select, [contenteditable]";
@@ -12,13 +14,16 @@ export function suivreClavier() {
   let image = 0, essais = 0, relecture = false;
   let minuteurs: number[] = [], taille = "";
   // Ouvert en paysage, chaque page défile chez elle : la ligne d'ajout remonte en entier au-dessus du clavier, avec ses boutons (duo.css lui laisse la place).
+  let choixVus: Element | null = null;
   const montrerAjout = (decale = vv.offsetTop) => {
     if (!racine.classList.contains("duo-livre") || !racine.classList.contains("clavier-ouvert")) return;
     const f = document.activeElement?.closest<HTMLElement>(".ajout-rapide"), volet = f?.closest<HTMLElement>(".volet");
     if (!f || !volet) return;
     const trop = f.getBoundingClientRect().bottom + 12 - (decale + vv.height);
     // Trop haute pour tenir : le champ où l'on tape reste en vue ; si des choix viennent de s'ouvrir en bas, ce sont eux qu'on montre.
-    if (trop > 0 && f.querySelector(".ar-panneau")) { volet.scrollTop += trop; return; }
+    const choix = f.querySelector(".ar-panneau"), nouveaux = choix && choix !== choixVus;
+    choixVus = choix;
+    if (trop > 0 && nouveaux) { volet.scrollTop += trop; return; }
     const marge = document.activeElement!.getBoundingClientRect().top - volet.getBoundingClientRect().top - 12;
     if (trop > 0 && marge > 0) volet.scrollTop += Math.min(trop, marge);
   };
@@ -27,11 +32,15 @@ export function suivreClavier() {
   let dernier = "", remonter = 0;
   // iOS, lui, fait monter toute la page pour montrer le champ : le bas de la ligne reste coupé et le clavier ne se voit plus dans les mesures.
   // On remet la page en place et on fait défiler le volet à la place, d'un seul coup. Quatre fois au plus par champ : iOS a le dernier mot.
+  const connus: Record<string, number> = {};
   let reprises = 0, reprendre = 0;
   const poserAjout = () => {
-    if (vv.offsetTop < 1 || zoome() || reprises >= 4 || !racine.classList.contains("duo-livre") || !document.activeElement?.closest(".ajout-rapide")) return;
+    if (vv.offsetTop < 1 || scrollY < 1 || zoome() || reprises >= 4 || !racine.classList.contains("duo-livre") || !document.activeElement?.closest(".ajout-rapide")) return;
+    if (doigtPose()) { reprendre = window.setTimeout(poserAjout, 300); return; }
     reprises++;
     scrollTo(0, 0);
+    if (scrollY >= 1) return; // iOS a refusé : on garde les vraies mesures
+    setTimeout(() => { if (vv.offsetTop < 1) reprises = 0; }, 1500); // restée en place : les essais repartent pour la tâche suivante
     mesurer(0);
     montrerAjout(0);
   };
@@ -41,7 +50,12 @@ export function suivreClavier() {
     // Sur l'iPhone Duo, innerHeight peut rétrécir avec le clavier : la hauteur de la page, elle, ne bouge pas.
     const haut = duo() && !zoome() ? Math.max(innerHeight, racine.clientHeight) : innerHeight;
     // En pliant ou en dépliant l'iPhone Duo, iOS annonce un moment une page visible de 0 : ce n'est pas le clavier.
-    const cache = vv.height < 60 ? 0 : Math.max(0, Math.round(haut - vv.height - Math.max(0, decale)));
+    let cache = vv.height < 60 ? 0 : Math.max(0, Math.round(haut - vv.height - Math.max(0, decale)));
+    // Après quelques rotations, iOS annonce aussi une page visible bien trop petite (94 au lieu de 451) : un clavier ne prend jamais les trois quarts
+    // de l'écran. On reprend sa dernière hauteur dans cette position, sinon la moitié de l'écran.
+    const sens = `${racine.clientWidth}×${haut}`;
+    if (duo() && cache > haut * 0.72) cache = connus[sens] ?? Math.round(haut / 2);
+    else if (duo() && cache > 80 && !zoome()) connus[sens] = cache;
     // Un décalage négatif (la page restée trop bas après une rotation) n'est pas le clavier non plus.
     // Moins de 80 px : c'est la barre d'outils de Safari, pas le clavier.
     racine.style.setProperty("--clavier", cache > 80 ? `${cache}px` : "0px");
