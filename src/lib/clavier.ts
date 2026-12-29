@@ -14,16 +14,16 @@ export function suivreClavier() {
   let image = 0, essais = 0, relecture = false;
   let minuteurs: number[] = [], taille = "";
   // Ouvert en paysage, chaque page défile chez elle : la ligne d'ajout remonte en entier au-dessus du clavier, avec ses boutons (duo.css lui laisse la place).
-  let choixVus: Element | null = null;
+  let choixVus = "", visible = innerHeight; // visible : la hauteur au-dessus du clavier, mesures impossibles écartées
   const montrerAjout = (decale = vv.offsetTop) => {
     if (!racine.classList.contains("duo-livre") || !racine.classList.contains("clavier-ouvert")) return;
     const f = document.activeElement?.closest<HTMLElement>(".ajout-rapide"), volet = f?.closest<HTMLElement>(".volet");
     if (!f || !volet) return;
-    const trop = f.getBoundingClientRect().bottom + 12 - (decale + vv.height);
+    const trop = f.getBoundingClientRect().bottom + 12 - (decale + visible);
     // Trop haute pour tenir : le champ où l'on tape reste en vue ; si des choix viennent de s'ouvrir en bas, ce sont eux qu'on montre.
-    const choix = f.querySelector(".ar-panneau"), nouveaux = choix && choix !== choixVus;
-    choixVus = choix;
-    if (trop > 0 && nouveaux) { volet.scrollTop += trop; return; }
+    const choix = f.querySelector<HTMLElement>(".ar-panneau")?.dataset.choix ?? "";
+    if (!choix) choixVus = "";
+    if (trop > 0 && choix && choix !== choixVus) { choixVus = choix; volet.scrollTop += trop; return; }
     const marge = document.activeElement!.getBoundingClientRect().top - volet.getBoundingClientRect().top - 12;
     if (trop > 0 && marge > 0) volet.scrollTop += Math.min(trop, marge);
   };
@@ -33,14 +33,14 @@ export function suivreClavier() {
   // iOS, lui, fait monter toute la page pour montrer le champ : le bas de la ligne reste coupé et le clavier ne se voit plus dans les mesures.
   // On remet la page en place et on fait défiler le volet à la place, d'un seul coup. Quatre fois au plus par champ : iOS a le dernier mot.
   const connus: Record<string, number> = {};
-  let reprises = 0, reprendre = 0;
+  let reprises = 0, reprendre = 0, calme = 0;
   const poserAjout = () => {
     if (vv.offsetTop < 1 || scrollY < 1 || zoome() || reprises >= 4 || !racine.classList.contains("duo-livre") || !document.activeElement?.closest(".ajout-rapide")) return;
     if (doigtPose()) { reprendre = window.setTimeout(poserAjout, 300); return; }
     reprises++;
     scrollTo(0, 0);
     if (scrollY >= 1) return; // iOS a refusé : on garde les vraies mesures
-    setTimeout(() => { if (vv.offsetTop < 1) reprises = 0; }, 1500); // restée en place : les essais repartent pour la tâche suivante
+    clearTimeout(calme); calme = window.setTimeout(() => { if (vv.offsetTop < 1) reprises = 0; }, 1500); // restée en place : les essais repartent pour la tâche suivante
     mesurer(0);
     montrerAjout(0);
   };
@@ -50,18 +50,20 @@ export function suivreClavier() {
     // Sur l'iPhone Duo, innerHeight peut rétrécir avec le clavier : la hauteur de la page, elle, ne bouge pas.
     const haut = duo() && !zoome() ? Math.max(innerHeight, racine.clientHeight) : innerHeight;
     // En pliant ou en dépliant l'iPhone Duo, iOS annonce un moment une page visible de 0 : ce n'est pas le clavier.
-    let cache = vv.height < 60 ? 0 : Math.max(0, Math.round(haut - vv.height - Math.max(0, decale)));
-    // Après quelques rotations, iOS annonce aussi une page visible bien trop petite (94 au lieu de 451) : un clavier ne prend jamais les trois quarts
-    // de l'écran. On reprend sa dernière hauteur dans cette position, sinon la moitié de l'écran.
+    // Après quelques rotations, il annonce aussi 94 au lieu de 451, sur un écran de 869 : un clavier n'en laisse jamais si peu.
+    // On reprend alors sa dernière hauteur dans cette position, sinon la moitié de l'écran.
     const sens = `${racine.clientWidth}×${haut}`;
-    if (duo() && cache > haut * 0.72) cache = connus[sens] ?? Math.round(haut / 2);
-    else if (duo() && cache > 80 && !zoome()) connus[sens] = cache;
+    let clavier = vv.height < 60 ? 0 : Math.max(0, haut - vv.height);
+    if (duo() && haut >= 600 && clavier && vv.height < 120) clavier = connus[sens] ?? haut / 2;
+    else if (duo() && clavier > 80 && !zoome()) connus[sens] = clavier;
+    visible = haut - clavier;
+    const cache = Math.max(0, Math.round(clavier - Math.max(0, decale)));
     // Un décalage négatif (la page restée trop bas après une rotation) n'est pas le clavier non plus.
     // Moins de 80 px : c'est la barre d'outils de Safari, pas le clavier.
     racine.style.setProperty("--clavier", cache > 80 ? `${cache}px` : "0px");
     racine.classList.toggle("clavier-ouvert", cache > 80);
     // La hauteur du clavier, et si la page est décalée ou non, pas de combien : faire défiler ne ramène pas à la ligne d'ajout.
-    const place = `${cache > 80}${Math.round(vv.height)}${Math.abs(decale) < 1}${racine.classList.contains("duo-livre")}`;
+    const place = `${cache > 80}${Math.round(visible)}${Math.abs(decale) < 1}${racine.classList.contains("duo-livre")}`;
     if (place !== dernier) { dernier = place; clearTimeout(remonter); remonter = window.setTimeout(() => montrerAjout(), 350); }
   };
   const planifier = () => { if (!image) image = requestAnimationFrame(() => mesurer()); };
