@@ -159,6 +159,7 @@ function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, ap
   );
   return (
     <>
+      <div className="volet v-g">
       {/* Une seule chose forte en haut du mois en cours : ce qu'il reste à dépenser, tout réuni (V2, BU3). */}
       {resteM && (
         <section className="g budget-mois-reste">
@@ -235,6 +236,8 @@ function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, ap
         {b.resteCommun < 0 && <p className="aide-champ">Les charges du foyer dépassent ce qui est versé au commun.</p>}
       </section>
 
+      </div>
+      <div className="volet v-d">
       {envs.filter((e) => e.budget > 0 || e.depense > 0).map((e) => (
         <CarteEnveloppe key={e.cat} e={e} nom={nomEnveloppe(e, cats)} enCours={enCours} restants={restants} rythme={rythme} vite={enCours ? tropVite(e, mois, today) : null} onOuvrir={() => onEnveloppe(e.cat)} />
       ))}
@@ -270,6 +273,7 @@ function Mois({ postes, b, mois, noms, proprio, ouvrir, depenses, categories, ap
       <button type="button" className="budget-a-remplir budget-vers-point" onClick={() => { vibrer(4); onPoint(); }}>
         <b>Le point de {nomMois(mois).toLowerCase()}</b><span>Ce qui a été dépensé, ce qui reste, ce qui a changé.</span>
       </button>
+      </div>
     </>
   );
 }
@@ -528,6 +532,7 @@ function Charges({ postes, b, mois, noms, proprio, ouvrir, onChacun, onNouveau, 
   const payees = fixes.filter((p) => estPayee(p, mois)).length;
   return (
     <>
+      <div className="volet v-g">
       <section className="g budget-commun">
         <div className="budget-tete"><span className="lab">Charges du foyer</span><small>par mois</small></div>
         <Chf c={b.foyer} grand />
@@ -564,6 +569,8 @@ function Charges({ postes, b, mois, noms, proprio, ouvrir, onChacun, onNouveau, 
         <button type="button" className="budget-bulle ajouter petite" onClick={() => onNouveau({ sorte: "foyer" })}><Plus size={18} strokeWidth={2.4} animated={false} /><span>Ajouter</span></button>
       </div>
 
+      </div>
+      <div className="volet v-d">
       {fixes.length > 0 && (
         <section className="g liste-stock budget-liste">
           <div className="budget-tete"><span className="lab">Payé ce mois</span><small>{payees} sur {fixes.length}</small></div>
@@ -590,6 +597,7 @@ function Charges({ postes, b, mois, noms, proprio, ouvrir, onChacun, onNouveau, 
         ))}
       </div>
       {postes.some((p) => aUnCanal(p) && (parMois(p, mois) ?? 0) > 0) && <button type="button" className="bouton-texte" onClick={onCanaux}>Comment chaque charge se paie</button>}
+      </div>
     </>
   );
 }
@@ -698,8 +706,11 @@ function Comptes({ postes, mois, ouvrir, soldes, depenses, apayer, today, onSold
   };
   return (
     <>
+      <div className="volet v-g">
       <p className="phrase">Echo estime chaque solde à partir du dernier chiffre noté : les virements et les charges fixes passent le 25, puis les dépenses, les factures payées et les charges à l'année à leur date. Notez le vrai solde de temps en temps pour le recaler.</p>
       {carte("commun", "Compte commun")}
+      </div>
+      <div className="volet v-d">
       {carte("epargne", "Épargne")}
       {carte("facture", "Compte facture")}
       {groupes.map((g) => {
@@ -718,6 +729,7 @@ function Comptes({ postes, mois, ouvrir, soldes, depenses, apayer, today, onSold
           </section>
         );
       })}
+      </div>
     </>
   );
 }

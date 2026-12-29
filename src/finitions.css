@@ -272,7 +272,7 @@ html[data-sens="droite"] .arrivee > .agenda-barre, html[data-sens="gauche"] .arr
 /* IP2 : sur grand écran (iPad en paysage, grande fenêtre), le menu devient une barre fixe à gauche et la page vit à côté, sans bouger.
    La capsule garde l'étoile Echo ; son bouton de menu n'a plus rien à ouvrir. Le détail d'un élément s'ouvre dans un panneau à droite.
    La même limite que GRAND_ECRAN (src/lib/largeur.ts). Pas de barre d'onglets en bas. */
-@media (min-width: 900px) {
+@media (min-width: 980px) {
   :root { --laterale: calc(272px + env(safe-area-inset-left, 0px)); }
   .coulisses { right: auto; width: var(--laterale); }
   .menu { left: 0; right: auto; width: 100%; align-items: stretch; text-align: left;

@@ -3,19 +3,26 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" id="vp" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <script>
-      /* iPhone Duo plié (écran extérieur 466 × 678 pt) : la capsule devient une barre en haut-bas dans la colonne de l'heure et de la caméra
-         (src/duo.css). html.duo-plie = écran extérieur (pas « duo » : la classe des deux profils) ; html.duowide = portrait, la page passe sous la colonne (sinon on ne peut pas toucher dessous).
-         Recette « iPhone Duo sidebar » réglée sur iOS 27 (déc. 2026). Déplié ou sur les autres iPhone, rien ne change. */
+      /* iPhone Duo : html.duo-plie = fermé, écran extérieur (pas « duo » : la classe des deux profils) ; html.duowide = fermé en portrait, la page passe
+         sous la colonne de l'heure (sinon on ne peut pas toucher dessous) ; html.duo-ouvert = ouvert, le grand écran (src/duo.css).
+         « screen » donne les mêmes nombres (461 × 678) ouvert ou fermé : seule la fenêtre (outerWidth, outerHeight) dit la vraie position.
+         Recette « iDuo Layout » mesurée sur iOS 27.3 (déc. 2026). Sur les autres iPhone, rien ne change. */
       (function () {
         var DEF = "width=device-width, initial-scale=1, viewport-fit=cover", W = 0, S0 = 0, MODE = "";
         var ios = /iP(hone|od)/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
         function vp() { return document.getElementById("vp"); }
         function de() { return document.documentElement; }
-        function plie() { var a = Math.min(screen.width, screen.height), b = Math.max(screen.width, screen.height); return ios && a >= 460 && a <= 472 && b >= 670 && b <= 690; }
-        function reset() { W = 0; MODE = ""; de().classList.remove("duowide"); de().classList.toggle("duo-plie", plie()); vp().setAttribute("content", DEF); }
+        function duo() { var a = Math.min(screen.width, screen.height), b = Math.max(screen.width, screen.height); return ios && a >= 460 && a <= 472 && b >= 670 && b <= 690; }
+        function ouvert() { return duo() && (Math.min(outerWidth, outerHeight) >= 520 || (!W && Math.min(innerWidth, innerHeight) >= 520)); }
+        function plie() { return duo() && !ouvert(); }
+        function classes() { de().classList.toggle("duo-ouvert", ouvert()); de().classList.toggle("duo-plie", !ouvert() && (plie() || !!W)); }
+        function reset() { W = 0; MODE = ""; de().classList.remove("duowide"); vp().setAttribute("content", DEF); classes(); }
         function check() {
-          de().classList.toggle("duo-plie", plie() || !!W);
+          classes();
+          /* Ouvert : la page garde sa vraie largeur. Si on vient de l'ouvrir, on lâche d'abord la largeur du téléphone fermé. */
+          if (ouvert()) { if (W) { reset(); setTimeout(check, 250); } return; }
           var sw = Math.min(screen.width, screen.height), iw = innerWidth, ih = innerHeight;
           if (W) { if (ih < iw || sw !== S0) { reset(); setTimeout(check, 250); } return; }
           var sc = (window.visualViewport && visualViewport.scale) || 1, viewW = Math.round(iw * sc), strip = 0;
@@ -30,9 +37,16 @@
             : "width=" + W + ", user-scalable=no, viewport-fit=cover");
           de().classList.add("duo-plie", "duowide"); de().style.setProperty("--strip", strip + "px");
         }
+        /* Ouvert en portrait, la barre se pose sur la ligne de la caméra : la page doit passer sous l'heure. L'iPhone lit ce réglage quand on met Echo
+           sur l'écran d'accueil. Seulement sur le Duo : ailleurs l'heure s'écrirait en blanc sur le fond clair. */
+        if (duo()) document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').setAttribute("content", "black-translucent");
         check();
         addEventListener("load", function () { if (!W) check(); });
-        addEventListener("resize", function () { clearTimeout(window.__dwT); window.__dwT = setTimeout(check, 150); });
+        function bientot() { clearTimeout(window.__dwT); window.__dwT = setTimeout(check, 150); }
+        addEventListener("resize", bientot);
+        addEventListener("orientationchange", bientot);
+        /* Ouvert en gardant la largeur bloquée, seule la fenêtre visible change : elle le dit ici. */
+        if (window.visualViewport) visualViewport.addEventListener("resize", bientot);
       })();
     </script>
     <!-- V2 (PL5) : sur les navigateurs qui le savent, la taille du texte du téléphone fait grandir la page (Safari passe par -apple-system-body, voir styles.css). -->
@@ -41,7 +55,6 @@
     <meta name="color-scheme" content="only light" />
     <meta name="theme-color" content="#f2f6f8" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Echo" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />

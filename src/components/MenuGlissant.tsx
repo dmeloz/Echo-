@@ -66,6 +66,8 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
 
     let p = 0, v = 0, cible = 0, rafId = 0, tPrec = 0, rafRendu = 0;
     const largeur = () => innerWidth;
+    // iPhone Duo ouvert en paysage : la carte s'arrête sur la page de gauche, le menu tient sur celle de droite, rien sur le pli.
+    const decalage = () => (racine.classList.contains("duo-livre") ? 0.54 : MOUVEMENT.carte.decalage);
     const elastique = (d: number, max = 0.08) => (1 - 1 / (d * 0.55 / max + 1)) * max;
     function rendu() {
       if (grand.matches) {
@@ -74,7 +76,7 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
         return;
       }
       const C = MOUVEMENT.carte, q = Math.max(0, p);
-      const tx = q * C.decalage * largeur();
+      const tx = q * decalage() * largeur();
       const s = 1 - Math.min(1, q) * (1 - C.echelle);
       scene.style.transform = q > 0.0005 ? `perspective(1400px) translate3d(${S * tx}px, 0, 0) rotateY(${-S * Math.min(1, q) * C.pivot}deg) scale(${s})` : "";
       scene.classList.toggle("en-carte", q > 0.0005);
@@ -285,7 +287,7 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
         g.base = p; g.x0 = t.clientX;
       }
       if (e.cancelable) e.preventDefault();
-      const span = MOUVEMENT.carte.decalage * largeur();
+      const span = decalage() * largeur();
       g.traces.push([e.timeStamp, t.clientX]);
       while (g.traces.length > 2 && e.timeStamp - g.traces[0][0] > 100) g.traces.shift();
       allumer(t);
@@ -304,7 +306,7 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
         lacherRetour(revenu);
         return;
       }
-      const span = MOUVEMENT.carte.decalage * largeur();
+      const span = decalage() * largeur();
       const [t0, x0] = traces[0] || [0, 0], [t1, x1] = traces.at(-1) || [0, 0];
       const vitesse = t1 - t0 > 0 ? S * (x1 - x0) / span / (t1 - t0) * 1000 : 0;
       cancelAnimationFrame(rafRendu); rafRendu = 0;

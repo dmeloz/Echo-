@@ -3,7 +3,7 @@ import { Sparkles } from "pulsoicon-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { createPortal } from "react-dom";
-import { useEnteteModule } from "../../lib/duo";
+import { useEnteteModule, useLivre } from "../../lib/duo";
 import { DansLaBarre } from "../../components/DansLaBarre";
 import { auJour, heureFr, libelleJour, minutes } from "../../lib/dates";
 import { autre, type Personne, type Tache } from "../../lib/types";
@@ -43,6 +43,7 @@ type Apercu = Pick<Tache, "titre" | "jour" | "heure" | "qui" | "evt">;
 // Il lit les mêmes tâches que l'accueil (celles qui ont un jour, et une heure si on veut).
 export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: ContexteModule) {
   const entete = useEnteteModule();
+  const livre = useLivre(); // iPhone Duo ouvert en paysage : deux pages côte à côte
   const toutes = useTaches();
   const choix = useReglage<string>("planningVue", "jour");
   const vue: Vue = choix === "semaine" || choix === "mois" ? choix : "jour";
@@ -135,7 +136,7 @@ export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: Conte
     <>
       {/* Ajouter : un bouton bien visible en haut, pour le jour regardé (aujourd'hui en vue Mois). */}
       {entete && creer && createPortal(
-        <button type="button" className="pilule-entete" onClick={() => creer({ jour: vue === "mois" ? today : jourVu })}><Plus size={17} strokeWidth={2.4} />Ajouter</button>, entete)}
+        <button type="button" className="pilule-entete" onClick={() => creer({ jour: vue === "mois" && !livre ? today : jourVu })}><Plus size={17} strokeWidth={2.4} />Ajouter</button>, entete)}
       {/* Les vues : trois mots posés sur la page, une goutte de verre glisse sous le mot choisi. Mes horaires : un rond à droite. */}
       <div className="agenda-barre">
         <div className="vues" role="tablist" aria-label="Vue" style={{ "--i": VUES.indexOf(vue) } as React.CSSProperties}>
@@ -156,7 +157,8 @@ export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: Conte
       </div>
 
       {fantome}
-      {vue === "mois" ? <VueMois taches={visibles} travail={pastilles} de={autreEnPastille ? nomAutre : undefined} today={today} onJour={choisirJour} porte={porte} /> : <>
+      <div className="volet v-g">
+      {vue === "mois" ? <VueMois taches={visibles} travail={pastilles} de={autreEnPastille ? nomAutre : undefined} today={today} onJour={livre ? setJour : choisirJour} porte={porte} /> : <>
 
       {/* Ajouter en une phrase (V2, AG5) : l'aperçu se pose dans la vue pendant qu'on écrit. */}
       <form className="g phrase-agenda" autoComplete="off" onSubmit={(e) => { e.preventDefault(); void enregistrerPhrase(); }}>
@@ -186,12 +188,16 @@ export function PagePlanning({ noms, proprio, now, ouvrir, aller, creer }: Conte
 
       <IdeeEcho taches={taches} travail={travail} proprio={proprio} lautre={lautre} noms={noms} now={now} refusees={refusees} onRefuser={(id) => setRefusees((r) => [...r, id])} />
 
-      {vue === "jour"
-        ? <VueJour key={jourVu} taches={visibles} jour={jourVu} today={today} now={now} noms={noms} ouvrir={ouvrir} travail={travail.get(jourVu)} travailIcloud={dIcloud.has(jourVu)} travailAutre={travailAutre.get(jourVu)} nomAutre={nomAutre} proprio={proprio} aller={aller} creer={creer}
-            apercu={apercu} onApercuHeure={(h) => lu && setAjuste((a) => ({ ...a, heure: [lu.heure, h] }))} />
-        : <VueSemaine taches={visibles} jours={jours} today={today} now={now} noms={noms} proprio={proprio} lautre={lautre} travail={travail} travailAutre={travailAutre} nomAutre={nomAutre} onJour={choisirJour} porte={porte} apercu={apercu} horaires={horaires} />}
-      <BoutonDocument onOuvrir={() => setSousPage("document")} />
       </>}
+      </div>
+      {/* La deuxième page : le jour ou la semaine. Sur l'iPhone Duo ouvert, le mois garde à côté de lui le jour choisi. */}
+      <div className="volet v-d">
+      {vue === "semaine"
+        ? <VueSemaine taches={visibles} jours={jours} today={today} now={now} noms={noms} proprio={proprio} lautre={lautre} travail={travail} travailAutre={travailAutre} nomAutre={nomAutre} onJour={choisirJour} porte={porte} apercu={apercu} horaires={horaires} />
+        : (vue === "jour" || livre) && <VueJour key={jourVu} taches={visibles} jour={jourVu} today={today} now={now} noms={noms} ouvrir={ouvrir} travail={travail.get(jourVu)} travailIcloud={dIcloud.has(jourVu)} travailAutre={travailAutre.get(jourVu)} nomAutre={nomAutre} proprio={proprio} aller={aller} creer={creer}
+            apercu={apercu} onApercuHeure={(h) => lu && setAjuste((a) => ({ ...a, heure: [lu.heure, h] }))} />}
+      {vue !== "mois" && <BoutonDocument onOuvrir={() => setSousPage("document")} />}
+      </div>
     </>
   );
 }

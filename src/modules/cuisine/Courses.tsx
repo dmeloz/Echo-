@@ -74,6 +74,7 @@ export function Courses({ noms, courses, onMagasin, onTicket, onTicketFinal }: P
       {entete && reste > 0 && createPortal(
         <button type="button" className="pilule-entete" onClick={onMagasin}><ShoppingCart size={17} strokeWidth={2} />Au magasin</button>, entete)}
 
+      <div className="volet v-g">
       <form className="g ajout-courses" ref={boite} autoComplete="off" onSubmit={(e) => { e.preventDefault(); envoyer(); }}>
         <label className="vh" htmlFor="ajout-courses">Ajouter des articles</label>
         <input id="ajout-courses" enterKeyHint="done" placeholder={ecoute ? "Je t'écoute…" : "Ajouter : « 2 citrons, du lait »"} value={texte} onChange={(e) => setTexte(e.target.value)} />
@@ -81,24 +82,24 @@ export function Courses({ noms, courses, onMagasin, onTicket, onTicketFinal }: P
         {texte.trim() && <button type="submit" className="rond-champ plein" aria-label="Ajouter à la liste"><Plus size={20} strokeWidth={2.4} /></button>}
       </form>
 
-      {courses === undefined ? null : !groupes.length ? (
-        <>
-          <section className="g vide">
-            <span className="vide-icone" aria-hidden="true"><ShoppingBasket size={24} strokeWidth={1.8} animated={false} /></span>
-            <h2>La liste est vide</h2>
-            <p>Écris ce qu'il manque, à plusieurs d'un coup. Echo range chaque article dans son rayon.</p>
-          </section>
-          <Basiques />
-        </>
-      ) : (
+      {courses !== undefined && !groupes.length && (
+        <section className="g vide">
+          <span className="vide-icone" aria-hidden="true"><ShoppingBasket size={24} strokeWidth={1.8} animated={false} /></span>
+          <h2>La liste est vide</h2>
+          <p>Écris ce qu'il manque, à plusieurs d'un coup. Echo range chaque article dans son rayon.</p>
+        </section>
+      )}
+      {courses !== undefined && ouverts.length > 1 && (
+        <nav className="rayons" aria-label="Aller au rayon">
+          {ouverts.map((g) => <button key={g.rayon} type="button" className="ray" onClick={() => allerA(g.rayon)}>{g.nom} <b>{g.reste}</b></button>)}
+        </nav>
+      )}
+      </div>
+      <div className="volet v-d">
+      {courses === undefined ? null : !groupes.length ? <Basiques /> : (
         <>
           {ouverts.length > 0 ? (
             <>
-              {ouverts.length > 1 && (
-                <nav className="rayons" aria-label="Aller au rayon">
-                  {ouverts.map((g) => <button key={g.rayon} type="button" className="ray" onClick={() => allerA(g.rayon)}>{g.nom} <b>{g.reste}</b></button>)}
-                </nav>
-              )}
               {/* V2 (UN4) : une seule liste, avec le nom du rayon en titre, au lieu d'une carte par rayon. */}
               {fantome}
               <section className="g liste-courses">
@@ -140,6 +141,7 @@ export function Courses({ noms, courses, onMagasin, onTicket, onTicketFinal }: P
           )}
         </>
       )}
+      </div>
     </>
   );
 }

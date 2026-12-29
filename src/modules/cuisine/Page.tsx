@@ -95,7 +95,7 @@ export function PageCuisine(ctx: ContexteModule) {
         </div>
       )}
       {partie === "courses" && <Courses {...ctx} courses={courses} onMagasin={() => setMagasin(true)} onTicket={ticketSimple} onTicketFinal={ticketFinal} />}
-      {partie === "semaine" && <><CeSoir {...ctx} versStock={() => setPartie("stock")} /><Semaine {...ctx} prochaine={prochaine} setProchaine={setProchaine} onBatch={setBatch} /></>}
+      {partie === "semaine" && <Semaine {...ctx} avant={<CeSoir {...ctx} versStock={() => setPartie("stock")} />} prochaine={prochaine} setProchaine={setProchaine} onBatch={setBatch} />}
       {partie === "stock" && <Stock {...ctx} lieu={lieu} setLieu={setLieu} onTicket={ticketSimple} onScanner={() => setScanner(true)} />}
       {aDemander && <PopupGouts {...ctx} onFini={() => poserReglage("cuisineGoutsVu", true)} />}
     </>

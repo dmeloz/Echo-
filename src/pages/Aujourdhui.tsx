@@ -203,6 +203,8 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
   if (semaineOuverte) return <SemaineAVenir taches={taches} horaires={horaires} noms={noms} proprio={proprio} now={now} modules={modules} onFermer={fermerSemaine} onAller={onAller} onOuvrir={onOuvrir} />;
   return (
     <>
+      {/* Deux volets : sur l'iPhone Duo, les deux pages de part et d'autre du pli (src/duo.css). Ailleurs ils ne se voient pas. */}
+      <div className="volet v-g deux">
       <p className="phrase">{phrase}</p>
       {ciel && <p className="ciel">{ciel}</p>}
       {/* Un téléphone hors du foyer garde tout pour lui : ça se dit ici, pas seulement dans les Réglages
@@ -284,6 +286,8 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
       {/* Ajouter sans passer par Echo : un bouton visible, sous la carte du moment. */}
       <button type="button" className="lt-ajout" onClick={onCreer}><Plus size={18} strokeWidth={2.4} />Ajouter une tâche</button>
 
+      </div>
+      <div className="volet v-d deux">
       {(resteTout.length > 0 || faites.length > 0) && (
         <section className="g journee" aria-labelledby="lab-journee">
           <div className="taches-tete"><span className="lab" id="lab-journee">Ensuite</span>{faites.length > 0 && <span className="compte"><Chiffre valeur={faites.length} /> sur <Chiffre valeur={total} /> faites</span>}</div>
@@ -354,6 +358,7 @@ export function Aujourdhui({ taches: toutes, noms, proprio, now, modules, onOuvr
           {cetteSemaine.length > 3 && <p className="demain-plus">et {cetteSemaine.length - 3} autre{cetteSemaine.length - 3 > 1 ? "s" : ""}</p>}
         </section>
       )}
+      </div>
     </>
   );
 }

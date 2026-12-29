@@ -78,6 +78,7 @@ export function Cuisiner({ recette, onQuitter }: { recette: Recette; onQuitter: 
         </ul>
       )}
 
+      <div className="volet v-g deux">
       {(recette.ingredients?.length ?? 0) > 0 && (
         <section className="g cuisiner-ce-quil-faut" aria-labelledby="lab-ingredients">
           <div className="taches-tete">
@@ -95,6 +96,8 @@ export function Cuisiner({ recette, onQuitter }: { recette: Recette; onQuitter: 
         </section>
       )}
 
+      </div>
+      <div className="volet v-d deux">
       <ol className="cuisiner-etapes">
         {etapes.map((texte, k) => {
           const durees = k === i ? dureesEtape(texte) : [];
@@ -124,6 +127,7 @@ export function Cuisiner({ recette, onQuitter }: { recette: Recette; onQuitter: 
         {i < etapes.length - 1
           ? <button type="button" className="bouton" onClick={() => { vibrer(6); allerA(i + 1); }}>Étape suivante</button>
           : <button type="button" className="bouton" onClick={onQuitter}>C'est prêt</button>}
+      </div>
       </div>
     </div>
   );
