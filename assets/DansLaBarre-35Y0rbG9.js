@@ -1,0 +1,1 @@
+import{C as e,D as t}from"./preload-helper-DQ0K8Ibj.js";import{hn as n,mn as r}from"./index-DL6yLrMz.js";var i=t(e(),1);function a({children:e}){let t=r(),a=n();return t&&a?(0,i.createPortal)(e,a):e}export{a as t};

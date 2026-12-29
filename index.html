@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="fr" data-cote="droite">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" id="vp" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <script>
+      /* iPhone Duo : html.duo-plie = fermé, écran extérieur (pas « duo » : la classe des deux profils) ; html.duowide = fermé en portrait, la page passe
+         sous la colonne de l'heure (sinon on ne peut pas toucher dessous) ; html.duo-ouvert = ouvert, le grand écran (src/duo.css).
+         Sur le vrai téléphone, « screen » donne les mêmes nombres (461 × 678) ouvert ou fermé : seule la fenêtre (outerWidth, outerHeight) dit la vraie position.
+         Recette « iDuo Layout » mesurée sur iOS 27.3 (déc. 2026). Sur les autres iPhone, rien ne change. */
+      (function () {
+        var DEF = "width=device-width, initial-scale=1, viewport-fit=cover", W = 0, S0 = 0, MODE = "";
+        var ios = /iP(hone|od)/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
+        function vp() { return document.getElementById("vp"); }
+        function de() { return document.documentElement; }
+        /* Tourné ou non : la hauteur de la fenêtre peut rétrécir avec le clavier, elle ne le dit pas. */
+        function paysage() { return matchMedia("(orientation: landscape)").matches; }
+        /* Fermé : 461 × 678 (466 en affichage zoomé). Ouvert, le vrai téléphone garde ces nombres ; le simulateur donne 669 × 951. Un Duo le reste : reconnu une fois, c'est dit. */
+        var DUO = false;
+        function duo() {
+          var a = Math.min(screen.width, screen.height), b = Math.max(screen.width, screen.height);
+          return DUO = DUO || (ios && ((a >= 460 && a <= 472 && b >= 670 && b <= 690) || (a >= 660 && a <= 676 && b >= 945 && b <= 957)));
+        }
+        function ouvert() { return duo() && (Math.min(outerWidth, outerHeight) >= 520 || (!W && Math.min(innerWidth, innerHeight) >= 520)); }
+        function plie() { return duo() && !ouvert(); }
+        function classes() { de().classList.toggle("duo-ouvert", ouvert()); de().classList.toggle("duo-plie", !ouvert() && (plie() || !!W)); }
+        function reset() { W = 0; MODE = ""; de().classList.remove("duowide"); vp().setAttribute("content", DEF); classes(); }
+        function check() {
+          classes();
+          /* Ouvert : la page garde sa vraie largeur. Si on vient de l'ouvrir, on lâche d'abord la largeur du téléphone fermé. */
+          if (ouvert()) { if (W) { reset(); setTimeout(check, 250); } return; }
+          var sw = Math.min(screen.width, screen.height), iw = innerWidth;
+          if (W) { if (paysage() || sw !== S0) { reset(); setTimeout(check, 250); } return; }
+          var sc = (window.visualViewport && visualViewport.scale) || 1, viewW = Math.round(iw * sc), strip = 0;
+          if (ios && !paysage() && iw - viewW >= 50 && iw - viewW <= 120) { strip = iw - viewW; W = iw; MODE = "shrink"; }
+          else if (ios && !paysage() && iw >= 460 && iw <= 472 && Math.abs(sw - iw) <= 2) { strip = 84; W = iw; MODE = "shrink"; }
+          else if (ios && !paysage() && iw >= 360 && iw <= 400 && sw - iw >= 50 && sw - iw <= 120) { strip = sw - iw; W = sw; MODE = "narrow"; }
+          else if (ios && !paysage() && iw >= 380 && iw <= 384 && sw <= 480) { strip = 84; W = iw + 84; MODE = "narrow"; }
+          if (!W) return;
+          S0 = sw;
+          vp().setAttribute("content", MODE === "shrink"
+            ? "width=" + W + ", initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+            : "width=" + W + ", user-scalable=no, viewport-fit=cover");
+          de().classList.add("duo-plie", "duowide"); de().style.setProperty("--strip", strip + "px");
+        }
+        check();
+        addEventListener("load", function () { if (!W) check(); });
+        function bientot() { clearTimeout(window.__dwT); window.__dwT = setTimeout(check, 150); }
+        addEventListener("resize", bientot);
+        addEventListener("orientationchange", bientot);
+        /* Ouvert en gardant la largeur bloquée, seule la fenêtre visible change : elle le dit ici. */
+        if (window.visualViewport) visualViewport.addEventListener("resize", bientot);
+      })();
+    </script>
+    <!-- V2 (PL5) : sur les navigateurs qui le savent, la taille du texte du téléphone fait grandir la page (Safari passe par -apple-system-body, voir styles.css). -->
+    <meta name="text-scale" content="scale" />
+    <!-- Echo est clair, un seul thème : « only » empêche le navigateur (Safari 27.3 et suivants) d'assombrir la page de lui-même. -->
+    <meta name="color-scheme" content="only light" />
+    <meta name="theme-color" content="#f2f6f8" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Echo" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <title>Echo</title>
+    <script type="module" crossorigin src="/Echo-/assets/index-DL6yLrMz.js"></script>
+    <link rel="modulepreload" crossorigin href="/Echo-/assets/preload-helper-DQ0K8Ibj.js">
+    <link rel="modulepreload" crossorigin href="/Echo-/assets/echo-outils-bidrDT0d.js">
+    <link rel="stylesheet" crossorigin href="/Echo-/assets/index-BfAyeH7P.css">
+  <link rel="manifest" href="/Echo-/manifest.webmanifest"></head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
