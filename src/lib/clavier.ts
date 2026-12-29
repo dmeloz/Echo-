@@ -16,14 +16,16 @@ export function suivreClavier() {
   // Ouvert en paysage, chaque page défile chez elle : la ligne d'ajout remonte en entier au-dessus du clavier, avec ses boutons (duo.css lui laisse la place).
   let choixVus = "", visible = innerHeight; // visible : la hauteur au-dessus du clavier, mesures impossibles écartées
   const montrerAjout = (decale = vv.offsetTop) => {
+    const choix = document.querySelector<HTMLElement>(".ajout-rapide .ar-panneau")?.dataset.choix ?? "";
+    if (!choix) choixVus = "";
     if (!racine.classList.contains("duo-livre") || !racine.classList.contains("clavier-ouvert")) return;
     const f = document.activeElement?.closest<HTMLElement>(".ajout-rapide"), volet = f?.closest<HTMLElement>(".volet");
     if (!f || !volet) return;
     const trop = f.getBoundingClientRect().bottom + 12 - (decale + visible);
     // Trop haute pour tenir : le champ où l'on tape reste en vue ; si des choix viennent de s'ouvrir en bas, ce sont eux qu'on montre.
-    const choix = f.querySelector<HTMLElement>(".ar-panneau")?.dataset.choix ?? "";
-    if (!choix) choixVus = "";
-    if (trop > 0 && choix && choix !== choixVus) { choixVus = choix; volet.scrollTop += trop; return; }
+    const nouveaux = choix !== "" && choix !== choixVus;
+    if (trop > 0 || Math.abs(decale) < 1) choixVus = choix; // montrés, ou déjà en vue avec la page en place
+    if (trop > 0 && nouveaux) { volet.scrollTop += trop; return; }
     const marge = document.activeElement!.getBoundingClientRect().top - volet.getBoundingClientRect().top - 12;
     if (trop > 0 && marge > 0) volet.scrollTop += Math.min(trop, marge);
   };
@@ -54,7 +56,7 @@ export function suivreClavier() {
     // On reprend alors sa dernière hauteur dans cette position, sinon la moitié de l'écran.
     const sens = `${racine.clientWidth}×${haut}`;
     let clavier = vv.height < 60 ? 0 : Math.max(0, haut - vv.height);
-    if (duo() && haut >= 600 && clavier && vv.height < 120) clavier = connus[sens] ?? haut / 2;
+    if (duo() && clavier && vv.height < (haut >= 600 ? haut * 0.28 : 110)) clavier = connus[sens] ?? haut / 2;
     else if (duo() && clavier > 80 && !zoome()) connus[sens] = clavier;
     visible = haut - clavier;
     const cache = Math.max(0, Math.round(clavier - Math.max(0, decale)));
