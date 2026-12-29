@@ -21,8 +21,9 @@ const CAS = [
   { nom: "paysage-droite", l: 678, h: 461, g: 0, d: 84, cx: 630.2, cy: 413.2, zone: [379, 461], cote: "droite" },
   { nom: "ouvert-paysage", l: 951, h: 669, g: 0, d: 84, cx: 903.2, cy: 47.8, zone: [0, 164], cote: "droite", livre: true },
   { nom: "ouvert-paysage-retourne", l: 951, h: 669, g: 84, d: 0, cx: 47.8, cy: 621.2, zone: [505, 669], cote: "gauche", livre: true }, // supposé, jamais mesuré
-  { nom: "ouvert-paysage-bandeau", l: 951, h: 587, g: 0, d: 0, cx: 903.2, cy: 30, zone: null, cote: "haut", livre: true },
-  { nom: "ouvert-portrait", l: 669, h: 951, g: 0, d: 0, t: 82, cx: 621.2, cy: 41, zone: null, cote: "haut" },
+  { nom: "ouvert-paysage-bandeau", l: 951, h: 587, g: 0, d: 0, cx: 903.2, cy: 47.8, zone: [0, 164], cote: "droite", livre: true },
+  // L'heure et la caméra sont au-dessus de la fenêtre : rien à toucher là-haut, la barre reste dans la même colonne.
+  { nom: "ouvert-portrait", l: 669, h: 869, g: 0, d: 0, cx: 621.2, cy: -34, zone: null, cote: "droite" },
   { nom: "iphone-normal", l: 393, h: 852, g: 0, d: 0 },
 ];
 const BARRE = 84;
@@ -78,7 +79,7 @@ try {
           return { left, right, top: r.top, bottom: r.bottom, width: right - left, height: r.height };
         };
         if (defile.scrollWidth > defile.clientWidth + 1) trouves.push(`la page défile de côté (${defile.scrollWidth} pour ${defile.clientWidth})`);
-        const limite = cote === "gauche" ? barre : cote === "haut" ? innerWidth : innerWidth - barre;
+        const limite = cote === "gauche" ? barre : innerWidth - barre;
         for (const e of defile.querySelectorAll("button, a, input, select, textarea, h1, h2, h3, p, li, section, article")) {
           if (!e.offsetParent) continue;
           const r = visible(e);
@@ -120,11 +121,11 @@ try {
       continue;
     }
 
-    if (!(cas.cote === "haut" ? /\bduo-haut\b/ : /\bduo-rail\b/).test(etat.classes)) dire(`la barre n'est pas là (classes : ${etat.classes || "aucune"})`);
+    if (!/\bduo-rail\b/.test(etat.classes)) dire(`la barre n'est pas là (classes : ${etat.classes || "aucune"})`);
     if (/\brail-left\b/.test(etat.classes) !== (cas.cote === "gauche")) dire(`la barre est du mauvais côté (classes : ${etat.classes})`);
     if (/\bduo-livre\b/.test(etat.classes) !== !!cas.livre) dire(`la double page n'est pas là où il faut (classes : ${etat.classes})`);
     // La règle de la barre : tous les boutons dans la moitié opposée à la caméra, et l'étoile la plus loin d'elle.
-    const loin = (b) => (cas.cote === "haut" ? Math.abs(b.x - cas.cx) : Math.abs(b.y - cas.cy));
+    const loin = (b) => Math.abs(b.y - cas.cy);
     for (const b of etat.barre) if (loin(b) < 90) dire(`« ${b.nom} » est trop près de la caméra (${Math.round(loin(b))} pt)`);
     const plusLoin = [...etat.barre].sort((a, b) => loin(b) - loin(a))[0];
     if (plusLoin && !plusLoin.etoile) dire(`le bouton le plus loin de la caméra est « ${plusLoin.nom} », pas l'étoile`);
@@ -132,7 +133,7 @@ try {
     if (etat.barre.length < 3) dire(`il manque des boutons dans la barre (${etat.barre.map((b) => b.nom).join(", ")})`);
     if (etat.entete) dire("des boutons sont restés dans l'en-tête");
     for (const b of etat.barre) {
-      if (cas.cote === "haut" ? Math.abs(b.y - cas.cy) > 3 : Math.abs(b.x - cas.cx) > 1.5) dire(`« ${b.nom} » n'est pas sur la ligne de la caméra (${b.x.toFixed(1)}, ${b.y.toFixed(1)} pt)`);
+      if (Math.abs(b.x - cas.cx) > 1.5) dire(`« ${b.nom} » n'est pas sur la ligne de la caméra (${b.x.toFixed(1)}, ${b.y.toFixed(1)} pt)`);
       if (cas.zone && b.bas > cas.zone[0] && b.haut < cas.zone[1]) dire(`« ${b.nom} » est dans la zone de la caméra`);
       if (b.l < 44 || b.h < 44) dire(`« ${b.nom} » fait ${Math.round(b.l)} × ${Math.round(b.h)} pt (44 au moins)`);
     }
@@ -205,7 +206,7 @@ try {
       await aller("cuisine");
       await page.locator("[role=tab]", { hasText: /^Courses$/ }).click();
       await page.locator("#ajout-courses").fill("du miel");
-      for (const [l, h, attendu, non] of [[669, 869, "duo-haut", "duowide"], [951, 669, "duo-livre", "duo-rail.*duo-plie|duowide"], [461, 678, "duowide", "duo-ouvert"], [678, 461, "duo-plie", "duowide|duo-ouvert"], [461, 678, "duowide", "duo-livre"]]) {
+      for (const [l, h, attendu, non] of [[669, 869, "duo-ouvert", "duowide|duo-livre|duo-plie"], [951, 669, "duo-livre", "duo-plie|duowide"], [461, 678, "duowide", "duo-ouvert"], [678, 461, "duo-plie", "duowide|duo-ouvert"], [461, 678, "duowide", "duo-livre"]]) {
         await page.setViewportSize({ width: l, height: h });
         await page.waitForTimeout(1600);
         const vu = await page.evaluate(() => ({ classes: document.documentElement.className, champ: document.querySelector("#ajout-courses")?.value, largeur: document.querySelector("#vp").content }));

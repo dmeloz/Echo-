@@ -1,13 +1,13 @@
 /* iPhone Duo : une mise en page par position (classes posées par index.html et src/lib/duo.ts).
    Fermé ou ouvert en paysage : la barre est debout dans la colonne que l'iPhone garde pour l'heure et la caméra (html.duo-rail, 84 pt).
-   Ouvert en portrait (ou sans colonne) : la barre est couchée en haut (html.duo-haut). Ouvert en paysage : la double page (html.duo-livre).
+   Ouvert, la barre reste debout à droite, sous la caméra (jamais à côté de l'île : iOS y garde les touchers pour lui). En paysage : la double page (html.duo-livre).
    La règle de la barre : tous les boutons à l'opposé de la caméra, l'étoile Echo (le plus utilisé) la plus loin d'elle, le menu le plus près ;
    le même ordre dans tous les sens. Nombres d'iOS 27.3 (déc. 2026), mesurés sur un vrai iPhone Duo et au simulateur : ne pas les changer sans essai réel. */
 
 /* Deux touchers rapides ne zooment pas la page : la mise en page du Duo ne se décale pas. */
 html:is(.duo-plie, .duo-ouvert) { touch-action: manipulation; }
 
-/* ---------- La barre, debout ou couchée ---------- */
+/* ---------- La barre ---------- */
 @media (orientation: portrait) {
   /* Caméra et heure en haut : les boutons en bas. */
   html.duo-rail { --rail: var(--strip, 84px); --rail-haut: 164px; --rail-bas: calc(10px + env(safe-area-inset-bottom, 0px)); }
@@ -25,40 +25,39 @@ html:is(.duo-plie, .duo-ouvert) { touch-action: manipulation; }
   /* Ouvert et retourné : la caméra est en bas à gauche, les boutons en haut à gauche. */
   html.duo-rail.duo-livre.rail-left { --rail-haut: max(10px, env(safe-area-inset-top, 0px)); --rail-bas: 164px; }
 }
-html.duo-haut { --barre: max(60px, env(safe-area-inset-top, 0px)); }
+
+/* Ouvert : la caméra est en haut à droite, 48 pt du bord comme fermé ; la colonne fait 84 pt même quand l'iPhone ne la réserve pas. */
+html.duo-rail.duo-ouvert:not(.rail-left) { --rail: max(84px, env(safe-area-inset-right, 0px)); }
 
 /* Sans fond : les boutons flottent dans la colonne, comme l'heure et la caméra. La page s'arrête avant la barre, rien ne défile dessous. */
-html.duo-barre .capsule { border-radius: 0; border: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; gap: 6px; }
-html.duo-barre .capsule::before { content: ""; flex: 1 1 0; order: -2; }
+html.duo-rail .capsule { border-radius: 0; border: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; gap: 6px; }
+html.duo-rail .capsule::before { content: ""; flex: 1 1 0; order: -2; }
 html.duo-rail .capsule { top: 0; bottom: 0; right: 0; width: var(--rail); padding: var(--rail-haut) 12px calc(var(--rail-bas) + var(--clavier)) 0; overflow-y: auto; overscroll-behavior: contain; }
 html.duo-rail.rail-left .capsule { left: 0; right: auto; padding: var(--rail-haut) 0 calc(var(--rail-bas) + var(--clavier)) 12px; }
-/* Couchée : depuis la gauche, sur la ligne du haut ; la caméra est à droite. */
-html.duo-haut .capsule { top: 0; bottom: auto; left: 0; right: 0; width: auto; height: var(--barre); padding: 0 12px; flex-direction: row-reverse; }
 /* Fermé, colonne à droite en paysage : tout s'inverse, l'étoile est en haut. */
 @media (orientation: landscape) {
   html.duo-rail:is(:not(.rail-left, .duo-livre), .rail-left.duo-livre) :is(.capsule, .fente) { flex-direction: column-reverse; }
 }
 /* Une barre ne se réduit pas en défilant et ne rétrécit pas sous une feuille : elle s'efface seulement. */
-html.duo-barre .halo-capsule, html.duo-barre .capsule .sep { display: none; }
-html.duo-barre.capsule-petite .capsule .bascule { max-height: 50px; opacity: 1; visibility: visible; }
-html.duo-barre.feuille-ouverte .capsule { scale: 1; }
+html.duo-rail .halo-capsule, html.duo-rail .capsule .sep { display: none; }
+html.duo-rail.capsule-petite .capsule .bascule { max-height: 50px; opacity: 1; visibility: visible; }
+html.duo-rail.feuille-ouverte .capsule { scale: 1; }
 
 /* Les boutons du haut de la page se posent dans la barre, entre le menu et l'étoile : le résumé, la recherche, le rond du module, puis son « Ajouter »
    au plus près de l'étoile. Cibles rondes de 44 pt, le pictogramme seul, sans fond ; le mot reste lu par VoiceOver. */
 .fente, .retour-barre { display: none; }
-html.duo-barre .fente { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; transition: opacity var(--m-etat); }
-html.duo-haut .fente { flex-direction: row-reverse; }
-html.duo-barre .fente button { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; box-shadow: none; color: var(--encre); transition: scale var(--ressort-duree) var(--ressort), background var(--m-etat); }
-html.duo-barre .fente .pilule-entete, html.duo-barre .fente .rond-horaires { color: var(--accent-texte); }
+html.duo-rail .fente { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; transition: opacity var(--m-etat); }
+html.duo-rail .fente button { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; box-shadow: none; color: var(--encre); transition: scale var(--ressort-duree) var(--ressort), background var(--m-etat); }
+html.duo-rail .fente .pilule-entete, html.duo-rail .fente .rond-horaires { color: var(--accent-texte); }
 /* Le toucher : sans fond, un rond gris clair vient sous le doigt, avec une légère réduction. L'étoile, le bouton principal, s'assombrit. */
-html.duo-barre .capsule button { -webkit-tap-highlight-color: transparent; }
-html.duo-barre .capsule button:not(.echo-btn):active { background: rgb(18 40 58 / .1); scale: var(--presse-fort); transition-duration: var(--m-presse); }
-html.duo-barre .capsule .echo-btn:active { filter: brightness(.88); }
-html.duo-barre .fente .rond-horaires { order: 1; }
-html.duo-barre .fente .pilule-entete { order: 2; display: grid; place-content: center; padding: 0; gap: 0; font-size: 0; /* exception : le mot est caché, pas rapetissé */ }
-html.duo-barre .retour-barre { display: grid; order: -1; color: var(--accent-texte); }
-html.duo-barre .defile :is(.retour, .retour-agenda) { display: none; }
-html.duo-barre.menu-ouvert :is(.fente, .retour-barre) { opacity: 0; visibility: hidden; }
+html.duo-rail .capsule button { -webkit-tap-highlight-color: transparent; }
+html.duo-rail .capsule button:not(.echo-btn):active { background: rgb(18 40 58 / .1); scale: var(--presse-fort); transition-duration: var(--m-presse); }
+html.duo-rail .capsule .echo-btn:active { filter: brightness(.88); }
+html.duo-rail .fente .rond-horaires { order: 1; }
+html.duo-rail .fente .pilule-entete { order: 2; display: grid; place-content: center; padding: 0; gap: 0; font-size: 0; /* exception : le mot est caché, pas rapetissé */ }
+html.duo-rail .retour-barre { display: grid; order: -1; color: var(--accent-texte); }
+html.duo-rail .defile :is(.retour, .retour-agenda) { display: none; }
+html.duo-rail.menu-ouvert :is(.fente, .retour-barre) { opacity: 0; visibility: hidden; }
 
 /* ---------- Tout le reste se tient à côté de la barre ---------- */
 html.duo-rail { --msg-d: calc(var(--rail) + 8px); }
@@ -78,19 +77,9 @@ html.duo-rail.rail-left :is(.feuille, .bandeau-maj, .resume, .gouts) { left: cal
   html.duo-rail:not(.rail-left, .duo-livre) .astuce { bottom: auto; top: calc(var(--rail-haut) + 10px); }
 }
 
-/* Barre couchée : la page commence dessous et prend toute la largeur, comme sur un grand iPhone. */
-html.duo-haut { --msg-d: 28px; --msg-g: 28px; }
-html.duo-haut .defile { margin-top: var(--barre); height: calc(100% - var(--barre)); padding: 8px 28px calc(28px + env(safe-area-inset-bottom, 0px)); }
-html.duo-haut .scene::before { display: none; }
-html.duo-haut .cadre { max-width: none; }
-html.duo-haut .barre-bas { right: max(14px, env(safe-area-inset-right, 0px)); }
-html.duo-haut .echo-ecran { height: calc(100dvh - var(--clavier) - var(--barre) - env(safe-area-inset-bottom, 0px) - 58px - 17px - 8px - 14px); }
-html.duo-haut .menu { padding-top: calc(var(--barre) + 12px); }
-html.duo-haut .astuce { left: 14px; right: auto; top: calc(var(--barre) + 2px); bottom: auto; }
-html.duo-haut :is(.bandeau-maj, .resume, .gouts) { top: calc(var(--barre) + 4px); }
 /* Les boutons collés en bas n'ont plus à laisser la place de la capsule. */
-html.duo-barre :is(.ticket-pied, .cuisiner-pied) { padding-right: 0; bottom: -12px; }
-html.duo-barre .defile { padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); scroll-padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+html.duo-rail :is(.ticket-pied, .cuisiner-pied) { padding-right: 0; bottom: -12px; }
+html.duo-rail .defile { padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); scroll-padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
 
 /* ---------- Fermé en paysage : 461 pt de haut. Aujourd'hui et le mode Cuisiner passent en deux volets, le reste garde une page. ---------- */
 @media (orientation: landscape) {
@@ -124,7 +113,6 @@ html.duo-livre .volet { display: flex; flex-direction: column; gap: 12px; min-wi
 html.duo-livre .volet > * { flex: none; }
 html.duo-livre .v-g { grid-column: 1; grid-row: 10; padding: 4px var(--pli) calc(24px + env(safe-area-inset-bottom, 0px)) var(--bord-g); }
 html.duo-livre .v-d { grid-column: 2; grid-row: 1 / -1; padding: calc(env(safe-area-inset-top, 0px) + 20px) var(--bord-d) calc(24px + env(safe-area-inset-bottom, 0px)) var(--pli); }
-html.duo-livre.duo-haut .v-d, html.duo-livre.duo-haut main.cadre:has(.volet) > .entete { padding-top: 8px; }
 /* Les bandes qui défilent de côté restent dans leur page. */
 html.duo-livre .volet :is(.foyer-direct, .rayons) { margin-inline: 0; padding-inline: 0; }
 html.duo-livre.rail-left .volet :is(.semaine-nav, .budget-mois) { margin-left: 0; }
@@ -148,3 +136,18 @@ html.duo-livre .menu { left: calc(50vw + var(--pli)); }
 html.duo-livre [data-sonner-toaster] { left: var(--bord-g) !important; right: auto !important; transform: none !important; width: calc(50vw - var(--bord-g) - var(--pli)) !important; }
 html.duo-livre [data-sonner-toaster] > [data-sonner-toast] { width: 100%; }
 html.duo-livre .bienvenue { padding-left: calc(50vw + var(--pli)); padding-right: calc(var(--rail, 20px) + 8px); }
+
+/* ---------- Petits écarts ---------- */
+/* Ouvert en portrait : une grande page, sur toute la largeur à côté de la barre. */
+html.duo-ouvert:not(.duo-livre) .cadre { max-width: none; }
+html.duo-ouvert:not(.duo-livre) .defile { padding-left: 28px; }
+/* Fermé en paysage, le clavier ne laisse que 200 pt : la barre garde le menu et l'étoile. */
+@media (orientation: landscape) {
+  html.duo-plie.clavier-ouvert .capsule .fente { display: none; }
+}
+html.duo-rail .bienvenue { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px + var(--clavier)); }
+/* Une tâche dans une colonne étroite : l'heure suit le titre, sans trou entre les deux. */
+@container (max-width: 20em) {
+  html.duo-rail .tache .glisse:has(> .heure) > .corps { min-height: 0; }
+  html.duo-rail .tache .glisse:not(:has(> .heure)) > .corps { grid-row: 1 / span 2; }
+}

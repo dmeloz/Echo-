@@ -90,11 +90,11 @@ function CarteEnveloppe({ e, nom, enCours, restants, rythme, vite, onOuvrir }: {
 
 function Depart() {
   return (
-    <section className="g vide">
+    <><div className="volet v-g"><section className="g vide">
       <h2>Votre budget à deux</h2>
       <p>Echo pose les lignes de départ : vos salaires, vos virements au compte commun, le loyer, les courses. Tu touches chaque ligne pour mettre son montant.</p>
       <button type="button" className="bouton" onClick={() => { vibrer(8); commencer(); }}>Commencer</button>
-    </section>
+    </section></div><div className="volet v-d" /></>
   );
 }
 
