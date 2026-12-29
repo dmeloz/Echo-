@@ -3,7 +3,7 @@
 // La clé Anthropic reste ici (secret ANTHROPIC_API_KEY) : elle n'est jamais dans l'app. Le document n'est pas gardé.
 // Qui peut l'appeler : un membre connecté d'un foyer, ou le code secret du foyer (voir ../_shared/garde.ts). Appels comptés.
 import Anthropic from "npm:@anthropic-ai/sdk@1.12.0";
-import { MAX_CORPS, MAX_JETONS, blocDocument, lireBorne } from "../_shared/document.ts";
+import { MAX_CORPS, MAX_JETONS, blocDocument, delaiLecture, lireBorne } from "../_shared/document.ts";
 import { garder } from "../_shared/garde.ts";
 import { arret, journalCout } from "../_shared/reponse.ts";
 import { GENRES, JOURS, MAX_LIGNES, nettoyer } from "./nettoyer.ts";
@@ -77,6 +77,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return repondre({ erreur: "methode" }, 405, origine);
 
   // Le document est reçu en entier avant toute autre réponse, même un refus (voir lireBorne).
+  const depart = Date.now();
   let recu: string | null;
   try { recu = await lireBorne(req, MAX_CORPS); } catch { return repondre({ erreur: "requete" }, 400, origine); }
   if (recu === null) return repondre({ erreur: "gros" }, 413, origine);
@@ -99,8 +100,9 @@ Deno.serve(async (req) => {
   const messages = [{ role: "user" as const, content: [bloc, { type: "text" as const, text: "Relève les dates de ce document." }] }];
 
   const client = new Anthropic();
+  const limite = AbortSignal.timeout(delaiLecture(depart));
   try {
-    if (bloc.type === "document" && (await client.beta.messages.countTokens({ model: MODELE, system, messages })).input_tokens > MAX_JETONS)
+    if (bloc.type === "document" && (await client.beta.messages.countTokens({ model: MODELE, system, messages }, { signal: limite })).input_tokens > MAX_JETONS)
       return repondre({ erreur: "gros" }, 413, origine);
     const reponse = await client.beta.messages.create({
       model: MODELE,
@@ -110,13 +112,14 @@ Deno.serve(async (req) => {
       output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
       system,
       messages,
-    });
+    }, { signal: limite });
     journalCout("lire-agenda", reponse.model, reponse.usage);
     const fin = arret(reponse.stop_reason);
     if (fin) return repondre({ erreur: fin }, fin === "refus" ? 422 : 502, origine);
     const brut = reponse.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
     return repondre(nettoyer(JSON.parse(brut), jour), 200, origine);
   } catch (e) {
+    if (limite.aborted || e instanceof Anthropic.APIConnectionTimeoutError) return repondre({ erreur: "long" }, 504, origine);
     if (e instanceof Anthropic.AuthenticationError) return repondre({ erreur: "cle" }, 503, origine);
     if (e instanceof Anthropic.RateLimitError) return repondre({ erreur: "occupe" }, 429, origine);
     if (e instanceof Anthropic.BadRequestError) return repondre({ erreur: "image" }, 400, origine);

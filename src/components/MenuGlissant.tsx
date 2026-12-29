@@ -211,7 +211,7 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
     on(liste, "touchcancel", finParcours);
 
     // Le geste sur la page : tirer vers la gauche ouvre le menu (sauf là où le doigt a déjà un autre geste :
-    // une tâche, la grille des horaires, le résumé du matin, les pastilles des rayons, les cartes du foyer tant qu'elles défilent). Tirer vers la droite, menu fermé : retour d'une sous-page, sinon rien.
+    // une tâche, la grille des horaires, le résumé du matin, les pastilles des rayons, la banderole de l'accueil). Tirer vers la droite, menu fermé : retour d'une sous-page, sinon rien.
     let g: { x0: number; y0: number; axe: "x" | "y" | null; base: number; traces: Array<[number, number]>; retour?: [number, number]; cible: HTMLElement } | null = null;
     // Le retour au doigt : la sous-page suit le doigt (en retenue) et s'efface un peu ; au-delà du seuil, un « tic » dit que lâcher fait revenir.
     const SEUIL_RETOUR = 70;
@@ -245,7 +245,7 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
       }
       return false;
     };
-    // Vers la gauche sur une bande qui peut encore défiler vers la droite (les cartes du foyer) : la bande défile, le menu attend.
+    // Vers la gauche sur une bande qui peut encore défiler vers la droite : la bande défile, le menu attend.
     // Arrivée au bout, le même geste ouvre le menu.
     const resteADroite = (el: HTMLElement | null) => {
       for (; el && el !== scene; el = el.parentElement) {
@@ -257,7 +257,7 @@ export function MenuGlissant({ entrees, active, nom, initiale, onChoisir, onAper
       const cibleT = e.target as HTMLElement;
       // Un deuxième doigt (ou un toucher ailleurs) pendant le retour : la sous-page reprend sa place.
       if (g?.retour) lacherRetour(false);
-      if (e.touches.length > 1 || cibleT.closest?.(".capsule, .tache, .barre-bas, .feuille, .grille-mois, .resume, .resume-fond, .rayons, .gouts, input, textarea") || racine.classList.contains("feuille-ouverte")) { g = null; return; }
+      if (e.touches.length > 1 || cibleT.closest?.(".capsule, .tache, .barre-bas, .feuille, .grille-mois, .resume, .resume-fond, .rayons, .gouts, .banderole, input, textarea") || racine.classList.contains("feuille-ouverte")) { g = null; return; }
       if ((estOuvert() || rafId || grand.matches) && menu.contains(cibleT)) { g = null; return; } // sur grand écran, la barre du menu garde ses gestes
       const t = e.touches[0];
       g = { x0: t.clientX, y0: t.clientY, axe: null, base: 0, traces: [], cible: cibleT };

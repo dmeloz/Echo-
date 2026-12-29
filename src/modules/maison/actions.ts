@@ -43,7 +43,7 @@ export async function ajouterPacks(modeles: Modele[], papiers: Array<{ titre: st
   }));
 }
 
-// C'est fait : la corvée repart pour un tour, et la ligne est gardée pour l'équilibre. Rend de quoi annuler.
+// C'est fait : la corvée repart pour un tour, et une ligne est gardée 60 jours. Rend de quoi annuler.
 // mini : faite en version mini (V2, MA1) : elle repart quand même pour un tour, et compte 5 minutes.
 export async function faireCorvee(id: string, par: Personne, quand = Date.now(), mini = false, deux = false): Promise<(() => Promise<void>) | null> {
   return db.transaction("rw", db.maison_corvees, db.maison_faits, async () => {
@@ -59,26 +59,18 @@ export async function faireCorvee(id: string, par: Personne, quand = Date.now(),
     });
   });
 }
-export const cocherCorvee = (c: Corvee, par: Personne, prenom?: string) => cocherCorvees([c], par, prenom);
+export const cocherCorvee = (c: Corvee, par: Personne) => cocherCorvees([c], par);
 // La version mini : « Rangement : fait en mini ». Elle garde l'habitude sans demander le grand ménage.
 export async function cocherMini(c: Corvee, par: Personne) {
   const d = await faireCorvee(c.id, par, Date.now(), true);
   if (d) toast(`${c.nom} : fait en mini`, annuler(d));
 }
-export async function cocherCorvees(cs: Corvee[], par: Personne, prenom?: string) {
+export async function cocherCorvees(cs: Corvee[], par: Personne) {
   const defaire: Array<() => Promise<void>> = [];
   for (const c of cs) { const d = await faireCorvee(c.id, par); if (d) defaire.push(d); }
   if (!defaire.length) return;
-  // Cochée par soi-même : un second choix, « À deux », la compte pour les deux (V2, MA5).
-  const aDeux = !prenom && cs.length === 1 && defaire.length === 1 ? { cancel: { label: "À deux", onClick: async () => { await defaire[0](); await cocherADeux(cs[0], par); } } } : {};
-  toast(`${cs.map((c) => c.nom).join(", ")} : fait${prenom ? ` par ${prenom}` : ""}`, { ...annuler(async () => { for (const d of defaire.reverse()) await d(); }), ...aDeux });
+  toast(`${cs.map((c) => c.nom).join(", ")} : fait`, annuler(async () => { for (const d of defaire.reverse()) await d(); }));
 }
-// « Fait à deux » (V2, MA5) : la corvée compte pour chacun dans l'équilibre. Annuler la remet comme avant.
-export async function cocherADeux(c: Corvee, par: Personne) {
-  const d = await faireCorvee(c.id, par, Date.now(), false, true);
-  if (d) toast(`${c.nom} : fait à deux`, annuler(d));
-}
-
 // Pas cette fois : la corvée revient plus tard (un quart de son rythme, au moins demain), sans compter pour personne.
 export async function reporterCorvee(c: Corvee, now = new Date()) {
   const report = auJour(Math.max(1, Math.round(c.tous / 4)), now);
@@ -115,7 +107,7 @@ export async function retirerCorvee(c: Corvee) {
   toast(`${c.nom} : retiré`, annuler(() => db.maison_corvees.put(c)));
 }
 
-// Les lignes « fait » de plus de 60 jours ne servent plus à l'équilibre.
+// Les lignes « fait » de plus de 60 jours s'en vont.
 export const rangerFaits = (now = Date.now()) => db.maison_faits.where("quand").below(now - 60 * 86_400_000).delete();
 
 /* ---------- Entretien : réparations, appareils, contacts ---------- */

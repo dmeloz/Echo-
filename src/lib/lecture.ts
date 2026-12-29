@@ -19,6 +19,7 @@ const MESSAGES: Record<string, string> = {
   refus: "La photo n'a pas pu être lue. Essaie avec une autre photo.",
   occupe: "Le service est très demandé. Réessaie dans une minute.",
   lecture: "La lecture n'a pas abouti. Réessaie avec une photo plus nette.",
+  long: "La lecture prend trop de temps. Réessaie avec une photo plus nette, ou une seule page.",
   service: "Le service de lecture ne répond pas. Réessaie dans un moment.",
 };
 export class ErreurLecture extends Error {}
@@ -59,7 +60,7 @@ export async function lireFiche(p: { data: string; type: string; nom: string; mo
       signal: AbortSignal.timeout(150_000),
     });
   } catch (e) {
-    if (e instanceof DOMException && e.name === "TimeoutError") throw new ErreurLecture("La lecture prend trop de temps. Réessaie avec une photo plus nette, ou une seule page.");
+    if (e instanceof DOMException && e.name === "TimeoutError") throw new ErreurLecture(MESSAGES.long);
     throw new ErreurLecture("Pas de connexion. La lecture par photo a besoin d'internet.");
   }
   const corps = await r.json().catch(() => null);

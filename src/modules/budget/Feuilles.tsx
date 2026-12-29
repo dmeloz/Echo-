@@ -157,7 +157,7 @@ export function FeuilleChanger({ poste, postes, mois, noms, proprio, onFermer }:
       {histo.length > 1 && (
         <div className="champ"><span className="lab">Historique</span>
           <ul className="budget-histo">
-            {histo.slice(0, 5).map((v) => <li key={`${v.des}-${v.quand}-${v.une ? 1 : 0}`}><b>{ecrire(poste, v.c)}</b><span>{v.une ? `seulement ${nomMois(v.des).toLowerCase()}` : `à partir de ${nomMois(v.des).toLowerCase()} ${v.des.slice(0, 4)}`}{v.par ? `, ${v.par === proprio ? "toi" : noms[v.par]}` : ""}</span></li>)}
+            {histo.slice(0, 5).map((v) => <li key={`${v.des}-${v.quand}-${v.une ? 1 : 0}`}><b>{ecrire(poste, v.c)}</b><span>{v.une ? `seulement ${nomMois(v.des).toLowerCase()}` : `à partir de ${nomMois(v.des).toLowerCase()} ${v.des.slice(0, 4)}`}</span></li>)}
           </ul>
           <button type="button" className="bouton-texte gauche" onClick={async () => { if (await retirerDerniereValeur(poste.id)) onFermer(); }}>Revenir à la valeur d'avant</button>
         </div>

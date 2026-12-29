@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const stock = new Map<string, string>();
 vi.stubGlobal("localStorage", { getItem: (k: string) => stock.get(k) ?? null, setItem: (k: string, v: string) => stock.set(k, v), removeItem: (k: string) => stock.delete(k) });
-import { anciennes, archiver, avecMot, chargerFil, clore, garderFil, garderMotsEnAttente, motDeLAutre, motsEnAttente, nonLu, NON_LU_MAX, nouveauFil, parleRecemment, oublierAncienne, rappelDe, REPRISE, RAPPEL, titreDe, MAX_ANCIENNES } from "./discussions";
+import { anciennes, archiver, avecMot, chargerFil, clore, garderFil, garderMotsEnAttente, motsEnAttente, nonLu, NON_LU_MAX, nouveauFil, parleRecemment, oublierAncienne, rappelDe, REPRISE, RAPPEL, titreDe, MAX_ANCIENNES } from "./discussions";
 
 const echange = (moi: string, echo = "ok") => ({ moi, echo });
 beforeEach(() => stock.clear());
@@ -106,10 +106,5 @@ describe("Echo prend l'initiative", () => {
     expect(nonLu()).toBe(true);
     garderMotsEnAttente([]);
     expect(motsEnAttente()).toEqual([]);
-  });
-  it("ce que l'autre a fait, en une phrase", () => {
-    expect(motDeLAutre("Sarah", ["a ajouté « Dentiste »", "a terminé « Poubelles »"])?.texte).toBe("Sarah a ajouté « Dentiste », a terminé « Poubelles ».");
-    expect(motDeLAutre("Sarah", Array.from({ length: 7 }, (_, i) => `a ajouté « ${i} »`))?.texte).toMatch(/et 2 autres choses\.$/);
-    expect(motDeLAutre("Sarah", [])).toBeNull();
   });
 });
