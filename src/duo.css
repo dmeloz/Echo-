@@ -147,6 +147,11 @@ html.duo-rail.clavier-ouvert .capsule :is(.fente, .retour-barre, .bascule) { dis
 html.duo-rail.clavier-ouvert { --rail-bas: 8px; }
 html.duo-rail.clavier-ouvert:is(.duo-ouvert, .duowide, .rail-left):not(.duo-livre.rail-left) { --rail-haut: 90px; }
 html.duo-rail .bienvenue { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px + var(--clavier)); }
+/* Une tâche dans une colonne étroite : l'heure suit le titre, sans trou entre les deux. */
+@container (max-width: 20em) {
+  html.duo-rail .tache .glisse:has(> .heure) > .corps { min-height: 0; }
+  html.duo-rail .tache .glisse:not(:has(> .heure)) > .corps { grid-row: 1 / span 2; }
+}
 /* Fermé en paysage, la colonne d'une tâche est toujours étroite : l'heure passe sous le titre, sans trou. Écrit ici plutôt que mesuré
    (@container, finitions.css) : iOS garde parfois l'ancienne mesure après une rotation, et les lignes restaient étirées. */
 @media (orientation: landscape) {

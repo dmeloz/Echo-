@@ -7,11 +7,14 @@ export function suivreClavier() {
   if (!vv) return;
   const racine = document.documentElement;
   const duo = () => racine.classList.contains("duo-rail");
-  let image = 0, essais = 0;
+  // Page agrandie avec deux doigts : la partie visible rétrécit aussi, sans clavier ni décalage.
+  const zoome = () => vv.scale > 1.01;
+  let image = 0, essais = 0, relecture = false;
+  let minuteurs: number[] = [];
   const mesurer = () => {
     image = 0;
     // Sur l'iPhone Duo, innerHeight peut rétrécir avec le clavier : la hauteur de la page, elle, ne bouge pas.
-    const haut = duo() ? Math.max(innerHeight, racine.clientHeight) : innerHeight;
+    const haut = duo() && !zoome() ? Math.max(innerHeight, racine.clientHeight) : innerHeight;
     // En pliant ou en dépliant l'iPhone Duo, iOS annonce un moment une page visible de 0 : ce n'est pas le clavier.
     const cache = vv.height < 60 ? 0 : Math.max(0, Math.round(haut - vv.height - vv.offsetTop));
     // Moins de 80 px : c'est la barre d'outils de Safari, pas le clavier.
@@ -22,21 +25,32 @@ export function suivreClavier() {
   // L'iPhone Duo garde parfois la page décalée après une rotation, un pliage ou un toucher dans la barre d'écriture : l'affichage paraît juste,
   // mais les touchers tombent à côté. La page elle-même ne défile jamais (c'est .defile qui défile) : on la remet à zéro.
   const recaler = () => {
-    if (!duo()) return;
+    if (!duo() || zoome()) return;
     const actif = document.activeElement;
     // Un champ de la page, clavier ouvert : iOS l'a peut-être remonté exprès pour le montrer.
     if (actif?.matches(CHAMP) && !actif.closest(".barre-bas")) return;
     if (scrollY < 1 && vv.offsetTop < 1) { essais = 0; return; }
     scrollTo(0, 0);
     // Le décalage reste sans défilement à annuler : faire relire le réglage de la page à iOS, trois fois au plus.
-    if (vv.offsetTop >= 1 && !actif?.matches(CHAMP) && essais < 3) {
+    if (vv.offsetTop >= 1 && !actif?.matches(CHAMP) && essais < 3 && !relecture) {
       essais++;
       const vp = document.querySelector<HTMLMetaElement>("#vp"), avant = vp?.content;
-      if (vp && avant) { vp.content = `${avant}, minimum-scale=1`; requestAnimationFrame(() => { if (vp.content === `${avant}, minimum-scale=1`) vp.content = avant; }); }
+      if (vp && avant) {
+        relecture = true;
+        const force = `${avant}, minimum-scale=1`;
+        vp.content = force;
+        // index.html peut l'avoir changé entre-temps (pliage) : on ne remet que le nôtre.
+        requestAnimationFrame(() => { if (vp.content === force) vp.content = avant; relecture = false; });
+      }
     }
     planifier();
   };
-  const bientot = () => [0, 300, 1000, 1800].forEach((t) => setTimeout(() => { planifier(); if (t) recaler(); }, t));
+  // Une rotation envoie « resize » et « orientationchange » : une seule série de mesures, et trois nouveaux essais.
+  const bientot = () => {
+    minuteurs.forEach(clearTimeout);
+    essais = 0;
+    minuteurs = [0, 300, 1000, 1800].map((t) => window.setTimeout(() => { planifier(); if (t) recaler(); }, t));
+  };
   vv.addEventListener("resize", planifier);
   vv.addEventListener("scroll", planifier);
   // La fenêtre peut finir de changer sans que la partie visible le redise : on remesure.
